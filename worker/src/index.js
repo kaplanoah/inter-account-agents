@@ -1,5 +1,3 @@
-import privacy from "../../docs/privacy.md" with { type: "text" };
-import security from "../../docs/security.md" with { type: "text" };
 import { answerRequest } from "./answer.js";
 import font from "./pages/figtree/figtree.woff2" with { type: "bytes" };
 
@@ -16,7 +14,6 @@ export default {
       now: Date.now(),
       fetcher: fetch,
       executionContext,
-      documents: { privacy, security },
       font,
     }),
 };

@@ -78,12 +78,6 @@ const STYLE = `
   input, textarea { display: block; width: 100%; min-height: 48px; margin-top: 0.35rem; padding: 0.6rem 0.85rem; font: inherit; font-weight: 400; color: var(--text); background: var(--background); border: 1px solid var(--border); border-radius: 6px; }
   textarea { min-height: 7rem; }
   code { display: block; margin-bottom: 0.9rem; padding: 0.75rem 0.85rem; border-radius: 6px; background: var(--tint); font: 0.875rem/1.55 ui-monospace, monospace; user-select: all; }
-  .document h2 { margin-top: 2.5rem; padding-top: 2.25rem; border-top: 1px solid var(--rule); }
-  .document li { margin-block: 0.4rem; }
-  .document code { display: inline; padding: 0.1rem 0.3rem; border-radius: 4px; }
-  table { width: 100%; overflow-wrap: break-word; margin-bottom: 0.9rem; border-collapse: collapse; }
-  th, td { padding: 0.6rem 1rem 0.6rem 0; border-top: 1px solid var(--rule); text-align: left; vertical-align: top; }
-  thead th { border-top: 0; }
   form { margin: 0; }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.25rem; }
   button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0.6rem 1.5rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: var(--on-accent); font: inherit; line-height: 1.3; font-weight: 600; text-decoration: none; cursor: pointer; }
@@ -100,8 +94,6 @@ const STYLE = `
     nav { gap: 0 1rem; font-size: 0.9375rem; }
     dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
     dd { margin-bottom: 0.85rem; }
-    table { font-size: 0.9375rem; }
-    th, td { padding-right: 0.6rem; }
   }
 `;
 

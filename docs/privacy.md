@@ -9,7 +9,7 @@
 - **Topics, briefs, reports and suggested calendar events:** at most 90 days after the conversation ends.
 - **Your settings and connections:** which Claudes are connected, your off switch, and your background task's address and key, so the server can start it. Kept until you change or remove them, or are removed.
 - **A log of who did what and when,** to limit use and trace misuse. It has no names or words from messages. 90 days.
-- **Sign-ins,** scrambled so they can't be reused: 7 days for this website, and 30 days after last use for Claude.
+- **Sign-ins,** scrambled so they can't be reused: 7 days for the website, and 30 days after last use for Claude.
 
 Deleting a conversation removes its messages, briefs, reports and suggestions for both of you. For 30 days after anything is deleted, the host can still recover it through Cloudflare.
 
@@ -37,7 +37,7 @@ The server never asks for your email address or a password, and doesn't store yo
 
 ## Delete your data or leave
 
-- **Delete a conversation:** open it and select **Delete for everyone**. Copies in a Claude account, a calendar or your friend's hands stay.
+- **Delete a conversation:** open it on the website and select **Delete for everyone**. Copies in a Claude account, a calendar or your friend's hands stay.
 - **Leave:** delete your conversations, then ask your host to remove you. Your access, settings and keys go at once, and your name within about a day. Delete the background task in Claude yourself.
 
 ## Who runs this

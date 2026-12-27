@@ -3,13 +3,13 @@ import { finishConsent, showConsent } from "./authorize.js";
 import { RuleError } from "./core/rule-error.js";
 import { DOORS, answerDoor, answerOAuth } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
+import { linkToFile } from "./repository.js";
 import { writeAgentPage } from "./pages/agent-page.js";
 import { FONT_PATH, makeTimeWriter } from "./pages/html.js";
 import {
   writeActionPage,
   writeBriefPage,
   writeConversationPage,
-  writeDocumentPage,
   writeHomePage,
   writeJoinPage,
   writePeoplePage,
@@ -32,7 +32,7 @@ const MAX_FORM_BYTES = 64 * 1024;
 /**
  * @typedef {import("./env.js").Env} Env
  * @typedef {import("./core/people.js").Person} Person
- * @typedef {{ now: number, fetcher: typeof fetch, executionContext: any, documents: import("./pages/documents.js").Documents, font: Uint8Array<ArrayBuffer> }} Surroundings
+ * @typedef {{ now: number, fetcher: typeof fetch, executionContext: any, font: Uint8Array<ArrayBuffer> }} Surroundings
  */
 
 /**
@@ -152,20 +152,17 @@ function answerDiscoveryOrToken(request, env, executionContext) {
   return answerOAuth(request, env, executionContext);
 }
 
-const PUBLIC_PAGES = new Set(["/privacy", "/security", "/llms.txt"]);
+/** The documents are only on GitHub, so what the server promises can't differ from its code. */
+const DOCUMENTS = new Map([
+  ["/privacy", "docs/privacy.md"],
+  ["/security", "docs/security.md"],
+]);
 
-/**
- * What anyone may read before deciding to sign in.
- * @param {string} pathname
- * @param {Env} env
- * @param {import("./pages/documents.js").Documents} documents
- */
-async function answerPublicPage(pathname, env, documents) {
-  const server = { hostName: await openStore(env).readHostName(), release: env.VERSION.tag };
-  if (pathname === "/llms.txt") return answerText(writeAgentPage({ ...server, documents }));
-  const document = pathname === "/privacy" ? documents.privacy : documents.security;
-  return answerHtml(writeDocumentPage(document, server));
-}
+/** @param {Env} env */
+const readServerFacts = async (env) => ({
+  hostName: await openStore(env).readHostName(),
+  release: env.VERSION.tag,
+});
 
 /**
  * @param {Request} request
@@ -174,8 +171,12 @@ async function answerPublicPage(pathname, env, documents) {
  */
 async function answerWebsite(request, env, surroundings) {
   const url = new URL(request.url);
-  if (PUBLIC_PAGES.has(url.pathname) && isReading(request)) {
-    return answerPublicPage(url.pathname, env, surroundings.documents);
+  const document = DOCUMENTS.get(url.pathname);
+  if (document !== undefined && isReading(request)) {
+    return redirectTo(linkToFile(document, env.VERSION.tag));
+  }
+  if (url.pathname === "/llms.txt" && isReading(request)) {
+    return answerText(writeAgentPage(await readServerFacts(env)));
   }
   if (url.pathname === FONT_PATH && isReading(request)) return answerFont(surroundings.font);
   if (request.method === "POST") return answerForm(request, env, surroundings);
@@ -191,7 +192,7 @@ async function answerWebsite(request, env, surroundings) {
   const person = await findSignedInPerson(request, env);
   if (person === null) {
     if (url.pathname !== "/") return redirectToSignIn(url);
-    return answerHtml(writeWelcomePage(await openStore(env).readHostName()));
+    return answerHtml(writeWelcomePage(await readServerFacts(env)));
   }
   if (person.status !== "active") {
     const hostName = await openStore(env).readHostName();

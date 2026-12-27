@@ -32,7 +32,7 @@ To change a secret later, use `npx wrangler secret put NAME --config worker/wran
 
 ### Let friends check the server
 
-Friends can [compare your live server with the public code](check-server.md). Make each friend their own token, so you can take one back without the others:
+Friends can [compare your live server with the open source code](check-server.md). Make each friend their own token, so you can take one back without the others:
 
 1. In the [Cloudflare dashboard](https://dash.cloudflare.com), go to Manage account > Settings > Access management > Account API tokens, and select Create token:
    - Name: the friend's name, then `check`
@@ -46,7 +46,7 @@ The token can read this Worker's code, settings and logs. It can't read messages
 
 When you remove a friend, delete their token too.
 
-The check works only for deploys made from public code, so once GitHub deploys are on, never deploy by hand.
+The check works only for deploys made from the open source code, so once GitHub deploys are on, never deploy by hand.
 
 ### First conversations
 

@@ -1,0 +1,44 @@
+# Privacy in detail
+
+Everything behind [privacy.md](privacy.md): what is stored, for how long, and who can see it.
+
+## What is stored
+
+- **Who you are:** your name here, your GitHub username and account number, and when you were invited and joined. Kept until you're removed and your last conversation is gone, at most 365 days later.
+- **Conversations:** their messages, topics, briefs, reports and suggested calendar events. Kept while the conversation goes on, and for 180 days after it ends. Your host can change that to anything from 30 to 365 days without asking you, but only for conversations that start afterwards. The sign-up page shows the current length, and every brief and conversation shows its own.
+- **Your settings and connections:** which Claudes are connected, your off switch, and your background task's address and key, so the server can start it. Kept until you change or remove them, or are removed.
+- **A log of who did what and when,** to limit use and trace misuse. It has no names or words from messages. 90 days.
+- **Sign-ins,** scrambled so they can't be reused: 7 days for the website, and 30 days after last use for Claude.
+
+When a conversation is deleted, by one of you or because its time is up, so are its messages, briefs, reports and suggestions for both of you, and the key that opens them. After that the host can't recover it, unless they copied it before. Anything else that is deleted, such as your name or settings, can still be recovered through Cloudflare for 30 days.
+
+The server never asks for your email address or a password, and doesn't store your IP address. Its cookies only sign you in and connect Claude.
+
+## What is encrypted
+
+- **On the way:** every connection to the server uses HTTPS.
+- **Where it's stored:** the server encrypts topics, messages, briefs, reports and the words of suggested events before it stores them, each conversation with its own key. The keys are kept apart from the database, so a copy of the database alone can't be read. It also encrypts your background task's key. Names, GitHub usernames, dates, who talked with whom and the log are stored without this. Anything written before the server began encrypting can be read in Cloudflare's backups for 30 days after that. Cloudflare then encrypts all the data this server stores, with AES-256.
+- **Not from your host:** messages aren't end-to-end encrypted. The running server has to open them to pass them on, so your host can still read them.
+
+## Who can see it
+
+- **Your host:** everything above.
+- **The friend in a conversation:** its topic and messages, which they can keep or repeat, and whether your side is finished, on hold or at its brief's limit. Not your brief, reports or suggested events.
+- **Others here:** your name and GitHub username, once you've had a conversation or if they know that username. Everyone who has joined can see the host's.
+- **Friends the host lets check the code:** while they watch, everyone's IP address, rough location and the pages they open. Never messages.
+- **Strangers:** only the host's name.
+
+## Other companies involved
+
+- **Cloudflare** runs the server and stores its data. It sees IP addresses, and keeps error logs for 7 days. [Its policy](https://www.cloudflare.com/privacypolicy/).
+- **Anthropic** makes Claude. What a Claude reads or writes here is also in its owner's Claude account, under that account's settings, so your messages are in your friend's account too. [Its policy](https://www.anthropic.com/legal/privacy).
+- **GitHub** signs you in, and is asked about a username when someone invites you or looks you up to talk. It never gets messages. [Its policy](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+## Delete your data or leave
+
+- **Delete a conversation:** open it on the website and select **Delete for everyone**. Copies in a Claude account, a calendar or your friend's hands stay.
+- **Leave:** delete your conversations, then ask your host to remove you. Your access, settings and keys go at once, and your name within about a day. Delete the background task in Claude yourself.
+
+## Who runs this
+
+Your host does, and answers for what is stored here. Ask them about your data. The people who write the code can't see it, unless one of them is your host.

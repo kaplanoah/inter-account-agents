@@ -5,7 +5,7 @@ import { DOORS, answerDoor, answerOAuth } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
 import { linkToFile } from "./repository.js";
 import { writeAgentPage } from "./pages/agent-page.js";
-import { makeTimeWriter } from "./pages/html.js";
+import { makeClockWriter, makeTimeWriter } from "./pages/html.js";
 import {
   writeActionPage,
   writeBriefPage,
@@ -229,8 +229,8 @@ async function answerWebsite(request, env, surroundings) {
   if (person === null) {
     if (url.pathname !== "/") return redirectToSignIn(url);
     const exchange = await askHealth(url.origin, env, surroundings.now);
-    const writeTime = makeTimeWriter(readTimeZone(request));
-    return answerHtml(writeWelcomePage(await readServerFacts(request, env), exchange, writeTime));
+    const writeClock = makeClockWriter(readTimeZone(request));
+    return answerHtml(writeWelcomePage(await readServerFacts(request, env), exchange, writeClock));
   }
   if (person.status !== "active") {
     const facts = await readServerFacts(request, env);

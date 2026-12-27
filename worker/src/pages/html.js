@@ -94,8 +94,9 @@ const STYLE = `
   .exchange > div > div { padding-block: 1rem 1.15rem; }
   .exchange > div > div + div { padding-left: 1.5rem; border-left: 1px solid var(--rule); }
   .exchange > div code { margin: 0.35rem 0 0; padding: 0; border: 0; }
-  .exchange .answered { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; padding-block: 0.25rem; }
-  .refresh { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+  .exchange .answered { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0; text-wrap: balance; }
+  .refresh { display: inline-flex; align-items: baseline; gap: 0.5rem; padding-block: 0.75rem; font-weight: 500; text-decoration: none; white-space: nowrap; }
+  .refresh svg { align-self: center; }
   @media (max-width: 30rem) { .exchange > div { grid-template-columns: 1fr; } .exchange > div > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); } }
   li > code { margin-block: 0.8rem; }
   .lines { white-space: pre-wrap; }
@@ -191,5 +192,14 @@ export function makeTimeWriter(timeZone) {
     timeStyle: "long",
     timeZone,
   });
+  return (/** @type {number} */ time) => format.format(time);
+}
+
+/**
+ * Writes the time of day alone, for something that just happened.
+ * @param {string} timeZone
+ */
+export function makeClockWriter(timeZone) {
+  const format = new Intl.DateTimeFormat("en-US", { timeStyle: "long", timeZone });
   return (/** @type {number} */ time) => format.format(time);
 }

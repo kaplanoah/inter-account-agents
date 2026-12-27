@@ -19,7 +19,8 @@ export const writeCopyCommand = (label, command) =>
   html`<p class="copy-label">${label}</p>
     <code class="copy lines">${command}</code>`;
 
-/** Goes once under the texts it is about. */
+/** Goes once under the texts it is about. The page shows only the words that fit the device. */
 export const COPY_HINT = html`<p class="muted">
-  Click it to select all of it, then copy. On a phone, press and hold it.
+  <span class="with-mouse">Click to select all, then copy.</span>
+  <span class="with-touch">Press and hold to copy.</span>
 </p>`;

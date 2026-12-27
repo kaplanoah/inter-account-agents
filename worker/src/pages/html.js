@@ -103,6 +103,8 @@ const STYLE = `
   code .literal { color: var(--literal); }
   .copy-label { margin: 1.5rem 0 0.4rem; font-weight: 600; }
   .copy { margin: 0 0 0.5rem; padding: 0.9rem 1rem; border: 1px solid var(--border); border-radius: 6px; background: var(--tint); -webkit-user-select: all; user-select: all; cursor: text; }
+  .with-touch { display: none; }
+  @media (pointer: coarse) { .with-mouse { display: none; } .with-touch { display: inline; } }
   .copy-box { display: grid; margin-bottom: 0.5rem; }
   .copy-box > * { grid-area: 1 / 1; }
   .copy-box > .copy { margin: 0; padding-right: 3.5rem; }

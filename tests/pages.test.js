@@ -156,8 +156,20 @@ test("the front page and /llms.txt hide nothing from the person whose agent read
     assert.doesNotMatch(content.replaceAll("&#39;", "'"), /&#/);
     assert.doesNotMatch(content, /<!--/);
   }
+  // The one thing hidden is how to copy on the other kind of device, in exactly these words.
+  const hints = [...front.matchAll(/<span class="with-(mouse|touch)">([^<]*)<\/span>/g)];
+  for (const [, device, words] of hints) {
+    const hint = device === "mouse" ? "Click to select all, then copy." : "Press and hold to copy.";
+    assert.equal(words, hint);
+  }
+  assert.equal(front.match(/class="[^"]*with-(mouse|touch)/g)?.length, hints.length);
+  const hintStyle = [
+    ".with-touch { display: none; }",
+    "@media (pointer: coarse) { .with-mouse { display: none; } .with-touch { display: inline; } }",
+  ];
+  for (const rule of hintStyle) assert.ok(front.includes(rule), rule);
   assert.doesNotMatch(
-    front,
+    hintStyle.reduce((page, rule) => page.replace(rule, ""), front),
     /display:\s*none|visibility:|opacity:|font-size:\s*0[;\s}]|text-indent:|clip(-path)?:|position:|color:\s*transparent|<(template|noscript|script|details)\b|\shidden[\s>=]/i,
   );
   const unseenWords = [
@@ -189,7 +201,7 @@ test("text to copy looks different from code to read, and says what to do with i
     const copies = [...body.matchAll(/<(div|code) class="copy[^>]*>/g)];
     assert.ok(copies.length > 0, path);
     assert.equal(body.match(/<p class="copy-label">[^<]+<\/p>/g)?.length, copies.length, path);
-    assert.match(body, /Click it to select all of it, then copy/, path);
+    assert.match(body, /Click to select all, then copy\.[^]*Press and hold to copy\./, path);
     for (const [, text] of body.matchAll(/<div class="copy">([^]*?)<\/div>/g)) {
       assert.equal(text, text.trim(), "nothing extra is copied");
       assert.doesNotMatch(text, /</, "it doesn't look like a link");

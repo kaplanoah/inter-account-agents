@@ -8,11 +8,11 @@
 export const ACTION_KINDS = {
   calendar_event: {
     question: "Add this to your calendar?",
-    task: "Add one event to your person's own calendar. If the same event is already there, leave it and count this as done.",
+    task: "Add one event to your account owner's own calendar. If the same event is already there, leave it and count this as done.",
   },
   reminder: {
     question: "Set this reminder?",
-    task: "Set one reminder for your person, with a reminder tool or as an event in their own calendar. If the same one is already there, leave it and count this as done.",
+    task: "Set one reminder for your account owner, with a reminder tool or as an event in their own calendar. If the same one is already there, leave it and count this as done.",
   },
 };
 

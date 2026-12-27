@@ -63,6 +63,21 @@ test("the front page shows /health's answer as it is now, and how to match it to
   assert.doesNotMatch(await readFront(), /\/commit\//);
 });
 
+test("a line runs over a new answer, only after someone asks again and only if they allow motion", async () => {
+  const { browse } = createTestWebsite();
+  const page = await (await browse(null, "/")).text();
+  assert.match(page, /<div class="exchange" id="live">/);
+  assert.match(page, /class="refresh" href="[^"]*#live"/);
+  const [style] = /<style>[\s\S]*<\/style>/.exec(page) ?? [""];
+  const guarded = /@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n {2}\}/.exec(
+    style,
+  );
+  const rules = (guarded?.[1] ?? "").split("\n").filter((rule) => rule.trim() !== "");
+  assert.equal(rules.length, 3);
+  for (const rule of rules) assert.match(rule, /^ +\.exchange:target /);
+  assert.doesNotMatch(style.replace(guarded?.[0] ?? "", ""), /animation|transition/);
+});
+
 test("the front page's request to Cloudflare asks for the token, and says what to look for", async () => {
   const { env, browse } = createTestWebsite();
   env.VERSION.tag = "0123456789ab";

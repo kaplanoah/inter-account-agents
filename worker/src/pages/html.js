@@ -41,8 +41,8 @@ const CODE_FONT = '"Commit Mono", ui-monospace, monospace';
 const STYLE = `
   @font-face { font-family: Figtree; src: url("${FONT_PATHS.text}") format("woff2"); font-weight: 300 900; font-display: swap; }
   @font-face { font-family: "Commit Mono"; src: url("${FONT_PATHS.code}") format("woff2"); font-display: swap; }
-  :root { color-scheme: light dark; --background: #ffffff; --text: #161616; --muted: #5c5c5c; --rule: #e3e3e3; --border: #858585; --accent: #161616; --on-accent: #ffffff; --tint: #f5f5f5; --danger: #a3262a; --name: #1565c0; --string: #2b5581; --literal: #1565c0; }
-  @media (prefers-color-scheme: dark) { :root { --background: #121212; --text: #f2f2f2; --muted: #ababab; --rule: #333333; --border: #8a8a8a; --accent: #f2f2f2; --on-accent: #121212; --tint: #1e1e1e; --danger: #ff9f9c; --name: #79b8ff; --string: #9db1c5; --literal: #79b8ff; } }
+  :root { color-scheme: light dark; --background: #ffffff; --text: #161616; --muted: #5c5c5c; --rule: #e3e3e3; --border: #858585; --accent: #161616; --on-accent: #ffffff; --tint: #f5f5f5; --danger: #a3262a; --name: #116329; --command: #8250df; --string: #0a3069; --literal: #0550ae; }
+  @media (prefers-color-scheme: dark) { :root { --background: #121212; --text: #f2f2f2; --muted: #ababab; --rule: #333333; --border: #8a8a8a; --accent: #f2f2f2; --on-accent: #121212; --tint: #1e1e1e; --danger: #ff9f9c; --name: #7ee787; --command: #d2a8ff; --string: #a5d6ff; --literal: #79c0ff; } }
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; padding: 1rem clamp(1.25rem, 5vw, 2.5rem) 3rem; font: 1.0625rem/1.55 ${FONT}; color: var(--text); background: var(--background); overflow-wrap: anywhere; }
   main, nav { max-width: 40rem; margin-inline: auto; }
@@ -85,6 +85,7 @@ const STYLE = `
   textarea { min-height: 7rem; }
   code { display: block; margin-bottom: 0.9rem; padding-block: 0.9rem; border-block: 1px solid var(--rule); font: 0.875rem/1.7 ${CODE_FONT}; font-variant-ligatures: none; user-select: all; }
   code .name { color: var(--name); }
+  code .command { color: var(--command); }
   code .string { color: var(--string); }
   code .literal { color: var(--literal); }
   p code { display: inline; padding: 0; border: 0; font-size: 0.94em; line-height: inherit; }

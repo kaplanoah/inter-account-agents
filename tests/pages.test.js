@@ -73,7 +73,7 @@ test("the front page's request to Cloudflare asks for the token, and says what t
     /shows which version was deployed\. Your Claude can compare the code itself, below/,
   );
 
-  const block = /<code class="lines">(\(\s+<span class="name">printf[\s\S]*?)<\/code>/.exec(
+  const block = /<code class="lines">(\(\s+<span class="command">printf[\s\S]*?)<\/code>/.exec(
     front,
   )?.[1];
   const command = (block ?? "")
@@ -179,6 +179,34 @@ test("addresses in code blocks are colored on every page, and stay escaped", asy
     colored,
     'Go to <span class="string">https://example.com/&lt;script&gt;?a=</span>&quot;b&quot;. Done',
   );
+});
+
+/** How bright a color such as #0a3069 looks, as WCAG 2 defines it. */
+const readLuminance = (/** @type {string} */ color) => {
+  const [red, green, blue] = [1, 3, 5].map((start) => {
+    const share = parseInt(color.slice(start, start + 2), 16) / 255;
+    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+};
+
+test("every color in code has a style, and is easy to read in light and dark", async () => {
+  const { browse } = createTestWebsite();
+  const page = await (await browse(null, "/")).text();
+  const kinds = new Set(
+    [...page.matchAll(/<span class="(name|command|string|literal)">/g)].map(([, kind]) => kind),
+  );
+  assert.deepEqual([...kinds].sort(), ["command", "literal", "name", "string"]);
+  const themes = [...page.matchAll(/:root \{[^}]*--background: (#[\da-f]{6});[^}]*\}/g)];
+  assert.equal(themes.length, 2);
+  for (const kind of kinds) {
+    assert.ok(page.includes(`code .${kind} { color: var(--${kind}); }`), kind);
+    for (const [theme, background] of themes) {
+      const color = new RegExp(`--${kind}: (#[\\da-f]{6});`).exec(theme)?.[1] ?? "";
+      const [dark, light] = [color, background].map(readLuminance).sort((a, b) => a - b);
+      assert.ok((light + 0.05) / (dark + 0.05) >= 4.5, `${kind} ${color} on ${background}`);
+    }
+  }
 });
 
 test("setup is titled by its step, shows how far along it is, and leads back from Claude", async () => {

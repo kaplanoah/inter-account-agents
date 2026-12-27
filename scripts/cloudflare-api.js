@@ -21,7 +21,7 @@ async function readCloudflare(path, { token, fetcher }) {
   if (response.ok && answer?.success === true) return answer.result;
   const reasons = (answer?.errors ?? []).map((/** @type {any} */ error) => error.message);
   throw new Error(
-    `Cloudflare refused (${response.status}). ${reasons.join(" ")} Check the token and account ID.`,
+    `Cloudflare refused (${response.status}). ${reasons.join(" ")} Check the token and account ID. A token for a check lasts only a day or two, so you may need a new one from the host.`,
   );
 }
 

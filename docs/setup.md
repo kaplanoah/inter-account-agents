@@ -32,19 +32,21 @@ To change a secret later, use `npx wrangler secret put NAME --config worker/wran
 
 ### Let friends check the server
 
-Friends can [compare your live server with the open source code](check-server.md). Make each friend their own token, so you can take one back without the others:
+Friends can [compare your live server with the open source code](check-server.md). Make a new token for each friend and each check, so none lasts longer than it's needed:
 
 1. In the [Cloudflare dashboard](https://dash.cloudflare.com), go to Manage account > Settings > Access management > Account API tokens, and select Create token:
-   - Name: the friend's name, then `check`
+   - Name: the friend's name, then `check` and the date
    - Permission policies: Start from scratch
    - Scope: Specified Workers, then only this Worker
    - Individual Workers: Content Read-Only, and nothing else
-   - Token expiration: 1 year
-2. Send them the token and your account ID privately. The account ID is on the Workers & Pages page.
+   - Token expiration: Custom, ending two days from today. Cloudflare counts to the start of that day in UTC, so the token works for one to two days. The shortest ready-made choice is 7 days.
+2. Save the token and your account ID as one item in your password manager. The account ID is on the Workers & Pages page.
+3. Send your friend a sharing link to that item, never the token itself in a message. Limit the link to their email address, and let it expire after a day. In 1Password, that's [**Share**](https://support.1password.com/share-items/), and your friend doesn't need an account.
+4. When they've finished, delete the token on the same Cloudflare page, and the item. If you forget, the token still stops by itself.
 
-The token can read this Worker's code, settings and logs. It can't read messages, briefs, reports or secrets, change anything, or see your other Workers. It can show who is connecting while they watch, meaning IP address, rough location and page, for everyone on the server. If you wouldn't tell a friend that, don't make the token.
+Cloudflare has no permission for checking code alone, and this is the narrowest one that works. The token can read this Worker's code, settings and logs. It can't read messages, briefs, reports or secrets, change anything, or see your other Workers. It can show who is connecting while they watch, meaning IP address, rough location and page, for everyone on the server. If you wouldn't tell a friend that, don't make the token.
 
-When you remove a friend, delete their token too.
+If you remove a friend while a token of theirs still works, delete it too.
 
 The check works only for deploys made from the open source code, so once GitHub deploys are on, never deploy by hand.
 

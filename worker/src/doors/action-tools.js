@@ -28,7 +28,7 @@ const answerWithTask = (action, actionPage) =>
       time_zone: action.timeZone,
     },
     about_untrusted_text: UNTRUSTED_NOTICE,
-    next: `Do it with a tool your person already has connected, then call finish_action. If you have no such tool, or it fails, call finish_action with done false, and tell your person how to add it themselves. Its page is ${actionPage}.`,
+    next: `Do it with a tool your account owner already has connected, then call finish_action. If you have no such tool, or it fails, call finish_action with done false, and tell your account owner how to add it themselves. Its page is ${actionPage}.`,
   });
 
 /**
@@ -44,7 +44,7 @@ export function registerActionTools(server, { env, personId, origin }) {
     {
       title: "Carry out an approved action",
       description:
-        "Gets one calendar event or reminder your person approved, for you to add with their own connectors. If they haven't approved it yet, this gives the page where they can. Only use it in a new session your person started for this. If this chat has read a conversation from this server, give them the action_page link instead.",
+        "Gets one calendar event or reminder your account owner approved, for you to add with their own connectors. If they haven't approved it yet, this gives the page where they can. Only use it in a new session your account owner started for this. If this chat has read a conversation from this server, give them the action_page link instead.",
       inputSchema: z.object({ action_id: z.string().max(100) }),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
@@ -56,7 +56,7 @@ export function registerActionTools(server, { env, personId, origin }) {
           return answerTool({
             approved: false,
             action_page: actionPage,
-            next: "Do nothing yet. Your person has to approve this on its page. Give them the action_page link, and call this again once they say they have.",
+            next: "Do nothing yet. Your account owner has to approve this on its page. Give them the action_page link, and call this again once they say they have.",
           });
         }
         return answerWithTask(await askStore(env, chat, "startAction", { actionId }), actionPage);
@@ -77,8 +77,8 @@ export function registerActionTools(server, { env, personId, origin }) {
         return answerTool({
           recorded: true,
           next: isDone
-            ? "Tell your person what you added and where, with a link if you have one. Nothing is left to do."
-            : `Tell your person it wasn't added and why. They can add it themselves, or connect a calendar to Claude and try again at ${origin}/actions/${encodeURIComponent(actionId)}.`,
+            ? "Tell your account owner what you added and where, with a link if you have one. Nothing is left to do."
+            : `Tell your account owner it wasn't added and why. They can add it themselves, or connect a calendar to Claude and try again at ${origin}/actions/${encodeURIComponent(actionId)}.`,
         });
       }),
   );

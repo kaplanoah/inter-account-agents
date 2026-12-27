@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
 import { createTestServer } from "./test-server.js";
@@ -66,4 +66,14 @@ test("nothing new is stored without the privacy page being checked", () => {
     ],
     "Say in docs/privacy.md what a new table holds, for how long and who sees it, then add it here.",
   );
+});
+
+test("everything an agent reads calls the person it works for its account owner", () => {
+  const files = ["worker/src", "docs"].flatMap((folder) =>
+    readdirSync(folder, { recursive: true, encoding: "utf8" }).map((name) => join(folder, name)),
+  );
+  for (const path of [...files, "README.md", "CONTRIBUTING.md"]) {
+    if (!/\.(js|md)$/.test(path)) continue;
+    assert.doesNotMatch(readFileSync(path, "utf8"), /your( own)? person\b/i, path);
+  }
 });

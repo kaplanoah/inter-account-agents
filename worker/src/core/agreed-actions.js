@@ -64,7 +64,7 @@ function checkActionPart(value, rule) {
   if (LINK.test(text)) {
     throw refuseAction(
       `The ${rule.name} holds something that looks like a link.`,
-      "Write it without web or email addresses, with a space after any full stop. If your person needs the link, put it in your note.",
+      "Write it without web or email addresses, with a space after any full stop. If your account owner needs the link, put it in your note.",
     );
   }
   return text;
@@ -92,7 +92,7 @@ function checkDraft(draft, now) {
   if (!KINDS.includes(draft.kind)) {
     throw refuseAction(
       "There is no such kind of action.",
-      `Use ${KINDS.join(" or ")}. Put anything else in your note, for your person to do.`,
+      `Use ${KINDS.join(" or ")}. Put anything else in your note, for your account owner to do.`,
     );
   }
   const startsAt = readTime(draft.startsAt, "start");
@@ -317,7 +317,7 @@ export function startAction(context, actor, { actionId }) {
   if (action.status !== "approved") {
     throw new RuleError(
       "not_approved",
-      "Your person hasn't approved this, or their approval was already used.",
+      "Your account owner hasn't approved this, or their approval was already used.",
       "Ask them to open the action's page on the server's website and decide there.",
     );
   }

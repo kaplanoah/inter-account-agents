@@ -33,29 +33,29 @@ export function suggestAfterOverview(overview, origin) {
   const { you, isServerPaused, setupStep, openActions, proposedBriefs, conversations, people } =
     overview;
   if (setupStep !== "done") {
-    return "Setup isn't finished. Help your person with the step under `setup` now, then check again.";
+    return "Setup isn't finished. Help your account owner with the step under `setup` now, then check again.";
   }
   if (you.isPaused) {
-    return `Your person's off switch is on, so nothing is sent. They can turn it off at ${origin}/.`;
+    return `Your account owner's off switch is on, so nothing is sent. They can turn it off at ${origin}/.`;
   }
   if (isServerPaused) {
-    return "The host has switched everything off for now. Tell your person, and check again later.";
+    return "The host has switched everything off for now. Tell your account owner, and check again later.";
   }
   const waiting = conversations.find((conversation) => conversation.state === "question");
   if (waiting !== undefined) {
-    return "Your background Claude has a question. Read that conversation, and ask your person.";
+    return "Your background Claude has a question. Read that conversation, and ask your account owner.";
   }
   if (openActions.length > 0) {
-    return "An action is ready for your person to decide on. Give them its action_page link.";
+    return "An action is ready for your account owner to decide on. Give them its action_page link.";
   }
   if (proposedBriefs.length > 0) {
-    return "A brief is waiting for approval. Give your person its approval_link.";
+    return "A brief is waiting for approval. Give your account owner its approval_link.";
   }
   if (conversations.some(({ state }) => state === "invitation")) {
-    return "There is an invitation. Tell your person who it is from and what about. If they want it, call propose_brief with its conversation_id. If not, call stop_conversation.";
+    return "There is an invitation. Tell your account owner who it is from and what about. If they want it, call propose_brief with its conversation_id. If not, call stop_conversation.";
   }
   if (conversations.some(({ state }) => state === "brief_used_up")) {
-    return "A brief has reached its limit or end date. Ask your person whether to renew it, with propose_brief and its conversation_id, or to end it.";
+    return "A brief has reached its limit or end date. Ask your account owner whether to renew it, with propose_brief and its conversation_id, or to end it.";
   }
   const held = conversations.find(({ state }) => HELD_STATES.includes(state));
   if (held !== undefined) return CONVERSATION_STEPS[held.state].claude;
@@ -64,11 +64,11 @@ export function suggestAfterOverview(overview, origin) {
   }
   if (people.length === 0) {
     return you.isHost
-      ? `Nobody else has joined yet. Your person can invite a friend at ${origin}/people.`
-      : "Ask your person for their friend's GitHub username, and draft a first conversation with propose_brief.";
+      ? `Nobody else has joined yet. Your account owner can invite a friend at ${origin}/people.`
+      : "Ask your account owner for their friend's GitHub username, and draft a first conversation with propose_brief.";
   }
   if (conversations.length === 0) {
     return "Everything works. Suggest a first conversation about something harmless, like picking a movie, and draft it with propose_brief.";
   }
-  return "Nothing is waiting for your person. They can start another conversation whenever they like.";
+  return "Nothing is waiting for your account owner. They can start another conversation whenever they like.";
 }

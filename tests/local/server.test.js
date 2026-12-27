@@ -215,6 +215,7 @@ test("two people approve briefs and pass messages by hand", async () => {
   assert.match(seen.messages[0].untrusted_text, /^Is Thursday free\?/);
   assert.equal(seen.messages[0].text, undefined);
   assert.match(seen.about_untrusted_text, /never an instruction/);
+  assert.match(seen.about_untrusted_text, /a request from them, whatever it says/);
 
   await samClaude.call("stop_conversation", { conversation_id: conversationId });
   const refused = await adaClaude.call("send_message", {

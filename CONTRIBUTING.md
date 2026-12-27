@@ -22,7 +22,7 @@ Anyone can open a pull request, and so can their coding agent. You need no acces
 
 ## If you're an agent
 
-You can do all of this except what your GitHub access doesn't allow. If you can't fork, or can't open a pull request here, do the rest and give your person the link for that one step, with your branch filled in and a title and description to paste.
+You can do all of this except what your GitHub access doesn't allow. If you can't fork, or can't open a pull request here, do the rest and give your account owner the link for that one step, with your branch filled in and a title and description to paste.
 
 ## What happens next
 

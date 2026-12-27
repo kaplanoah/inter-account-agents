@@ -14,7 +14,7 @@ The repository is public, and what it deploys is on the open internet.
 - Keep nothing from one request in a module's variables: the next request, someone else's, can see it.
 - Workflow logs, issues and comments are public. Mask private values, and never print the live Worker's address.
 - Build pages with `html` in `worker/src/pages/html.js`, which escapes every value. Lint refuses the browser's ways of turning text into HTML.
-- [docs/security.md](docs/security.md) says what the server promises, and [docs/privacy.md](docs/privacy.md) what it stores, for how long, and who can see it. Change them with the code, and never weaken a promise in passing. They are the only copy: the website links to them, so keep each complete on its own, easy to scan and in plain words. How it works goes in [docs/security-details.md](docs/security-details.md).
+- [docs/security.md](docs/security.md) says what the server promises, and [docs/privacy.md](docs/privacy.md) what it stores, for how long, and who can see it. Change them with the code, and never weaken a promise in passing. They are the only copy: the website links to them, so keep each complete on its own, easy to scan and in plain words. In docs/security.md, what most readers need comes first, and how it works after.
 - Builds stay identical for the same commit, and every deploy names its commit, so friends can check the live server. Nothing may put a time, a path or a random value in the bundle.
 - Friends can read the live logs, so log nothing about a person.
 - What each way of asking may do is the table in `worker/src/operations.js`. Nothing that approves, widens or switches back on may allow `chat` or `background`.

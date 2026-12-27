@@ -2,16 +2,32 @@
 //   npm run setup
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { setTimeout as pause } from "node:timers/promises";
 import { setUpServer } from "./server-setup.js";
+import { findMissingPrerequisite } from "./setup-prerequisites.js";
+import { readWranglerAnswer } from "./wrangler-answer.js";
 
 const CONFIG = ["--config", "worker/wrangler.toml"];
 const OPENERS = /** @type {Record<string, string[]>} */ ({
   darwin: ["open"],
   win32: ["rundll32", "url.dll,FileProtocolHandler"],
 });
+
+const IS_WINDOWS = process.platform === "win32";
+
+function checkComputer() {
+  const missing = findMissingPrerequisite({
+    nodeVersion: process.version,
+    neededNode: JSON.parse(readFileSync("package.json", "utf8")).engines.node,
+    hasPackages: existsSync("node_modules/wrangler"),
+    isTerminal: process.stdin.isTTY === true,
+    folder: process.cwd(),
+  });
+  if (missing !== null) throw new Error(missing);
+}
 
 /** @param {string[]} args */
 const runGit = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: "pipe" }).trim();
@@ -59,15 +75,21 @@ async function ask(question, { isHidden = false } = {}) {
  * @param {{ input?: string, accountId?: string }} [options]
  */
 function wrangler(args, { input = "", accountId } = {}) {
-  const { status, stdout, stderr } = spawnSync("npx", ["wrangler", ...args, ...CONFIG], {
+  const result = spawnSync("npx", ["wrangler", ...args, ...CONFIG], {
     encoding: "utf8",
     input,
     env: { ...process.env, ...(accountId && { CLOUDFLARE_ACCOUNT_ID: accountId }) },
-    shell: process.platform === "win32",
+    shell: IS_WINDOWS,
   });
-  // whoami answers in JSON, and fails, when nobody is signed in.
-  if (status === 0 || args[0] === "whoami") return stdout;
-  throw new Error(`Wrangler couldn't ${args.slice(0, 2).join(" ")}:\n${stderr || stdout}`);
+  return readWranglerAnswer(args, result);
+}
+
+function logIn() {
+  try {
+    execFileSync("npx", ["wrangler", "login"], { stdio: "inherit", shell: IS_WINDOWS });
+  } catch {
+    throw new Error("Signing in to Cloudflare didn't finish. The lines above say why.");
+  }
 }
 
 /** @param {string} address */
@@ -80,12 +102,13 @@ function openPage(address) {
 }
 
 try {
+  checkComputer();
   await setUpServer({
     ask,
     say: console.log,
     openPage,
     wrangler,
-    logIn: () => execFileSync("npx", ["wrangler", "login"], { stdio: "inherit" }),
+    logIn,
     readCommit,
     makeSecret: () => randomBytes(48).toString("base64url"),
     fetcher: fetch,

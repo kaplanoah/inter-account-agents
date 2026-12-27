@@ -1,7 +1,13 @@
 import { DurableObject } from "cloudflare:workers";
 import { claimAlerts, finishAlert } from "./core/alerts.js";
 import { findNextDueTime, tidyUp } from "./core/housekeeping.js";
-import { acceptPrivacy, ensureHost, findPersonBySignIn, readHostName } from "./core/people.js";
+import {
+  acceptPrivacy,
+  ensureHost,
+  findPersonBySignIn,
+  readHostName,
+  saveUsername,
+} from "./core/people.js";
 import { createTables } from "./core/schema.js";
 import { claimWakeups, failWakeup, finishWakeup, postponeWakeup } from "./core/wakeups.js";
 import { endWebSession, findWebSession, startWebSession } from "./core/web-sessions.js";
@@ -139,8 +145,12 @@ export class ServerStore extends DurableObject {
     acceptPrivacy(this.#open(), { personId, via: "page" });
   }
 
-  /** @param {string} personId */
-  startWebSession(personId) {
+  /**
+   * @param {string} personId
+   * @param {string} username
+   */
+  startWebSession(personId, username) {
+    saveUsername(this.#open(), personId, username);
     return startWebSession(this.#open(), personId);
   }
 

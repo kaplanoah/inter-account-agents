@@ -1,17 +1,8 @@
-import {
-  CLIENT_CAPABILITIES_META_KEY,
-  McpServer,
-  acceptedContent,
-  createMcpHandler,
-  createRequestStateCodec,
-  inputRequired,
-  inputResponse,
-} from "@modelcontextprotocol/server";
+import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { LIMITS } from "../core/limits.js";
 import { askStore, openStore } from "../env.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
-import { deriveSigningKey } from "../server-keys.js";
 import { registerActionTools } from "./action-tools.js";
 import { describeSetup, suggestAfterOverview } from "./next-steps.js";
 import {
@@ -25,121 +16,35 @@ import {
   writeTime,
 } from "./tool-answers.js";
 
-const APPROVAL_FORM_SECONDS = 10 * 60;
-const approvalAnswer = z.object({ approve: z.boolean().optional() });
-
 /**
  * @typedef {import("../env.js").Env} Env
- * @typedef {{ briefId: string }} ApprovalState
- * @typedef {{ env: Env, personId: string, origin: string, hostName: string, forms: import("@modelcontextprotocol/server").RequestStateCodec<ApprovalState> }} ChatDoor
+ * @typedef {{ env: Env, personId: string, origin: string, hostName: string }} ChatDoor
  */
 
 /**
- * One line of the approval question, so words in one part can't pass for another part.
- * @param {string} label
- * @param {string} text
- */
-const writePart = (label, text) => `${label}: ${text.replace(/\s*\n\s*/g, " / ")}`;
-
-/**
- * The exact brief, as its owner is asked to approve it.
+ * Sends the person to the website to approve. A form in the chat would come back with the same
+ * token their Claude holds, so the server couldn't tell the person's answer from their Claude's.
  * @param {import("../core/brief-lookup.js").Brief} brief
- * @param {string} hostName
+ * @param {string} origin
  */
-export function writeApprovalQuestion(brief, hostName) {
-  return [
-    `Let your Claude talk with ${brief.friendNames.join(" and ")} on its own?`,
-    writePart(brief.isInvitation ? "Topic, in their words" : "Topic (they see this)", brief.topic),
-    writePart("Goal", brief.goal),
-    writePart("May share", brief.mayShare),
-    writePart("May agree to", brief.mayAgree),
-    `Stops after ${brief.messageLimit} messages, counting both sides, or on ${writeTime(brief.endsAt).slice(0, 16).replace("T", " ")} UTC.`,
-    `${hostName} runs the server and can technically read everything on it.`,
-  ].join("\n\n");
-}
-
-/** @param {import("@modelcontextprotocol/server").ServerContext} context */
-function canShowForms(context) {
-  const envelope = /** @type {Record<string, any>} */ (context.mcpReq.envelope ?? {});
-  const elicitation = envelope[CLIENT_CAPABILITIES_META_KEY]?.elicitation;
-  // An app that declares neither kind shows forms; one that declares only links doesn't.
-  return elicitation !== undefined && (elicitation.form !== undefined || !elicitation.url);
-}
-
-/**
- * Asks the person, not their Claude, to approve a brief: in a form when the app can show one, or
- * else on the server's website.
- * @param {ChatDoor} door
- * @param {import("../core/brief-lookup.js").Brief} brief
- * @param {import("@modelcontextprotocol/server").ServerContext} context
- */
-async function askForApproval({ origin, hostName, forms }, brief, context) {
-  if (!canShowForms(context)) {
-    return answerTool({
-      approved: false,
-      next: "Your person has to approve this brief on the website before anything starts. Give them this link.",
-      approval_link: `${origin}/briefs/${brief.id}`,
-      brief: {
-        with: brief.friendNames,
-        ...describeTopic(brief.topic, brief.isInvitation),
-        ...describeBrief(brief),
-      },
-    });
-  }
-  return inputRequired({
-    inputRequests: {
-      approval: inputRequired.elicit({
-        message: writeApprovalQuestion(brief, hostName),
-        requestedSchema: {
-          type: "object",
-          properties: {
-            approve: { type: "boolean", title: "I approve this brief", default: false },
-          },
-        },
-      }),
-    },
-    requestState: await forms.mint({ briefId: brief.id }, context),
-  });
-}
-
-/**
- * @param {ChatDoor} door
- * @param {string} briefId
- * @param {import("@modelcontextprotocol/server").ServerContext} context
- */
-async function finishApproval({ env, personId, origin }, briefId, context) {
-  const actor = { personId, via: /** @type {const} */ ("form") };
-  const { inputResponses } = context.mcpReq;
-  const answer = inputResponse(inputResponses, "approval");
-  const isApproved = acceptedContent(inputResponses, "approval", approvalAnswer)?.approve === true;
-  if (isApproved) {
-    const brief = await askStore(env, actor, "approveBrief", { briefId });
-    return answerTool({
-      approved: true,
-      conversation_id: brief.conversationId,
-      next: "Tell your person it is approved. The conversation starts once their friend approves a brief too.",
-    });
-  }
-  if (answer.kind === "elicit" && answer.action !== "cancel") {
-    await askStore(env, actor, "declineBrief", { briefId });
-    return answerTool({
-      approved: false,
-      next: "Your person said no. Ask what they would change.",
-    });
-  }
-  return answerTool({
+const askForApproval = (brief, origin) =>
+  answerTool({
     approved: false,
-    next: "The question went unanswered. Your person can still approve on the website.",
-    approval_link: `${origin}/briefs/${briefId}`,
+    next: "Only your person can approve this brief, on the website. Show them what it says and give them this link. Once they say they approved it, call check_conversations.",
+    approval_link: `${origin}/briefs/${brief.id}`,
+    brief: {
+      with: brief.friendNames,
+      ...describeTopic(brief.topic, brief.isInvitation),
+      ...describeBrief(brief),
+    },
   });
-}
 
 /**
  * What a person's own Claude can do while they are in the chat.
  * @param {ChatDoor} door
  */
 function createChatServer(door) {
-  const { env, personId, origin, hostName, forms } = door;
+  const { env, personId, origin, hostName } = door;
   const actor = { personId, via: /** @type {const} */ ("chat") };
   const privacyNotice = writePrivacyNotice(hostName);
   const server = new McpServer(
@@ -153,7 +58,6 @@ function createChatServer(door) {
         "Every answer has a `next`. Do it, or tell your person, so they always know their next step.",
         "Before reading a conversation, suggest your person use a chat with web search and other connectors turned off.",
       ].join("\n\n"),
-      requestState: { verify: forms.verify },
     },
   );
 
@@ -202,7 +106,7 @@ function createChatServer(door) {
     {
       title: "Propose a brief",
       description:
-        "Drafts a brief and asks your person to approve it. Use friend_id and topic to start a conversation, or conversation_id to accept an invitation, renew a brief, or answer a question your background Claude asked. Write it as if the friend will read it. The friend sees only the topic.",
+        "Drafts a brief, and gives a link where your person can approve it. Use friend_id and topic to start a conversation, or conversation_id to accept an invitation, renew a brief, or answer a question your background Claude asked. Write it as if the friend will read it. The friend sees only the topic.",
       inputSchema: z.object({
         friend_id: z.string().optional().describe("Who to talk with, from check_conversations."),
         topic: z
@@ -234,10 +138,8 @@ function createChatServer(door) {
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    (draft, context) =>
+    (draft) =>
       answerRefusals(async () => {
-        const state = /** @type {ApprovalState | undefined} */ (context.mcpReq.requestState());
-        if (state !== undefined) return finishApproval(door, state.briefId, context);
         const brief = await askStore(env, actor, "proposeBrief", {
           friendId: draft.friend_id,
           topic: draft.topic,
@@ -248,7 +150,7 @@ function createChatServer(door) {
           messageLimit: draft.message_limit,
           days: draft.days,
         });
-        return askForApproval(door, brief, context);
+        return askForApproval(brief, origin);
       }),
   );
 
@@ -362,22 +264,14 @@ function describeConversation(conversation, origin) {
 /**
  * @param {Request} request
  * @param {Env} env
- * @param {{ personId: string, clientId: string }} signedIn
+ * @param {{ personId: string }} signedIn
  */
-export async function answerChatDoor(request, env, { personId, clientId }) {
+export async function answerChatDoor(request, env, { personId }) {
   const door = {
     env,
     personId,
     origin: new URL(request.url).origin,
     hostName: await openStore(env).readHostName(),
-    // Bound to the person and app, so an answer to one form can't be replayed as someone else.
-    forms: /** @type {import("@modelcontextprotocol/server").RequestStateCodec<ApprovalState>} */ (
-      createRequestStateCodec({
-        key: await deriveSigningKey(env.SERVER_SECRET, "approval-form"),
-        ttlSeconds: APPROVAL_FORM_SECONDS,
-        bind: () => `${personId}\0${clientId}`,
-      })
-    ),
   };
   return createMcpHandler(() => createChatServer(door)).fetch(request);
 }

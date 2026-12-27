@@ -29,7 +29,7 @@ test("a new conversation says whose move it is until both have approved", () => 
   const readState = (/** @type {string} */ personId) =>
     server.run(personId, "page", "readConversation", { conversationId }).state;
   assert.equal(readState(ada), "draft");
-  server.run(ada, "form", "approveBrief", { briefId: id });
+  server.run(ada, "page", "approveBrief", { briefId: id });
   assert.equal(readState(ada), "waiting_for_approval");
   assert.equal(readState(sam), "invitation");
 });

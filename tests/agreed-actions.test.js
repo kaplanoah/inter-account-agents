@@ -60,7 +60,7 @@ test("an agreement waits for its owner's yes, which is good for one try", () => 
   assert.equal(readState(), "action_waiting");
   assert.deepEqual(server.run(sam, "chat", "readOverview").openActions, []);
 
-  for (const via of /** @type {const} */ (["chat", "form", "background"])) {
+  for (const via of /** @type {const} */ (["chat", "background"])) {
     assert.equal(server.refuse(ada, via, "approveAction", { actionId, seenAt: 0 }), "not_allowed");
   }
   assert.equal(server.refuse(sam, "page", "approveAction", { actionId, seenAt: 0 }), "not_found");
@@ -123,7 +123,7 @@ test("a no is final, and an off switch stops approved actions too", () => {
   const first = agreeOnDinner(declined);
   const declinedId = first.agree();
   assert.equal(
-    declined.refuse(first.ada, "form", "declineAction", { actionId: declinedId }),
+    declined.refuse(first.ada, "chat", "declineAction", { actionId: declinedId }),
     "not_allowed",
   );
   declined.run(first.ada, "page", "declineAction", { actionId: declinedId });

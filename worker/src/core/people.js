@@ -91,6 +91,20 @@ const checkHostName = (name) =>
   checkPlainText(name, { name: "host's name", maxLength: LIMITS.nameLength, isOneLine: true });
 
 /**
+ * A name nobody else here has, so taking over as host never fails over one.
+ * @param {Context} context
+ * @param {string} signInId
+ * @param {string} name
+ */
+function findFreeName({ sql }, signInId, name) {
+  const choices = [name, `${name} (host)`, `${name} (${randomUUID().slice(0, 8)})`];
+  const isFree = (/** @type {string} */ choice) =>
+    sql.exec("SELECT 1 FROM people WHERE name = ? AND sign_in_id <> ?", choice, signInId).toArray()
+      .length === 0;
+  return choices.find(isFree) ?? randomUUID();
+}
+
+/**
  * Makes the person named in the server's settings its host. Runs at every start.
  * @param {Context} context
  * @param {{ signInId: string, name: string }} host
@@ -111,7 +125,7 @@ export function ensureHost(context, { signInId, name }) {
        status = CASE status WHEN 'removed' THEN 'invited' ELSE status END`,
     randomUUID(),
     signInId,
-    checkHostName(name),
+    findFreeName(context, signInId, checkHostName(name)),
     now,
   );
 }
@@ -119,7 +133,7 @@ export function ensureHost(context, { signInId, name }) {
 /**
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ signInId: string, name: string }} input
+ * @param {{ signInId: string, username: string, name: string }} input
  */
 export function invitePerson(context, actor, input) {
   requireHost(context, actor);
@@ -158,7 +172,23 @@ export function invitePerson(context, actor, input) {
     name,
     now,
   );
+  const invited = findPersonBySignIn(context, input.signInId);
+  if (invited !== null) saveUsername(context, invited.id, input.username);
   recordInLog(context, actor, "invite_person");
+}
+
+/**
+ * @param {Context} context
+ * @param {string} personId
+ * @param {string} username
+ */
+export function saveUsername({ sql }, personId, username) {
+  sql.exec(
+    `INSERT INTO usernames (person_id, username) VALUES (?, ?)
+     ON CONFLICT (person_id) DO UPDATE SET username = excluded.username`,
+    personId,
+    username,
+  );
 }
 
 /**
@@ -256,7 +286,13 @@ export function listPeople({ sql }, actor) {
  */
 export function listEveryone(context, actor) {
   requireHost(context, actor);
-  return context.sql.exec("SELECT * FROM people ORDER BY name").toArray().map(readPersonRow);
+  return context.sql
+    .exec("SELECT * FROM people LEFT JOIN usernames ON person_id = id ORDER BY name")
+    .toArray()
+    .map((row) => ({
+      ...readPersonRow(row),
+      username: /** @type {string | null} */ (row.username),
+    }));
 }
 
 /** @param {Context} context */

@@ -1,16 +1,15 @@
 import { RuleError } from "./rule-error.js";
 
 // Characters a reader can't see can carry instructions only a Claude would notice: control and
-// text-direction characters, zero-width marks, and Unicode tags.
-const HIDDEN_CHARACTERS = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu;
+// text-direction characters, zero-width marks, Unicode tags, and the blank Braille pattern.
+const HIDDEN_CHARACTERS =
+  /[[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]--[\n\t]]/v;
 
-// Line breaks and tabs, and the two marks that emoji are built with.
-const ALLOWED_CHARACTERS = new Set(["\n", "\t", "\u200D", "\uFE0F"]);
+// Some emoji are built with invisible marks, which are fine there and nowhere else.
+const EMOJI = /\p{RGI_Emoji}/gv;
 
 /** @param {string} text */
-function hasHiddenCharacters(text) {
-  return (text.match(HIDDEN_CHARACTERS) ?? []).some((found) => !ALLOWED_CHARACTERS.has(found));
-}
+const hasHiddenCharacters = (text) => HIDDEN_CHARACTERS.test(text.replace(EMOJI, " "));
 
 /**
  * @param {string} name

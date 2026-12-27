@@ -69,7 +69,7 @@ export function createTestServer() {
     },
     /** @param {string} name @param {string} signInId */
     invite: (name, signInId) => {
-      server.run(server.ada, "page", "invitePerson", { name, signInId });
+      server.run(server.ada, "page", "invitePerson", { name, signInId, username: name });
       return join(signInId);
     },
     /**
@@ -84,13 +84,13 @@ export function createTestServer() {
         goal: "Agree on a time and place.",
         ...starterBrief,
       });
-      server.run(starter, "form", "approveBrief", { briefId: first.id });
+      server.run(starter, "page", "approveBrief", { briefId: first.id });
       const second = server.run(friend, "chat", "proposeBrief", {
         conversationId: first.conversationId,
         goal: "Find an evening that suits me.",
         ...friendBrief,
       });
-      server.run(friend, "form", "approveBrief", { briefId: second.id });
+      server.run(friend, "page", "approveBrief", { briefId: second.id });
       return first.conversationId;
     },
     /** @param {string} personId */

@@ -37,7 +37,7 @@ test("nothing can be sent until both people approve", () => {
   assert.equal(server.refuse(ada, "chat", "sendMessage", message), "not_approved");
   assert.equal(server.refuse(sam, "chat", "sendMessage", message), "not_found");
 
-  server.run(ada, "form", "approveBrief", { briefId: brief.id });
+  server.run(ada, "page", "approveBrief", { briefId: brief.id });
   assert.equal(server.refuse(ada, "chat", "sendMessage", message), "not_approved");
   assert.equal(server.refuse(sam, "chat", "sendMessage", message), "not_approved");
 });
@@ -52,13 +52,13 @@ test("a draft stays private to its writer, and an invitation shows only the topi
   assert.deepEqual(server.run(sam, "chat", "readOverview").conversations, []);
   assert.equal(server.refuse(sam, "chat", "readConversation", { conversationId }), "not_found");
 
-  server.run(ada, "form", "approveBrief", { briefId: id });
+  server.run(ada, "page", "approveBrief", { briefId: id });
   const seen = server.run(sam, "chat", "readConversation", { conversationId });
   assert.equal(seen.topic, "Dinner");
   assert.equal(seen.brief, null);
   assert.doesNotMatch(JSON.stringify(seen), /cheap/);
   assert.equal(server.refuse(sam, "chat", "readBrief", { briefId: id }), "not_found");
-  assert.equal(server.refuse(sam, "form", "approveBrief", { briefId: id }), "not_found");
+  assert.equal(server.refuse(sam, "page", "approveBrief", { briefId: id }), "not_found");
 });
 
 test("only a person's own answer approves a brief", () => {
@@ -71,7 +71,7 @@ test("only a person's own answer approves a brief", () => {
   assert.equal(server.refuse(ada, "chat", "approveBrief", { briefId: id }), "not_allowed");
   assert.equal(server.refuse(ada, "background", "approveBrief", { briefId: id }), "not_allowed");
   assert.equal(server.refuse(ada, "background", "proposeBrief", {}), "not_allowed");
-  assert.equal(server.run(ada, "form", "readBrief", { briefId: id }).status, "proposed");
+  assert.equal(server.run(ada, "page", "readBrief", { briefId: id }).status, "proposed");
 });
 
 test("an approved brief never changes; a wider one needs its own yes", () => {
@@ -125,7 +125,7 @@ test("a brief can be renewed for a few days after it ends, and then the conversa
   tidyUp(server.context);
   for (const person of [ada, sam]) {
     const { id } = server.run(person, "chat", "proposeBrief", { conversationId, goal: "Again." });
-    server.run(person, "form", "approveBrief", { briefId: id });
+    server.run(person, "page", "approveBrief", { briefId: id });
   }
   server.run(ada, "chat", "sendMessage", { conversationId, text: "Back again" });
 
@@ -144,7 +144,7 @@ test("a brief whose end date has passed can't be approved", () => {
     days: 1,
   });
   server.passTime(DAY_MS);
-  assert.equal(server.refuse(ada, "form", "approveBrief", { briefId: id }), "brief_ended");
+  assert.equal(server.refuse(ada, "page", "approveBrief", { briefId: id }), "brief_ended");
 });
 
 test("brief limits can't be set past the server's own", () => {
@@ -226,12 +226,18 @@ test("messages are plain, visible text of a limited size", () => {
     "an escape": "\u001B[2J",
     "a rare variation selector": "\u{E0100}",
     "half a character": "\uD800",
+    "an emoji joiner between letters": "\u200D",
+    "an emoji style mark on its own": "\uFE0F",
+    "a repeated emoji style mark": "\u2764\uFE0F\uFE0F",
+    "a repeated emoji joiner": "\u{1F468}\u200D\u200D\u{1F469}",
+    "a blank Braille pattern": "\u2800",
   };
   for (const [name, character] of Object.entries(hidden)) {
     assert.equal(refuse(`Hi${character} there`), "hidden_characters", name);
   }
-  const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467} \u2764\uFE0F";
-  server.run(ada, "chat", "sendMessage", { conversationId, text: `Line one\nLine two ${family}` });
+  const emoji =
+    "\u{1F468}\u200D\u{1F469}\u200D\u{1F467} \u2764\uFE0F 1\uFE0F\u20E3 \u{1F44D}\u{1F3FD}";
+  server.run(ada, "chat", "sendMessage", { conversationId, text: `Line one\nLine two ${emoji}` });
 });
 
 test("ending a conversation stops both sides at once", () => {
@@ -255,7 +261,7 @@ test("an invitation can be turned down", () => {
     topic: "Dinner",
     goal: "Agree on a time.",
   });
-  server.run(ada, "form", "approveBrief", { briefId: brief.id });
+  server.run(ada, "page", "approveBrief", { briefId: brief.id });
   const { conversationId } = brief;
   server.run(sam, "chat", "stopConversation", { conversationId });
   assert.equal(server.run(ada, "chat", "readConversation", { conversationId }).status, "ended");

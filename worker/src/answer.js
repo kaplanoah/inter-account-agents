@@ -266,7 +266,7 @@ async function answerForm(request, env, { fetcher }) {
       "Go back, reload the page, and try again.",
     );
   }
-  return redirectTo(next);
+  return typeof next === "string" ? redirectTo(next) : answerHtml(next.page);
 }
 
 /** @param {Request} request */

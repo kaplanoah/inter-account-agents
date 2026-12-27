@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   beginGitHubSignIn,
-  findGitHubSignInId,
+  findGitHubAccount,
   finishGitHubSignIn,
 } from "../worker/src/github-sign-in.js";
 import { createTestWebsite } from "./test-website.js";
@@ -37,6 +37,7 @@ test("someone is known by GitHub's lasting id, and goes back where they were", a
   const github = createGitHub({ id: 42, login: "sam" });
   assert.deepEqual(await finishGitHubSignIn(env, { url, sealedAttempt, now: NOW }, github), {
     signInId: "github:42",
+    username: "sam",
     returnTo: "/settings",
   });
   const query = new URL(address).searchParams;
@@ -71,8 +72,8 @@ test("an answer from GitHub without a proper id signs nobody in", async () => {
 
 test("only a real person's username can be invited", async () => {
   const find = (/** @type {string} */ username, /** @type {any} */ user) =>
-    findGitHubSignInId(env, username, createGitHub(user));
-  assert.equal(await find("sam", { id: 2, type: "User" }), "github:2");
+    findGitHubAccount(env, username, createGitHub(user));
+  assert.equal((await find("sam", { id: 2, type: "User", login: "sam" })).signInId, "github:2");
   await assert.rejects(find("acme", { id: 3, type: "Organization" }), { code: "not_a_user" });
   for (const username of ["", "../user", "sam?x=1", "-sam", "s".repeat(40)]) {
     await assert.rejects(find(username, { id: 2, type: "User" }), { code: "bad_username" });

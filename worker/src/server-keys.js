@@ -2,7 +2,7 @@ import { Buffer } from "node:buffer";
 
 /**
  * What each derived key is for. A value sealed for one use can't be opened for another.
- * @typedef {"wake-key" | "sign-in" | "approval-form"} KeyUse
+ * @typedef {"wake-key" | "sign-in"} KeyUse
  */
 
 /**
@@ -39,14 +39,6 @@ async function deriveKey(serverSecret, use) {
 async function deriveSealingKey(serverSecret, use) {
   const key = await deriveKey(serverSecret, use);
   return crypto.subtle.importKey("raw", key, "AES-GCM", false, ["encrypt", "decrypt"]);
-}
-
-/**
- * @param {string} serverSecret
- * @param {KeyUse} use
- */
-export async function deriveSigningKey(serverSecret, use) {
-  return new Uint8Array(await deriveKey(serverSecret, use));
 }
 
 /**

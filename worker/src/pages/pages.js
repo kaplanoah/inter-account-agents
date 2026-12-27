@@ -471,9 +471,14 @@ export function writeConversationPage(conversation, person, writeTime) {
             html`<h2>What your Claude suggests you do</h2>
               <p class="words">${nextStep}</p>
               <p class="muted">
-                Your background Claude wrote this after reading your friend's messages. Read it
-                before you act on it or paste it.
-              </p>`
+                Your background Claude wrote this after reading your friend's messages. Decide for
+                yourself whether to do it, and don't paste it to a Claude.
+              </p>
+              <p>For help with it, ask Claude in a chat:</p>
+              <code
+                >Check Inter-Account Agents and help me with the next step for conversation
+                ${id}.</code
+              >`
           }
         </section>`
       }
@@ -588,6 +593,11 @@ export function writeSettingsPage(
         ${writeAction("disconnect", {}, "Disconnect all", "danger")}
       </section>
       <section>
+        <h2>Sign every browser out</h2>
+        <p>Signs you out of this website everywhere, here too. Then sign in again.</p>
+        ${writeAction("sign-out-everywhere", {}, "Sign out everywhere", "danger")}
+      </section>
+      <section>
         <h2>Who can see your messages</h2>
         ${writePrivacyText(hostName)}
       </section>`,
@@ -595,8 +605,31 @@ export function writeSettingsPage(
   );
 }
 
+/** @param {string} username */
+const writeProfileLink = (username) =>
+  html`<a href="https://github.com/${username}">@${username}</a>`;
+
 /**
- * @param {Person[]} people
+ * Shows the host which account they are about to let in, since a typo can be someone else's name.
+ * @param {{ username: string, name: string }} invitation
+ * @param {Person} host
+ */
+export const writeInvitePage = ({ username, name }, host) =>
+  writePage(
+    `Invite ${name}?`,
+    html`<section>
+      <p>GitHub has this account: ${writeProfileLink(username)}</p>
+      <p>Open it and check that it's your friend's. Whoever owns it can join as ${name}.</p>
+      <div class="actions">
+        ${writeAction("invite-person", { username, name }, `Invite @${username}`)}
+        <a class="button" href="/people">Go back</a>
+      </div>
+    </section>`,
+    host,
+  );
+
+/**
+ * @param {(Person & { username: string | null })[]} people
  * @param {Person} host
  * @param {{ isServerPaused: boolean, origin: string }} server
  */
@@ -621,7 +654,7 @@ export function writePeoplePage(people, host, { isServerPaused, origin }) {
       <section>
         <h2>Invite someone</h2>
         <p>They sign in with GitHub, so you need their username.</p>
-        <form method="post" action="/do/invite-person">
+        <form method="post" action="/do/find-person">
           <label>
             GitHub username
             <input name="username" autocomplete="off" autocapitalize="none" required />
@@ -630,7 +663,7 @@ export function writePeoplePage(people, host, { isServerPaused, origin }) {
             What everyone here calls them
             <input name="name" maxlength="${LIMITS.nameLength}" autocomplete="off" required />
           </label>
-          <button>Invite</button>
+          <button>Find them</button>
         </form>
         <p>Then send them this. Their Claude does the rest with them.</p>
         <code
@@ -642,9 +675,10 @@ export function writePeoplePage(people, host, { isServerPaused, origin }) {
         <h2>Everyone</h2>
         <ul class="plain">
           ${people.map(
-            ({ id, name, status, isHost }) =>
+            ({ id, name, status, isHost, username }) =>
               html`<li>
-                ${name} <span class="muted">${isHost ? "host" : status}</span>
+                ${name} ${username !== null && writeProfileLink(username)}
+                <span class="muted">${isHost ? "host" : status}</span>
                 ${
                   !isHost &&
                   status !== "removed" &&
@@ -688,13 +722,11 @@ export const writeConsentPage = (client, { handle, doorName, person, hostName })
           }
           Access goes to <strong>${client.redirectHost}</strong>, as ${person.name}.
         </p>
-        ${
-          client.redirectIsLoopback &&
-          html`<p class="notice">
-            This sends access to an app on your computer. Continue only if you just started
-            connecting from it.
-          </p>`
-        }
+        ${client.redirectIsLoopback && html`<p>This sends access to an app on your computer.</p>`}
+        <p class="notice">
+          Select Allow only if you just started connecting your own Claude. If someone sent you
+          here, select Deny: it could let their Claude in as you.
+        </p>
         ${DOOR_WORDS[doorName]}
         <form method="post" action="/authorize">
           <input type="hidden" name="handle" value="${handle}" />

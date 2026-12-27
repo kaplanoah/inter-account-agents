@@ -381,3 +381,27 @@ test("a session that breaks off before answering is reported, but not one that h
     );
   }
 });
+
+test("a long conversation still fits in what a background Claude can read, newest messages first", () => {
+  const { server, ada, sam, conversationId } = createTalkingPair();
+  const length = LIMITS.messageLength;
+  for (let number = 1; number <= 14; number += 1) {
+    const text = `${number}: `.padEnd(length, number % 2 === 0 ? '"' : "a");
+    server.run(sam, "page", "sendMessage", { conversationId, text });
+  }
+  const { code } = server.wake().find(({ personId }) => personId === ada) ?? assert.fail();
+  const opened = server.run(ada, "background", "openTurn", { code });
+  assert.equal(opened.hasEarlierMessages, true);
+  assert.equal(opened.messages.at(-1)?.number, 14);
+  assert.ok(opened.messages.length > 1);
+  assert.ok(JSON.stringify(opened.messages).length < 50_000);
+});
+
+test("a short conversation is shown whole", () => {
+  const { server, ada, sam, conversationId } = createTalkingPair();
+  server.run(sam, "page", "sendMessage", { conversationId, text: "Hello." });
+  const { code } = server.wake().find(({ personId }) => personId === ada) ?? assert.fail();
+  const opened = server.run(ada, "background", "openTurn", { code });
+  assert.equal(opened.hasEarlierMessages, false);
+  assert.equal(opened.messages.length, 1);
+});

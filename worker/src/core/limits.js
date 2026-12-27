@@ -42,6 +42,9 @@ export const LIMITS = {
   // The same text sent again this soon is a retry, not a second message.
   repeatedMessageMs: MINUTE_MS,
   messagesPerRead: 100,
+  // Claude Code saves an answer over 50,000 characters to a file, which a background Claude may not
+  // open. The rest is room for the rules and the brief.
+  turnMessagesLength: 38_000,
   // How long the other side has to write its report once one side is done.
   closingMs: DAY_MS,
   // How long after its last brief ends a conversation can still be renewed.

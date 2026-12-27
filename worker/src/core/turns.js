@@ -7,6 +7,7 @@ import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { requireConversation } from "./membership.js";
 import { sendMessage } from "./messages.js";
+import { keepNewestMessages } from "./newest-messages.js";
 import { findPerson, isServerPaused } from "./people.js";
 import { checkPlainText } from "./plain-text.js";
 import { RuleError } from "./rule-error.js";
@@ -96,9 +97,18 @@ export function openTurn(context, actor, { code }) {
     recordInLog(context, actor, "open_turn", { conversationId, briefId: brief.id });
   }
   const { status } = requireConversation(context, actor, conversationId);
-  const messages = listMessages(context, conversationId, actor.personId);
+  const messages = keepNewestMessages(
+    listMessages(context, conversationId, actor.personId),
+    LIMITS.turnMessagesLength,
+  );
   markReadByBackground(context, conversationId, actor.personId, messages);
-  return { ownerName: findPerson(context, actor.personId)?.name, brief, status, messages };
+  return {
+    ownerName: findPerson(context, actor.personId)?.name,
+    brief,
+    status,
+    messages,
+    hasEarlierMessages: (messages[0]?.number ?? 1) > 1,
+  };
 }
 
 /**
@@ -123,14 +133,20 @@ export function readNewMessages(context, actor, { code }) {
   const { conversationId } = requireTurn(context, actor, code);
   requireReadable(context, conversationId);
   const { status, participant } = requireConversation(context, actor, conversationId);
-  const messages = listMessages(
+  const unread = listMessages(
     context,
     conversationId,
     actor.personId,
     participant.backgroundReadTo,
   ).filter((message) => !message.isFromYou);
+  const messages = keepNewestMessages(unread, LIMITS.turnMessagesLength);
   markReadByBackground(context, conversationId, actor.personId, messages);
-  return { status, messages, conversationId };
+  return {
+    status,
+    messages,
+    hasEarlierMessages: messages.length < unread.length,
+    conversationId,
+  };
 }
 
 /**

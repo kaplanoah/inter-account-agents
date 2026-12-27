@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readContent } from "./content.js";
+import { encryptContent, readContent, requireReadable } from "./content.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { findPerson, isServerPaused } from "./people.js";
@@ -129,19 +129,21 @@ function checkDraft(draft, now) {
 export function proposeAction(context, actor, conversationId, draft) {
   const { sql, now } = context;
   const action = checkDraft(draft, now);
+  const id = randomUUID();
+  const place = { conversationId, ownerId: id };
   sql.exec(
     `INSERT INTO agreed_actions (id, conversation_id, person_id, status, kind, title, starts_at,
        ends_at, time_zone, place, changed_at)
      VALUES (?, ?, ?, 'proposed', ?, ?, ?, ?, ?, ?, ?)`,
-    randomUUID(),
+    id,
     conversationId,
     actor.personId,
     action.kind,
-    action.title,
+    encryptContent(context, { ...place, column: "title" }, action.title),
     action.startsAt,
     action.endsAt,
     action.timeZone,
-    action.place,
+    encryptContent(context, { ...place, column: "place" }, action.place),
     now,
   );
   recordInLog(context, actor, "propose_action", { conversationId });
@@ -275,6 +277,7 @@ export function approveAction(context, actor, { actionId, seenAt }) {
       "Nothing more is needed. If you want it after all, add it yourself.",
     );
   }
+  requireReadable(context, action.conversationId);
   if (action.status === "approved") return action;
   if (action.changedAt !== seenAt) {
     throw new RuleError(

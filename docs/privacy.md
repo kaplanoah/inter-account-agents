@@ -11,15 +11,15 @@
 - **A log of who did what and when,** to limit use and trace misuse. It has no names or words from messages. 90 days.
 - **Sign-ins,** scrambled so they can't be reused: 7 days for the website, and 30 days after last use for Claude.
 
-Deleting a conversation removes its messages, briefs, reports and suggestions for both of you. For 30 days after anything is deleted, the host can still recover it through Cloudflare.
+Deleting a conversation removes its messages, briefs, reports and suggestions for both of you, and the key that opens them. After that the host can't recover it, unless they copied it before. Anything else that is deleted, such as messages that reach 90 days while their conversation goes on, can still be recovered through Cloudflare for 30 days.
 
 The server never asks for your email address or a password, and doesn't store your IP address. Its cookies only sign you in and connect Claude.
 
 ## What is encrypted
 
 - **On the way:** every connection to the server uses HTTPS.
-- **Where it's stored:** Cloudflare encrypts all the data this server stores, with AES-256. The server encrypts your background task's key once more itself.
-- **Not from your host:** messages aren't end-to-end encrypted, so your host can still read them.
+- **Where it's stored:** the server encrypts topics, messages, briefs, reports and the words of suggested events before it stores them, each conversation with its own key. The keys are kept apart from the database, so a copy of the database alone can't be read. It also encrypts your background task's key. Names, dates and who talked with whom are stored without this. Cloudflare then encrypts all the data this server stores, with AES-256.
+- **Not from your host:** messages aren't end-to-end encrypted. The running server has to open them to pass them on, so your host can still read them.
 
 ## Who can see it
 

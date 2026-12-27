@@ -1,5 +1,5 @@
 import { findApprovedBrief } from "./brief-lookup.js";
-import { readContent } from "./content.js";
+import { encryptContent, readContent } from "./content.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { listOtherParticipants, requireConversation } from "./membership.js";
@@ -111,7 +111,7 @@ export function sendMessage(context, actor, { conversationId, text: rawText }) {
       conversationId,
       actor.personId,
       actor.via,
-      text,
+      encryptContent(context, { conversationId, column: "text", ownerId: actor.personId }, text),
       now,
     )
     .toArray();

@@ -1,8 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CONTENT_COLUMNS, UNREADABLE_TEXT, encryptContent } from "../worker/src/core/content.js";
+import { ConversationKeys } from "../worker/src/conversation-keys.js";
+import {
+  CONTENT_COLUMNS,
+  UNREADABLE_TEXT,
+  encryptContent,
+  readContent,
+} from "../worker/src/core/content.js";
 import { ENCRYPTED_MARK } from "../worker/src/core/encryption.js";
-import { encryptReadableContent } from "../worker/src/core/old-content.js";
+import { encryptOldContent } from "../worker/src/key-upkeep.js";
+import { createFakeKeyNamespace } from "./fake-key-namespace.js";
 import { createTestServer, finishSetup } from "./test-server.js";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -50,23 +57,81 @@ const listStoredTexts = ({ sql }) =>
       .map(({ text }) => ({ column: `${table}.${column}`, text })),
   );
 
-test("a conversation reads the same once its texts are encrypted", () => {
-  const { server, read } = createFullConversation();
-  read(); // The first look marks everything as read.
-  const before = read();
-  assert.match(JSON.stringify(before), /Is Thursday free.*Dinner with Sam/);
-  encryptReadableContent(server.context);
+/**
+ * Puts every text back the way the version before encryption stored it.
+ * @param {ReturnType<typeof createTestServer>} server
+ */
+function makeReadable({ context, sql }) {
+  for (const { table, column, conversation, owner } of CONTENT_COLUMNS) {
+    const rows = sql
+      .exec(
+        `SELECT rowid AS row, ${conversation} AS conversation_id, ${owner} AS owner_id,
+           ${column} AS text FROM ${table} WHERE ${column} <> ''`,
+      )
+      .toArray();
+    for (const { row, conversation_id: conversationId, owner_id: ownerId, text } of rows) {
+      const words = readContent(context, { conversationId, column, ownerId }, text);
+      sql.exec(`UPDATE ${table} SET ${column} = ? WHERE rowid = ?`, words, row);
+    }
+  }
+}
+
+test("everything people and their Claudes write is stored encrypted", () => {
+  const { server } = createFullConversation();
   const stored = listStoredTexts(server);
   assert.equal(new Set(stored.map(({ column }) => column)).size, CONTENT_COLUMNS.length);
   for (const { column, text } of stored) assert.ok(text.startsWith(ENCRYPTED_MARK), column);
+});
+
+test("what an older version stored readable is encrypted, and reads the same", async () => {
+  const { server, conversationId, read } = createFullConversation();
+  read(); // The first look marks everything as read.
+  const before = read();
+  assert.match(JSON.stringify(before), /Is Thursday free.*Dinner with Sam/);
+  makeReadable(server);
   assert.deepEqual(read(), before);
-  encryptReadableContent(server.context);
+  const namespace = createFakeKeyNamespace();
+  const keys = new ConversationKeys(namespace, "x".repeat(32));
+  server.context.findKey = keys.find;
+  await encryptOldContent(server.context, keys);
+  assert.ok(namespace.stored.has(`conversation-key:${conversationId}`));
+  const stored = listStoredTexts(server);
+  for (const { column, text } of stored) assert.ok(text.startsWith(ENCRYPTED_MARK), column);
+  assert.deepEqual(read(), before);
+  await encryptOldContent(server.context, keys);
   assert.deepEqual(listStoredTexts(server), stored, "nothing is encrypted twice");
+});
+
+test("a conversation whose key is missing never gets a new one", async () => {
+  const { server } = createFullConversation();
+  const namespace = createFakeKeyNamespace();
+  const keys = new ConversationKeys(namespace, "x".repeat(32));
+  server.context.findKey = keys.find;
+  const stored = listStoredTexts(server);
+  await encryptOldContent(server.context, keys);
+  assert.equal(namespace.stored.size, 0);
+  assert.deepEqual(listStoredTexts(server), stored);
+});
+
+test("nobody approves or carries on what they can't read", () => {
+  const server = createTestServer();
+  const { ada } = server;
+  const sam = server.invite("Sam", "github:2");
+  for (const personId of [ada, sam]) finishSetup(server, personId);
+  const conversationId = server.openConversation(ada, sam);
+  const { id: briefId } = server.run(ada, "chat", "proposeBrief", { conversationId, goal: "More" });
+  const [{ code }] = server.wake();
+  server.keys.delete(conversationId);
+  assert.equal(server.refuse(ada, "page", "approveBrief", { briefId }), "unreadable");
+  assert.equal(server.refuse(ada, "background", "openTurn", { code }), "unreadable");
+  assert.equal(
+    server.refuse(ada, "chat", "sendMessage", { conversationId, text: "Hello" }),
+    "unreadable",
+  );
 });
 
 test("without its key a conversation says it can't be read, and can still be deleted", () => {
   const { server, ada, conversationId } = createFullConversation();
-  encryptReadableContent(server.context);
   server.keys.delete(conversationId);
   const conversation = server.run(ada, "page", "readConversation", { conversationId });
   assert.equal(conversation.topic, UNREADABLE_TEXT);
@@ -83,7 +148,6 @@ test("without its key a conversation says it can't be read, and can still be del
 
 test("a text moved to another person or column can't be read", () => {
   const { server, ada, sam, conversationId } = createFullConversation();
-  encryptReadableContent(server.context);
   server.sql.exec("UPDATE messages SET sender_id = ? WHERE sender_id = ?", sam, ada);
   server.sql.exec("UPDATE participants SET note = next_step WHERE person_id = ?", ada);
   const { messages, note } = server.run(ada, "page", "readConversation", { conversationId });
@@ -94,18 +158,15 @@ test("a text moved to another person or column can't be read", () => {
   assert.equal(note, UNREADABLE_TEXT);
 });
 
-test("every column that holds free text is on the list", () => {
+test("no table holds readable words", () => {
   const { server } = createFullConversation();
-  const known = new Set(CONTENT_COLUMNS.map(({ table, column }) => `${table}.${column}`));
   const words = /Dinner|Agree|evening|Thursday|It is|place|noodle|table/;
   for (const { name } of server.sql
     .exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite%'")
     .toArray()) {
     for (const row of server.sql.exec(`SELECT * FROM ${name}`).toArray()) {
       for (const [column, value] of Object.entries(row)) {
-        if (typeof value === "string" && words.test(value)) {
-          assert.ok(known.has(`${name}.${column}`), `${name}.${column} holds words`);
-        }
+        if (typeof value === "string") assert.doesNotMatch(value, words, `${name}.${column}`);
       }
     }
   }

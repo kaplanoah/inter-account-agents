@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { listConversationsWithoutKey, encryptReadableContent } from "./core/old-content.js";
 import { forgetUnusedKey, listUnusedKeys, noteNewKey } from "./core/unused-keys.js";
 
 /**
@@ -26,6 +27,18 @@ export async function prepareConversation(context, keys) {
   noteNewKey(context, conversationId);
   await keys.create(conversationId);
   return conversationId;
+}
+
+/**
+ * Encrypts what a version from before encryption left readable. Call it once the keys are loaded.
+ * @param {Context} context
+ * @param {ConversationKeys} keys
+ */
+export async function encryptOldContent(context, keys) {
+  for (const conversationId of listConversationsWithoutKey(context)) {
+    await keys.create(conversationId);
+  }
+  encryptReadableContent(context);
 }
 
 /**

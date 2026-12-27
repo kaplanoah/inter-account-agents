@@ -2,12 +2,26 @@ import { CONTENT_COLUMNS, encryptContent } from "./content.js";
 import { ENCRYPTED_MARK } from "./encryption.js";
 
 /**
- * Texts that are stored readable, for the version that starts encrypting them.
+ * Texts stored readable, by a version of the server from before encryption. They can come back:
+ * a deploy that fails puts the version before in charge for a while.
  * @typedef {import("./log.js").Context} Context
  */
 
 const isReadable = (/** @type {string} */ column) =>
   `${column} <> '' AND substr(${column}, 1, ${ENCRYPTED_MARK.length}) <> ?`;
+
+/**
+ * Conversations that have never had a key. One whose topic is encrypted had one, so it gets no other.
+ * @param {Context} context
+ * @returns {string[]}
+ */
+export function listConversationsWithoutKey({ sql, findKey }) {
+  return sql
+    .exec(`SELECT id FROM conversations WHERE ${isReadable("topic")}`, ENCRYPTED_MARK)
+    .toArray()
+    .map(({ id }) => id)
+    .filter((id) => findKey(id) === null);
+}
 
 /**
  * Encrypts every readable text whose conversation has a key.

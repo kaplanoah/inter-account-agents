@@ -1,5 +1,5 @@
 import { findApprovedBrief } from "./brief-lookup.js";
-import { readContent } from "./content.js";
+import { encryptContent, readContent } from "./content.js";
 import { findConversationState, findOpenAction, findResumeTime } from "./conversation-state.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
@@ -54,11 +54,12 @@ export function openIfEveryoneApproved(context, conversationId, approverId) {
  */
 export function finishSide(context, actor, conversationId, { note, nextStep }) {
   const { sql, now } = context;
+  const place = { conversationId, ownerId: actor.personId };
   sql.exec(
     `UPDATE participants SET status = 'done', note = ?, next_step = ?
      WHERE conversation_id = ? AND person_id = ?`,
-    note,
-    nextStep,
+    encryptContent(context, { ...place, column: "note" }, note),
+    encryptContent(context, { ...place, column: "next_step" }, nextStep),
     conversationId,
     actor.personId,
   );

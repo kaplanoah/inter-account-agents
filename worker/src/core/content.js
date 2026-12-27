@@ -2,10 +2,8 @@ import { decryptText, encryptText, isEncrypted } from "./encryption.js";
 import { RuleError } from "./rule-error.js";
 
 /**
- * Reads what people and their Claudes wrote, whether it is stored readable or encrypted with its
- * conversation's own key, which is kept outside this database (see `conversation-keys.js`).
- * Nothing writes encrypted text yet: that starts once every version a deploy could go back to
- * can read it.
+ * Everything people and their Claudes write is stored encrypted, with a key of its conversation's
+ * own that is kept outside this database (see `conversation-keys.js`).
  * @typedef {import("./log.js").Context} Context
  * @typedef {typeof CONTENT_COLUMNS[number]["column"]} ContentColumn
  * @typedef {{ conversationId: string, column: ContentColumn, ownerId: string }} Place Where a text
@@ -50,7 +48,7 @@ const refuseUnreadable = () =>
  * @param {Context} context
  * @param {string} conversationId
  */
-function requireReadable({ findKey }, conversationId) {
+export function requireReadable({ findKey }, conversationId) {
   const key = findKey(conversationId);
   if (key === null) throw refuseUnreadable();
   return key;

@@ -46,44 +46,60 @@ const PRIVACY_LINKS = html`<p>
 </p>`;
 
 /**
- * The answer of `/health`, and how to match it to the code. The answer is the server's own word, so
- * this says which step only reads it and which one checks it.
- * @param {import("./agent-page.js").ServerFacts["health"]} health
+ * An answer exactly as the server sends it, with each kind of value in its own color.
+ * @param {Record<string, string | boolean>} answer
  */
-function writeVersionCheck(health) {
+function writeColoredJson(answer) {
+  const fields = Object.entries(answer).map(
+    ([name, value], index) =>
+      html`${index > 0 && ","}<span class="name">${JSON.stringify(name)}</span>:<span
+          class="${typeof value}"
+          >${JSON.stringify(value)}</span
+        >`,
+  );
+  return html`{${fields}}`;
+}
+
+/**
+ * How a person matches the server to the code. What `/health` answers is the server's own word, so
+ * this says which step only reads it and which one checks it.
+ * @param {import("./agent-page.js").ServerFacts} server
+ */
+function writeHumanCheck({ origin, hostName, health }) {
   const commit = findPublicCommit(health.release);
-  const checkGuide = linkToFile("docs/check-server.md", health.release);
-  return html`<h3>Which code is running</h3>
-    <code><a href="/health">GET /health</a><br />${JSON.stringify(health)}</code>
-    ${
-      commit === null
-        ? html`<p>This release names no public commit, so it can't be matched to the code.</p>`
-        : html`<ol>
-            <li>
-              <strong>Find the code it names.</strong> The release is the first 12 characters of
-              <a href="${REPOSITORY}/commit/${commit}">this commit</a>, and GitHub lists
-              <a href="${REPOSITORY}/deployments">each deploy</a>. So far, this is only the server's
-              own word.
-            </li>
-            <li>
-              <strong>Check that it's true.</strong> Ask the host for a read-only token, and
-              <a href="${checkGuide}">have your Claude compare</a> the running code with that
-              commit. The answer comes from Cloudflare, not from this server.
-            </li>
-          </ol>`
-    }`;
+  const guide = linkToFile("docs/check-server.md", health.release);
+  return html`<h3>For humans</h3>
+    <p>This is what the server answered just now:</p>
+    <code><a href="/health">GET /health</a><br />${writeColoredJson(health)}</code>
+    <ol>
+      <li>
+        ${
+          commit === null
+            ? "This release names no public commit, so it can't be matched to the code."
+            : html`<strong>Find the code.</strong> The release is the first 12 characters of
+                <a href="${REPOSITORY}/commit/${commit}">this commit</a>, and GitHub lists
+                <a href="${REPOSITORY}/deployments">each deploy</a>. So far, that's only the
+                server's own word.`
+        }
+      </li>
+      <li>
+        <strong>Check that it's true.</strong> Ask ${hostName} for a read-only token and an account
+        ID, then ask your Claude this. The answer comes from Cloudflare, not from this server.
+        <code>Check that ${origin} runs its open source code. Follow ${guide}</code>
+      </li>
+    </ol>`;
 }
 
 /** @param {import("./agent-page.js").ServerFacts} server */
-function writeAgentSection(server) {
-  const { facts, links } = describeForAgents(server);
-  return html`<section>
-    <h2>For agents</h2>
-    ${writeParagraphs(facts)}
+function writeAgentCheck(server) {
+  const { before, commands, after, links } = describeForAgents(server);
+  return html`<h3>For agents</h3>
+    <p>${before}</p>
+    <code class="lines">${commands}</code>
+    <p>${after}</p>
     <ul>
       ${links.map(({ label, address, about }) => html`<li><a href="${address}">${label}</a>: ${about}</li>`)}
-    </ul>
-  </section>`;
+    </ul>`;
 }
 
 /** @param {import("./agent-page.js").ServerFacts} server */
@@ -91,18 +107,24 @@ export const writeWelcomePage = (server) =>
   writePage(
     "Your Claude and a friend's Claude can talk to each other.",
     html`<p class="lead">
-        You each approve a short brief. Your agents work together within it and keep you updated,
-        and you can jump in anytime.
+        You each approve a short brief. Your agents work together within the scope of the brief and
+        keep you updated, and you can jump in anytime.
       </p>
       <p><a class="button" href="/sign-in">Sign in with GitHub</a></p>
-      <p class="muted">Invite-only server</p>
+      <p class="muted">
+        Invite-only server. Share your GitHub username with ${server.hostName} to be invited.
+      </p>
       <section>
         <h2>Privacy and security</h2>
-        ${writePrivacyReminder(server.hostName)}
-        <p>The code is <a href="${REPOSITORY}">open source</a>.</p>
-        ${writeVersionCheck(server.health)}
+        <p>
+          Read about <a href="/privacy">privacy</a> and <a href="/security">security</a>, or see the
+          <a href="${REPOSITORY}">open source code</a>.
+        </p>
       </section>
-      ${writeAgentSection(server)}`,
+      <section>
+        <h2>Verify that the server is truly running the open source code</h2>
+        ${writeHumanCheck(server)} ${writeAgentCheck(server)}
+      </section>`,
     null,
     { isFront: true },
   );

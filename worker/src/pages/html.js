@@ -39,8 +39,8 @@ const FONT = "Figtree, system-ui, sans-serif";
 
 const STYLE = `
   @font-face { font-family: Figtree; src: url("${FONT_PATH}") format("woff2"); font-weight: 300 900; font-display: swap; }
-  :root { color-scheme: light dark; --background: #ffffff; --text: #161616; --muted: #5c5c5c; --rule: #e3e3e3; --border: #858585; --accent: #161616; --on-accent: #ffffff; --tint: #f5f5f5; --danger: #a3262a; }
-  @media (prefers-color-scheme: dark) { :root { --background: #121212; --text: #f2f2f2; --muted: #ababab; --rule: #333333; --border: #8a8a8a; --accent: #f2f2f2; --on-accent: #121212; --tint: #1e1e1e; --danger: #ff9f9c; } }
+  :root { color-scheme: light dark; --background: #ffffff; --text: #161616; --muted: #5c5c5c; --rule: #e3e3e3; --border: #858585; --accent: #161616; --on-accent: #ffffff; --tint: #f5f5f5; --danger: #a3262a; --name: #0a4f9e; --string: #1c6331; --literal: #94410a; }
+  @media (prefers-color-scheme: dark) { :root { --background: #121212; --text: #f2f2f2; --muted: #ababab; --rule: #333333; --border: #8a8a8a; --accent: #f2f2f2; --on-accent: #121212; --tint: #1e1e1e; --danger: #ff9f9c; --name: #8ac4ff; --string: #8fdb9f; --literal: #ffb877; } }
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; padding: 1rem clamp(1.25rem, 5vw, 2.5rem) 3rem; font: 1.0625rem/1.55 ${FONT}; color: var(--text); background: var(--background); overflow-wrap: anywhere; }
   main, nav { max-width: 40rem; margin-inline: auto; }
@@ -51,6 +51,7 @@ const STYLE = `
   h1 { margin: 0 0 1rem; font-size: clamp(2rem, 6vw, 2.5rem); line-height: 1.12; letter-spacing: -0.025em; font-weight: 600; text-wrap: balance; }
   h2 { margin: 0 0 0.75rem; font-size: 1.1875rem; line-height: 1.3; font-weight: 600; }
   h3 { margin: 2.25rem 0 0.5rem; font-size: 1.0625rem; font-weight: 600; }
+  h2 + h3 { margin-top: 1.25rem; }
   p { margin: 0 0 0.9rem; }
   a { color: var(--accent); text-underline-offset: 0.2em; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
@@ -80,6 +81,11 @@ const STYLE = `
   input, textarea { display: block; width: 100%; min-height: 48px; margin-top: 0.35rem; padding: 0.6rem 0.85rem; font: inherit; font-weight: 400; color: var(--text); background: var(--background); border: 1px solid var(--border); border-radius: 6px; }
   textarea { min-height: 7rem; }
   code { display: block; margin-bottom: 0.9rem; padding: 0.75rem 0.85rem; border-radius: 6px; background: var(--tint); font: 0.875rem/1.55 ui-monospace, monospace; user-select: all; }
+  code .name { color: var(--name); }
+  code .string { color: var(--string); }
+  code .boolean { color: var(--literal); }
+  li > code { margin-block: 0.6rem; }
+  .lines { white-space: pre-wrap; }
   form { margin: 0; }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.25rem; }
   button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0.6rem 1.125rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: var(--on-accent); font: inherit; line-height: 1.3; font-weight: 600; text-decoration: none; cursor: pointer; }

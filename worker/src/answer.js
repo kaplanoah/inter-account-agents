@@ -164,8 +164,12 @@ const DOCUMENTS = new Map([
   ["/security", "docs/security.md"],
 ]);
 
-/** @param {Env} env */
-const readServerFacts = async (env) => ({
+/**
+ * @param {Request} request
+ * @param {Env} env
+ */
+const readServerFacts = async (request, env) => ({
+  origin: new URL(request.url).origin,
   hostName: await openStore(env).readHostName(),
   lifeDays: await openStore(env).readLifeDays(),
   health: describeHealth(env),
@@ -183,7 +187,7 @@ async function answerWebsite(request, env, surroundings) {
     return redirectTo(linkToFile(document, env.VERSION.tag));
   }
   if (url.pathname === "/llms.txt" && isReading(request)) {
-    return answerText(writeAgentPage(await readServerFacts(env)));
+    return answerText(writeAgentPage(await readServerFacts(request, env)));
   }
   if (url.pathname === FONT_PATH && isReading(request)) return answerFont(surroundings.font);
   if (request.method === "POST") return answerForm(request, env, surroundings);
@@ -199,10 +203,10 @@ async function answerWebsite(request, env, surroundings) {
   const person = await findSignedInPerson(request, env);
   if (person === null) {
     if (url.pathname !== "/") return redirectToSignIn(url);
-    return answerHtml(writeWelcomePage(await readServerFacts(env)));
+    return answerHtml(writeWelcomePage(await readServerFacts(request, env)));
   }
   if (person.status !== "active") {
-    const facts = await readServerFacts(env);
+    const facts = await readServerFacts(request, env);
     return answerHtml(writeJoinPage(person.name, facts, url.pathname + url.search));
   }
   if (url.pathname === "/authorize") return showConsent(request, env, person);

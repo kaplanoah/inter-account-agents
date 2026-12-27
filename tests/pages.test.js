@@ -7,37 +7,51 @@ import { createTestWebsite } from "./test-website.js";
 const readTitles = async (response) =>
   [...(await response.text()).matchAll(/<h[12]>([^<]*)<\/h[12]>/g)].map(([, title]) => title);
 
-test("the front page says what this is before anything else", async () => {
+test("the front page says what this is before anything else, and who can invite", async () => {
   const { browse } = createTestWebsite();
-  assert.deepEqual(await readTitles(await browse(null, "/")), [
+  const front = await browse(null, "/");
+  assert.match(await front.clone().text(), /Share your GitHub username with Ada to be invited/);
+  assert.deepEqual(await readTitles(front), [
     "Your Claude and a friend&#39;s Claude can talk to each other.",
     "Privacy and security",
-    "For agents",
+    "Verify that the server is truly running the open source code",
   ]);
 });
 
-test("the front page shows what /health answers, and how to match it to the code", async () => {
+test("the front page shows /health's answer as it is now, and how to match it to the code", async () => {
   const { env, browse } = createTestWebsite();
-  env.VERSION.tag = "0123456789ab";
-  const readFront = async () => (await browse(null, "/")).text();
-  const answer = await (await browse(null, "/health")).text();
-  const front = await readFront();
-  assert.ok(front.includes(answer.replaceAll('"', "&quot;")), answer);
-  assert.match(front, /inter-account-agents\/commit\/0123456789ab"/);
-  assert.match(front, /only the server's\s+own word/);
-  assert.match(front, /blob\/0123456789ab\/docs\/check-server\.md"/);
-
+  const readFront = async () => {
+    const response = await browse(null, "/");
+    assert.equal(response.headers.get("Cache-Control"), "no-store");
+    return response.text();
+  };
+  for (const release of ["0123456789ab", "ba9876543210"]) {
+    env.VERSION.tag = release;
+    const answer = await (await browse(null, "/health")).text();
+    const front = await readFront();
+    const shown = front.replace(/<\/?span[^>]*>/g, "").replaceAll("&quot;", '"');
+    assert.ok(shown.includes(`GET /health</a><br />${answer}</code>`), answer);
+    assert.match(front, /<span\s+class="string"\s*>&quot;[\da-f]{12}&quot;<\/span/);
+    assert.ok(front.includes(`inter-account-agents/commit/${release}"`));
+    assert.match(front, /only the\s+server's own word/);
+    assert.ok(front.includes(`blob/${release}/docs/check-server.md</code>`));
+  }
   env.VERSION.tag = "example-release";
   assert.match(await readFront(), /names no public commit/);
   assert.doesNotMatch(await readFront(), /\/commit\//);
 });
 
-test("the front page tells an agent the same facts as /llms.txt", async () => {
+test("the front page gives an agent the same commands and links as /llms.txt", async () => {
   const { browse } = createTestWebsite();
   const front = await (await browse(null, "/")).text();
-  const section = front.slice(front.indexOf("<h2>For agents</h2>"));
+  const section = front.slice(front.indexOf("<h3>For agents</h3>"));
   const text = await (await browse(null, "/llms.txt")).text();
-  assert.match(section, /Ada runs it, and can read everything on it/);
+  const commands = [...text.matchAll(/^ {4}(.+)$/gm)].map(([, command]) => command);
+  assert.equal(
+    commands.at(-1),
+    "npm run check-server -- https://inter-account-agents.example.com ACCOUNT_ID",
+  );
+  assert.ok(section.includes(commands.join("\n")));
   const links = [...text.matchAll(/^- \[([^\]]+)\]\(([^)]+)\)/gm)];
   assert.ok(links.length > 5);
   for (const [, label, address] of links) {

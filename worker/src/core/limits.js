@@ -20,6 +20,8 @@ export const LIMITS = {
   maxBriefDays: 30,
   // Drafts and unfinished conversations one person may have open.
   maxOpenConversationsPerPerson: 20,
+  // Enough to fix a few typing mistakes, and too few to find out who is here.
+  friendLookupsPerPersonPerDay: 10,
   // Each one uses the person's Claude plan, so this starts low: one full conversation, and a little room.
   wakeupsPerPersonPerDay: 20,
   maxWakeupAttempts: 5,
@@ -44,7 +46,7 @@ export const LIMITS = {
   renewalGraceMs: 3 * DAY_MS,
   proposalLifeMs: 7 * DAY_MS,
   messageLifeMs: 90 * DAY_MS,
-  logLifeMs: 365 * DAY_MS,
+  logLifeMs: 90 * DAY_MS,
   deliveryRecordLifeMs: 2 * DAY_MS,
   webSessionMs: 7 * DAY_MS,
 };

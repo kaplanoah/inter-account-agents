@@ -1,7 +1,8 @@
+import { existsSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { startWebSession } from "../worker/src/core/web-sessions.js";
-import { DOCUMENTS, FONT, answerRequest, createTestWebsite } from "./test-website.js";
+import { FONT, answerRequest, createTestWebsite } from "./test-website.js";
 
 const { readReturnPath } = await import("../worker/src/sign-in.js");
 
@@ -17,7 +18,6 @@ const askHealth = (path, options) =>
       now: 0,
       fetcher: fetch,
       executionContext: {},
-      documents: DOCUMENTS,
       font: FONT,
     },
   );
@@ -37,7 +37,6 @@ test("plain HTTP is sent to HTTPS, and anything it carried is refused", async ()
         now: 0,
         fetcher: fetch,
         executionContext: {},
-        documents: DOCUMENTS,
         font: FONT,
       },
     );
@@ -238,20 +237,18 @@ test("a report comes with a fixed message for Claude, not one the report wrote",
   );
 });
 
-test("anyone can read the privacy and security documents without signing in", async () => {
+test("the privacy and security pages are the files on GitHub, in the version that runs", async () => {
   const { env, browse } = createTestWebsite();
-  env.VERSION.tag = "0123456789ab";
-  for (const [path, words] of [
-    ["/privacy", "What is stored"],
-    ["/security", "What it doesn&#39;t protect against"],
-  ]) {
+  const askWhere = async (/** @type {string} */ path) => {
     const response = await browse(null, path);
-    assert.equal(response.status, 200);
-    const page = await response.text();
-    assert.match(page, new RegExp(`<h2>${words}</h2>`));
-    assert.match(page, /Ada runs this server/);
-    assert.match(page, /inter-account-agents\/tree\/0123456789ab"/);
-  }
+    assert.equal(response.status, 303);
+    return response.headers.get("Location");
+  };
+  const repository = "https://github.com/kaplanoah/inter-account-agents";
+  assert.equal(await askWhere("/privacy"), `${repository}/blob/main/docs/privacy.md`);
+  env.VERSION.tag = "0123456789ab";
+  assert.equal(await askWhere("/privacy"), `${repository}/blob/0123456789ab/docs/privacy.md`);
+  assert.equal(await askWhere("/security"), `${repository}/blob/0123456789ab/docs/security.md`);
 });
 
 test("people find those pages before they sign in and before they join", async () => {
@@ -263,25 +260,41 @@ test("people find those pages before they sign in and before they join", async (
   }
 });
 
-test("an agent can read both documents in full, with who runs the server and which code", async () => {
+test("the full privacy notice is only for joining, and other pages have a line with links", async () => {
+  const { browse, ada, inviteOnly } = createTestWebsite();
+  const full = /Leave out passwords/;
+  assert.match(await (await browse(inviteOnly("Sam", "github:2"), "/")).text(), full);
+  for (const [browser, path] of /** @type {const} */ ([
+    [null, "/"],
+    [ada, "/settings"],
+  ])) {
+    const page = await (await browse(browser, path)).text();
+    assert.doesNotMatch(page, full);
+    assert.match(page, /Ada runs this server and can read everything on it/);
+    assert.match(page, /href="\/privacy"[\s\S]*href="\/security"/);
+  }
+});
+
+test("an agent can read who runs the server, which code, and where to check", async () => {
   const { env, browse } = createTestWebsite();
   env.VERSION.tag = "0123456789ab";
   const response = await browse(null, "/llms.txt");
   assert.equal(response.status, 200);
   assert.match(response.headers.get("Content-Type") ?? "", /^text\/plain/);
   const text = await response.text();
-  assert.match(text, /Ada runs this one/);
+  assert.match(text, /Ada runs this one, and can read everything on it/);
   assert.match(text, /inter-account-agents\/tree\/0123456789ab$/m);
   assert.match(text, /it proves nothing on its own/);
-  for (const line of Object.values(DOCUMENTS).join("\n").split("\n")) {
-    if (!line.includes("](") && !line.startsWith("#")) assert.ok(text.includes(line), line);
-  }
-  assert.doesNotMatch(text, /\]\((?!https:)/, "every link works from anywhere");
-  assert.match(await (await browse(null, "/")).text(), /href="\/llms\.txt"/);
+  const paths = [...text.matchAll(/\/blob\/0123456789ab\/([^)]+)\)/g)].map(([, path]) => path);
+  assert.ok(paths.includes("docs/privacy.md") && paths.includes("docs/security.md"));
+  for (const path of paths) assert.ok(existsSync(path), path);
+  const front = await (await browse(null, "/")).text();
+  assert.match(front, /href="\/llms\.txt"/);
+  assert.match(front, /inter-account-agents\/tree\/0123456789ab"/);
 });
 
-test("a server that isn't on a public commit says so", async () => {
+test("a server that isn't on a public commit says so, and claims no version", async () => {
   const { browse } = createTestWebsite();
   assert.match(await (await browse(null, "/llms.txt")).text(), /doesn't name a public commit/);
-  assert.match(await (await browse(null, "/privacy")).text(), /doesn&#39;t name a public version/);
+  assert.doesNotMatch(await (await browse(null, "/")).text(), /says it runs/);
 });

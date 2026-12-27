@@ -7,3 +7,12 @@ export const REPOSITORY = "https://github.com/kaplanoah/inter-account-agents";
  * @param {string} release
  */
 export const findPublicCommit = (release) => (/^[\da-f]{12}$/.test(release) ? release : null);
+
+/**
+ * Where to read a file as it is in the version a server runs, or as it is now when the server names
+ * no public commit.
+ * @param {string} path
+ * @param {string} release
+ */
+export const linkToFile = (path, release) =>
+  `${REPOSITORY}/blob/${findPublicCommit(release) ?? "main"}/${path}`;

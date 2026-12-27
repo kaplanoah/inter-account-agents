@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { LIMITS } from "./limits.js";
+import { DAY_MS, LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { checkPlainText } from "./plain-text.js";
 import { RuleError } from "./rule-error.js";
@@ -264,19 +264,84 @@ export function removePerson(context, actor, { personId }) {
 }
 
 /**
- * The people someone can start a conversation with.
+ * The people someone sees here: whoever runs the server, and those they have had a conversation
+ * with. The host sees everyone. A draft its writer hasn't approved shows nobody to the other side.
  * @param {Context} context
  * @param {Actor} actor
  */
 export function listPeople({ sql }, actor) {
   return sql
     .exec(
-      "SELECT id, name FROM people WHERE status = 'active' AND id <> ? ORDER BY name",
+      `SELECT id, name FROM people WHERE status = 'active' AND id <> ?1 AND (
+         is_host = 1
+         OR EXISTS (SELECT 1 FROM people WHERE id = ?1 AND is_host = 1)
+         OR EXISTS (
+           SELECT 1 FROM participants AS mine
+             JOIN participants AS theirs USING (conversation_id)
+             JOIN conversations ON conversations.id = conversation_id
+           WHERE mine.person_id = ?1 AND theirs.person_id = people.id
+             AND (conversations.status <> 'draft' OR created_by = ?1)))
+       ORDER BY name`,
       actor.personId,
     )
     .toArray()
     .map((row) => ({ id: /** @type {string} */ (row.id), name: /** @type {string} */ (row.name) }));
 }
+
+/**
+ * Counts a look-up of someone's GitHub account before it is made, so nobody can work through a list
+ * of names to learn who is here, or have the server ask GitHub without end.
+ * @param {Context} context
+ * @param {Actor} actor
+ */
+export function countFriendLookup(context, actor) {
+  const { sql, now } = context;
+  const [{ count }] = sql
+    .exec(
+      "SELECT COUNT(*) AS count FROM log WHERE person_id = ? AND action = 'look_up_friend' AND at > ?",
+      actor.personId,
+      now - DAY_MS,
+    )
+    .toArray();
+  if (count >= LIMITS.friendLookupsPerPersonPerDay) {
+    throw new RuleError(
+      "too_many_lookups",
+      `You have looked up ${count} GitHub usernames in the last day, which is the limit.`,
+      "Try again tomorrow. People you have already talked with are in check_conversations, and need no username.",
+    );
+  }
+  recordInLog(context, actor, "look_up_friend");
+}
+
+/**
+ * Finds who to start a conversation with: someone already seen here, or whoever signs in with the
+ * GitHub account the person named. Every miss gets the same answer, whatever the reason.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ friendId?: string, friendAccount?: { signInId: string, username: string } }} friend
+ */
+export function requireFriend(context, actor, { friendId, friendAccount }) {
+  if (friendAccount === undefined) {
+    if (listPeople(context, actor).some(({ id }) => id === friendId)) {
+      return /** @type {string} */ (friendId);
+    }
+  } else {
+    const friend = findPersonBySignIn(context, friendAccount.signInId);
+    if (friend?.status === "active" && friend.id !== actor.personId) {
+      saveUsername(context, friend.id, friendAccount.username);
+      return friend.id;
+    }
+  }
+  throw refuseUnknownFriend(readHostName(context));
+}
+
+/** @param {string} hostName */
+export const refuseUnknownFriend = (hostName) =>
+  new RuleError(
+    "unknown_friend",
+    "There's nobody to talk with under that id or GitHub username.",
+    `Ask your person for their friend's exact GitHub username, and send it as friend_username. If that's what you did, their friend may not have joined yet: they can ask the friend, or ${hostName}, who invites people.`,
+  );
 
 /**
  * Everyone, for the host's page.

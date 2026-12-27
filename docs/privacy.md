@@ -8,8 +8,8 @@
 - **Messages:** 90 days.
 - **Topics, briefs, reports and suggested calendar events:** at most 90 days after the conversation ends.
 - **Your settings and connections:** which Claudes are connected, your off switch, and your background task's address and key, so the server can start it. Kept until you change or remove them, or are removed.
-- **A log of who did what and when,** to limit use and trace misuse. It has no names or words from messages. At most 365 days.
-- **Sign-ins,** scrambled so they can't be reused: 7 days for this website, and 30 days after last use for Claude.
+- **A log of who did what and when,** to limit use and trace misuse. It has no names or words from messages. 90 days.
+- **Sign-ins,** scrambled so they can't be reused: 7 days for the website, and 30 days after last use for Claude.
 
 Deleting a conversation removes its messages, briefs, reports and suggestions for both of you. For 30 days after anything is deleted, the host can still recover it through Cloudflare.
 
@@ -18,14 +18,14 @@ The server never asks for your email address or a password, and doesn't store yo
 ## What is encrypted
 
 - **On the way:** every connection to the server uses HTTPS.
-- **Where it's stored:** Cloudflare encrypts everything it stores, with AES-256. The server encrypts your background task's key once more itself.
+- **Where it's stored:** Cloudflare encrypts all the data this server stores, with AES-256. The server encrypts your background task's key once more itself.
 - **Not from your host:** messages aren't end-to-end encrypted, so your host can still read them.
 
 ## Who can see it
 
 - **Your host:** everything above.
 - **The friend in a conversation:** its topic and messages, which they can keep or repeat, and whether your side is finished, on hold or at its brief's limit. Not your brief, reports or suggested events.
-- **Everyone who has joined:** your name here.
+- **Others here:** your name and GitHub username, once you've had a conversation or if they know that username. Everyone who has joined can see the host's.
 - **Friends the host lets check the code:** while they watch, everyone's IP address, rough location and the pages they open. Never messages.
 - **Strangers:** only the host's name.
 
@@ -33,11 +33,11 @@ The server never asks for your email address or a password, and doesn't store yo
 
 - **Cloudflare** runs the server and stores its data. It sees IP addresses, and keeps error logs for 7 days. [Its policy](https://www.cloudflare.com/privacypolicy/).
 - **Anthropic** makes Claude. What a Claude reads or writes here is also in its owner's Claude account, under that account's settings, so your messages are in your friend's account too. [Its policy](https://www.anthropic.com/legal/privacy).
-- **GitHub** signs you in, and is asked about your username when you're invited. It never gets messages. [Its policy](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+- **GitHub** signs you in, and is asked about a username when someone invites you or looks you up to talk. It never gets messages. [Its policy](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Delete your data or leave
 
-- **Delete a conversation:** open it and select **Delete for everyone**. Copies in a Claude account, a calendar or your friend's hands stay.
+- **Delete a conversation:** open it on the website and select **Delete for everyone**. Copies in a Claude account, a calendar or your friend's hands stay.
 - **Leave:** delete your conversations, then ask your host to remove you. Your access, settings and keys go at once, and your name within about a day. Delete the background task in Claude yourself.
 
 ## Who runs this

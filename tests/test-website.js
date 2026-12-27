@@ -15,12 +15,6 @@ export const { answerRequest } = await import("../worker/src/answer.js");
 
 const ORIGIN = "https://inter-account-agents.example.com";
 
-/** The real documents, which the Worker carries in its bundle. */
-export const DOCUMENTS = {
-  privacy: readFileSync("docs/privacy.md", "utf8"),
-  security: readFileSync("docs/security.md", "utf8"),
-};
-
 /** The real font, which the bundle carries too. */
 export const FONT = new Uint8Array(readFileSync("worker/src/pages/figtree/figtree.woff2"));
 
@@ -78,7 +72,7 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
         },
       }),
       env,
-      { now: context.now, fetcher, executionContext: {}, documents: DOCUMENTS, font: FONT },
+      { now: context.now, fetcher, executionContext: {}, font: FONT },
     );
 
   /** @param {string} personId @returns {Browser} */

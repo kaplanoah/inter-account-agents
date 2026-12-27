@@ -81,19 +81,6 @@ const saveTask = (name) => ({
   key: `${name}-key`,
 });
 
-test("the bundle carries the privacy and security documents, open to a stranger", async () => {
-  const stranger = worker.openBrowser();
-  for (const [path, words] of [
-    ["/privacy", "What is stored"],
-    ["/security", "Check it yourself"],
-    ["/llms.txt", "What is stored"],
-  ]) {
-    const response = await stranger.visit(path);
-    assert.equal(response.status, 200);
-    assert.ok((await response.text()).includes(words), path);
-  }
-});
-
 test("the bundle carries the website's font, byte for byte", async () => {
   const response = await worker.openBrowser().visit("/figtree.woff2");
   assert.equal(response.status, 200);
@@ -189,16 +176,23 @@ test("each door offers only its own tools, and tells Claude who can read message
 test("two people approve briefs and pass messages by hand", async () => {
   const adaClaude = await connectClaude(worker.send, CHAT, tokens.adaChat);
   const samClaude = await connectClaude(worker.send, CHAT, tokens.samChat);
-  const { friends } = await adaClaude.call("check_conversations");
-  assert.equal(friends[0].name, "Sam");
+  const [unknownToGitHub, notInvited] = await Promise.all(
+    ["nobody", "stranger"].map((name) =>
+      adaClaude.call("propose_brief", { friend_username: name, topic: "Hi", goal: "Say hi." }),
+    ),
+  );
+  assert.match(notInvited.next, /exact GitHub username/);
+  assert.deepEqual(unknownToGitHub, notInvited);
 
   const started = await adaClaude.call("propose_brief", {
-    friend_id: friends[0].id,
+    friend_username: "@sam",
     topic: "Dinner this week",
     goal: "Agree on a time.",
     may_share: "My free evenings.",
   });
   assert.equal(started.brief.may_share, "My free evenings.");
+  assert.deepEqual(started.brief.with, [{ name: "Sam", github_username: "sam" }]);
+  assert.match(await (await ada.visit(started.approval_link)).text(), /github\.com\/sam"/);
   const conversationId = await approveBrief(ada, started);
 
   const { conversations } = await samClaude.call("check_conversations");

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { holdTask } from "../worker/src/core/holds.js";
 import { tidyUp } from "../worker/src/core/housekeeping.js";
-import { LIMITS } from "../worker/src/core/limits.js";
+import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
 import {
   acceptPrivacy,
   ensureHost,
@@ -11,6 +11,7 @@ import {
 } from "../worker/src/core/people.js";
 import { saveTaskStatus } from "../worker/src/core/task-status.js";
 import { endWebSession, findWebSession, startWebSession } from "../worker/src/core/web-sessions.js";
+import { runOperation } from "../worker/src/operations.js";
 import { createTestServer } from "./test-server.js";
 
 test("a stranger who signs in is nobody here", () => {
@@ -33,6 +34,68 @@ test("an invited person can do nothing until they accept who can see their messa
   assert.deepEqual(server.run(server.ada, "chat", "readOverview").people, [
     { id: sam.id, name: "Sam" },
   ]);
+});
+
+test("people see the host and those they have talked with, and nobody else", () => {
+  const server = createTestServer();
+  const { ada } = server;
+  const sam = server.invite("Sam", "github:2");
+  const eve = server.invite("Eve", "github:3");
+  const listNames = (/** @type {string} */ personId) =>
+    server.run(personId, "chat", "readOverview").people.map(({ name }) => name);
+  assert.deepEqual(listNames(ada), ["Eve", "Sam"]);
+  assert.deepEqual(listNames(sam), ["Ada"]);
+  const draft = { topic: "Dinner", goal: "Agree on a time." };
+  assert.equal(
+    server.refuse(sam, "chat", "proposeBrief", { ...draft, friendId: eve }),
+    "unknown_friend",
+  );
+
+  const brief = server.run(sam, "chat", "proposeBrief", {
+    ...draft,
+    friendAccount: { signInId: "github:3", username: "eve-now" },
+  });
+  assert.deepEqual(brief.friends, [{ name: "Eve", username: "eve-now" }]);
+  assert.deepEqual(listNames(eve), ["Ada"], "a draft shows its writer to nobody");
+  server.run(sam, "page", "approveBrief", { briefId: brief.id });
+  assert.deepEqual(listNames(eve), ["Ada", "Sam"]);
+  assert.deepEqual(listNames(sam), ["Ada", "Eve"]);
+});
+
+test("an account finds only someone else who has joined, and every miss looks the same", () => {
+  const server = createTestServer();
+  const sam = server.invite("Sam", "github:2");
+  const gone = server.invite("Gone", "github:4");
+  server.run(server.ada, "page", "removePerson", { personId: gone });
+  server.run(server.ada, "page", "invitePerson", {
+    name: "Late",
+    signInId: "github:5",
+    username: "late",
+  });
+  // Nobody, someone removed, someone who hasn't joined, and Sam. Each brings a name Ada once had.
+  const answers = [9, 4, 5, 2].map((id) =>
+    runOperation(server.context, { personId: sam, via: "chat" }, "proposeBrief", {
+      friendAccount: { signInId: `github:${id}`, username: "Ada" },
+      topic: "Dinner",
+      goal: "Agree on a time.",
+    }),
+  );
+  for (const answer of answers) {
+    assert.equal(!answer.isAllowed && answer.code, "unknown_friend");
+    assert.deepEqual(answer, answers[0]);
+  }
+});
+
+test("nobody can look up more than a few GitHub usernames a day", () => {
+  const server = createTestServer();
+  const sam = server.invite("Sam", "github:2");
+  for (let count = 0; count < LIMITS.friendLookupsPerPersonPerDay; count++) {
+    server.run(sam, "chat", "countFriendLookup");
+  }
+  assert.equal(server.refuse(sam, "chat", "countFriendLookup"), "too_many_lookups");
+  server.run(server.ada, "chat", "countFriendLookup");
+  server.passTime(DAY_MS);
+  server.run(sam, "chat", "countFriendLookup");
 });
 
 test("only the host can invite, remove, list everyone, or switch the server off", () => {

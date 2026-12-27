@@ -4,14 +4,14 @@ import { DAY_MS, LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { openIfEveryoneApproved } from "./conversations.js";
 import { requireConversation } from "./membership.js";
-import { findPerson } from "./people.js";
+import { requireFriend } from "./people.js";
 import { checkPlainText, checkWholeNumber } from "./plain-text.js";
 import { RuleError, refuseOverConversation } from "./rule-error.js";
 
 /**
  * @typedef {import("./log.js").Context} Context
  * @typedef {import("./log.js").Actor} Actor
- * @typedef {{ friendId?: string, topic?: string, conversationId?: string, goal: string, mayShare?: string, mayAgree?: string, messageLimit?: number, days?: number }} BriefDraft
+ * @typedef {{ friendId?: string, friendAccount?: { signInId: string, username: string }, topic?: string, conversationId?: string, goal: string, mayShare?: string, mayAgree?: string, messageLimit?: number, days?: number }} BriefDraft
  */
 
 /**
@@ -37,17 +37,10 @@ function checkOpenConversations({ sql }, personId) {
 /**
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ friendId?: string, topic?: string }} input
+ * @param {{ friendId?: string, friendAccount?: { signInId: string, username: string }, topic?: string }} input
  */
-function draftConversation(context, actor, { friendId, topic }) {
-  const friend = friendId === undefined ? null : findPerson(context, friendId);
-  if (friend?.status !== "active" || friend.id === actor.personId) {
-    throw new RuleError(
-      "unknown_friend",
-      "There is no friend with that id.",
-      "Call check_conversations for the friends who are here. Someone who was invited shows up once they join.",
-    );
-  }
+function draftConversation(context, actor, { topic, ...friend }) {
+  const friendId = requireFriend(context, actor, friend);
   checkOpenConversations(context, actor.personId);
   const { sql, now } = context;
   const id = randomUUID();
@@ -59,7 +52,7 @@ function draftConversation(context, actor, { friendId, topic }) {
     actor.personId,
     now,
   );
-  for (const personId of [actor.personId, friend.id]) {
+  for (const personId of [actor.personId, friendId]) {
     sql.exec(
       "INSERT INTO participants (conversation_id, person_id, status) VALUES (?, ?, 'invited')",
       id,

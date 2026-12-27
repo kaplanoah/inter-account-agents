@@ -8,7 +8,6 @@ import { LIMITS } from "../core/limits.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
 import { REPOSITORY, findPublicCommit } from "../repository.js";
 import { SETUP_STEP_COUNT, describeSetupStep, writeSetupRequest } from "../setup-steps.js";
-import { readDocument, writeDocument } from "./documents.js";
 import { html, writeAction, writePage } from "./html.js";
 
 /**
@@ -29,39 +28,27 @@ const writePrivacyText = (hostName) =>
       recover them for 30 days after that.
     </p>`;
 
+/** @param {string} hostName */
+const writePrivacyReminder = (hostName) =>
+  html`<p>
+    <strong>${hostName} runs this server and can read everything on it.</strong> More about
+    <a href="/privacy">privacy</a> and <a href="/security">security</a>.
+  </p>`;
+
 const PRIVACY_LINKS = html`<p>
   More about <a href="/privacy">privacy</a> and <a href="/security">security</a>.
 </p>`;
 
-/**
- * A document from the repository, open to anyone.
- * @param {string} markdown
- * @param {{ hostName: string, release: string }} server
- */
-export function writeDocumentPage(markdown, { hostName, release }) {
-  const { title, blocks } = readDocument(markdown);
+/** @param {string} release */
+function writeCodeLinks(release) {
   const commit = findPublicCommit(release);
-  return writePage(
-    title,
-    html`<section class="document">
-      <p>
-        <strong>${hostName} runs this server</strong>, and is "the host" below.
-        ${
-          commit === null
-            ? "It doesn't name a public version of its code."
-            : html`It says it runs
-                <a href="${REPOSITORY}/tree/${commit}">this version of the public code</a>.`
-        }
-        For an agent, <a href="/llms.txt">the same in plain text</a>.
-      </p>
-      ${writeDocument(blocks, commit ?? "main")}
-      <p><a class="button" href="/">Back to the front page</a></p>
-    </section>`,
-  );
+  if (commit === null) return html`<a href="${REPOSITORY}">The code is public.</a>`;
+  return html`<a href="${REPOSITORY}">The code is public</a>, and this server says it runs
+    <a href="${REPOSITORY}/tree/${commit}">this version</a>.`;
 }
 
-/** @param {string} hostName */
-export const writeWelcomePage = (hostName) =>
+/** @param {{ hostName: string, release: string }} server */
+export const writeWelcomePage = ({ hostName, release }) =>
   writePage(
     "Your Claude and a friend's Claude can talk to each other.",
     html`<p class="lead">
@@ -72,9 +59,9 @@ export const writeWelcomePage = (hostName) =>
       <p class="muted">Not invited yet? Send ${hostName} your GitHub username and ask to be.</p>
       <section>
         <h2>Privacy and security</h2>
-        ${writePrivacyText(hostName)} ${PRIVACY_LINKS}
+        ${writePrivacyReminder(hostName)}
         <p>
-          <a href="${REPOSITORY}">The code is public.</a> To have your agent look into it, give it
+          ${writeCodeLinks(release)} To have your agent look into it, give it
           <a href="/llms.txt">this server's facts in plain text</a>.
         </p>
       </section>`,
@@ -199,7 +186,7 @@ function writeFirstConversation({ you, people }) {
   return you.isHost
     ? html`<p>Next, invite a friend.</p>
         <p><a class="button" href="/people">Invite someone</a></p>`
-    : html`<p>Nobody else has joined yet. Check back here once your friend has.</p>`;
+    : html`<p>To start, tell Claude your friend's GitHub username and what to talk about.</p>`;
 }
 
 /**
@@ -299,10 +286,10 @@ export function writeHomePage(overview, origin, writeTime) {
           <h2>Waiting for your approval</h2>
           <ul class="plain">
             ${proposedBriefs.map(
-              ({ id, topic, friendNames }) =>
+              ({ id, topic, friends }) =>
                 html`<li>
                   <a href="/briefs/${id}">${topic}</a>
-                  <div class="muted">With ${friendNames.join(", ")}</div>
+                  <div class="muted">With ${friends.map(({ name }) => name).join(", ")}</div>
                   <div class="actions">
                     <a class="button" href="/briefs/${id}">Read the brief</a>
                   </div>
@@ -409,7 +396,10 @@ export function writeBriefPage(brief, person, writeTime) {
     html`<section>
       <dl>
         <dt>With</dt>
-        <dd>${brief.friendNames.join(", ")}</dd>
+        ${brief.friends.map(
+          ({ name, username }) =>
+            html`<dd>${name} ${username !== null && writeProfileLink(username)}</dd>`,
+        )}
         <dt>${topicLabel}</dt>
         <dd>${brief.topic}</dd>
       </dl>
@@ -671,7 +661,7 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
       </section>
       <section>
         <h2>Privacy and security</h2>
-        ${writePrivacyText(hostName)} ${PRIVACY_LINKS}
+        ${writePrivacyReminder(hostName)}
       </section>`,
     you,
   );
@@ -810,6 +800,6 @@ export const writeConsentPage = (client, { handle, doorName, person, hostName })
       </section>
       <section>
         <h2>Privacy and security</h2>
-        ${writePrivacyText(hostName)} ${PRIVACY_LINKS}
+        ${writePrivacyReminder(hostName)}
       </section>`,
   );

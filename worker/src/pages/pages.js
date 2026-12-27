@@ -127,8 +127,8 @@ function writeHumanCheck({ origin, hostName, health }, exchange, writeTime) {
       </li>
       <li>
         <strong>See which version Cloudflare says was deployed.</strong> Cloudflare hosts the
-        server. Ask ${hostName} for a read-only token and an account ID, then paste this into a
-        terminal on Mac or Linux. It asks for both.
+        server. Ask ${hostName} for a read-only token that lasts one day and an account ID, then
+        paste this into a terminal on Mac or Linux. It asks for both.
         <code class="lines">${colorCommands(writeDeployRequest(origin))}</code>
         ${
           commit === null
@@ -140,8 +140,8 @@ function writeHumanCheck({ origin, hostName, health }, exchange, writeTime) {
                 If it's different, a new deploy may have just gone out, so refresh the answer above
                 and run this again. If it still differs, ask ${hostName} why.`
         }
-        If you get an error, check the token and account ID. ${hostName}'s deploys write that label,
-        so it doesn't prove that the code is the same. Step 3 checks that.
+        If you get an error, check both, or ask ${hostName} for a new token. ${hostName}'s deploys
+        write that label, so it doesn't prove that the code is the same. Step 3 checks that.
       </li>
       <li>
         <strong>Have your Claude compare the code itself.</strong> It builds the open source code
@@ -154,30 +154,25 @@ function writeHumanCheck({ origin, hostName, health }, exchange, writeTime) {
     </ol>`;
 }
 
-/** @param {string[]} items */
-const writeItems = (items) => items.map((item) => html`<li>${writeMarkedText(item)}</li>`);
+/** @param {import("./agent-page.js").AgentStep} step */
+const writeAgentStep = ({ task, commands, done }) =>
+  html`<li>
+    ${writeMarkedText(task)}
+    ${commands !== undefined && html`<code class="lines">${colorCommands(commands)}</code>`}
+    <p class="muted">Done when ${done}</p>
+  </li>`;
 
 /** @param {import("./agent-page.js").ServerFacts} server */
 function writeAgentCheck(server) {
-  const { aim, needs, checks, commands, results, report } = describeForAgents(server);
+  const { aim, steps, ideas } = describeForAgents(server);
   return html`<h3>For agents</h3>
     <p>${aim}</p>
-    <h4>What you need</h4>
-    <ul>
-      ${writeItems(needs)}
-    </ul>
-    <h4>What to check, in order</h4>
     <ol>
-      ${writeItems(checks)}
+      ${steps.map(writeAgentStep)}
     </ol>
-    <code class="lines">${colorCommands(commands)}</code>
-    <h4>What the result means</h4>
+    <h4>Ideas for what to share with your account owner</h4>
     <ul>
-      ${writeItems(results)}
-    </ul>
-    <h4>What to tell your account owner</h4>
-    <ul>
-      ${writeItems(report)}
+      ${ideas.map((idea) => html`<li>${writeMarkedText(idea)}</li>`)}
     </ul>`;
 }
 

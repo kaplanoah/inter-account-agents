@@ -93,21 +93,23 @@ test("the front page's request to Cloudflare asks for the token, and says what t
 });
 
 test("the front page gives an agent the same steps, commands and links as /llms.txt", async () => {
-  const { browse } = createTestWebsite();
+  const { env, browse } = createTestWebsite();
+  env.VERSION.tag = "0123456789ab";
   const front = await (await browse(null, "/")).text();
   const section = front.slice(front.indexOf("<h3>For agents</h3>"));
   const text = await (await browse(null, "/llms.txt")).text();
-  const guide = text.slice(text.indexOf("## What you need"));
-  const lines = guide.split("\n").filter((line) => line !== "");
-  assert.ok(lines.includes("## What to tell your account owner"));
+  const guide = text.slice(text.indexOf("## Steps"));
+  const lines = guide.split("\n").filter((line) => line !== "" && line !== "## Steps");
+  assert.ok(lines.includes("## Ideas for what to share with your account owner"));
   assert.ok(
     lines.includes(
-      "    npm run check-server -- https://inter-account-agents.example.com ACCOUNT_ID",
+      "       npm run check-server -- https://inter-account-agents.example.com ACCOUNT_ID",
     ),
   );
+  assert.match(guide, /\n {7}git checkout 0123456789ab\n/);
   for (const line of lines) {
     const words = line
-      .replace(/^(## |- |\d\. | {4})/, "")
+      .replace(/^(## |- |\d\. | +)/, "")
       .replaceAll("**", "")
       .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
     assert.ok(readWords(section).includes(words), words);

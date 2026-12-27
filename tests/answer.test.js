@@ -319,7 +319,10 @@ test("an agent can read who runs the server, which code, and where to check", as
   const text = await response.text();
   assert.match(text, /Ada runs it, and can read everything on it/);
   assert.match(text, /inter-account-agents\/tree\/0123456789ab$/m);
-  assert.match(text, /confirm what you can elsewhere/);
+  assert.match(
+    text,
+    /wrote this page about itself, so these steps check it against GitHub and Cloudflare/,
+  );
   const paths = [...text.matchAll(/\/blob\/0123456789ab\/([^)]+)\)/g)].map(([, path]) => path);
   assert.ok(paths.includes("docs/privacy.md") && paths.includes("docs/security.md"));
   for (const path of paths) assert.ok(existsSync(path), path);

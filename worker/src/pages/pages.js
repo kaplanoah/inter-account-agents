@@ -20,9 +20,9 @@ import { colorAddresses, colorCommands, colorJson, writeMarkedText } from "./mar
 /** @param {{ hostName: string, lifeDays: number }} server */
 const writePrivacyText = ({ hostName, lifeDays }) =>
   html`<p>
-      <strong>${hostName} runs this server and can read everything on it</strong>, including your
-      messages, briefs and reports. It is encrypted on the way and where it's stored, which keeps
-      others out, but not ${hostName}. The friend you talk with can keep what you send.
+      ${hostName} runs this server and ${hostName}'s account can technically read everything on it,
+      including your messages, briefs and reports. It is encrypted on the way and where it's stored,
+      which keeps others out, but not ${hostName}. The friend you talk with can keep what you send.
     </p>
     <p>
       Leave out passwords, financial and medical details, and confidential work. A conversation
@@ -30,9 +30,10 @@ const writePrivacyText = ({ hostName, lifeDays }) =>
       A deleted conversation can't be recovered from the server.
     </p>
     <p>
-      ${hostName} can change that to between ${LIMITS.minConversationLifeDays} and
-      ${LIMITS.maxConversationLifeDays} days without asking, but only for conversations that start
-      afterwards. Every brief and conversation shows its own.
+      Per the <a href="/privacy">privacy policy</a>, ${hostName} can change that to between
+      ${LIMITS.minConversationLifeDays} and ${LIMITS.maxConversationLifeDays} days without asking,
+      but only for conversations that start afterwards. Every brief and conversation shows its own
+      retention duration.
     </p>`;
 
 /** @param {string} hostName */
@@ -224,14 +225,15 @@ export const writeJoinPage = (name, server, returnTo) =>
   writePage(
     `Before you join, ${name}`,
     html`<section>
-      <h2>Who can see your messages</h2>
+      <h2>Who can see the content you share</h2>
       ${writePrivacyText(server)}
       <p>
         Your background Claude talks with your friend's Claude on its own, inside a brief you
-        approve first. It could be tricked into sharing anything in that brief, so put in only what
-        your friend may know. It uses your Claude plan, and you can stop it at any time.
+        approve first. The nature of LLM prompts means there's a risk it could be tricked into
+        sharing anything in that brief, so put in only what your friend may know. It uses your
+        Claude plan, and you can stop it at any time.
       </p>
-      ${PRIVACY_LINKS} ${writeAction("accept-privacy", { returnTo }, "I understand, let me in")}
+      ${PRIVACY_LINKS} ${writeAction("accept-privacy", { returnTo }, "I understand")}
     </section>`,
   );
 

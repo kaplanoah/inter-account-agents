@@ -116,6 +116,7 @@ const STYLE = `
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.25rem; }
   button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0.6rem 1.125rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: var(--on-accent); font: inherit; line-height: 1.3; font-weight: 600; text-decoration: none; cursor: pointer; }
   label + button { margin-top: 1.25rem; }
+  p + form, p + p:has(> .button) { margin-top: 1.25rem; }
   form + p { margin-top: 1.5rem; }
   .quiet { background: none; border-color: var(--border); color: var(--accent); }
   .danger { background: none; border-color: var(--danger); color: var(--danger); }

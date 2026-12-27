@@ -263,11 +263,20 @@ test("people find those pages before they sign in and before they join", async (
 test("nobody joins without the full privacy notice, and other pages link to the details", async () => {
   const { browse, ada, inviteOnly } = createTestWebsite();
   const full = /Leave out passwords/;
-  const hostCanRead = /Ada runs this server and can read everything on it/;
-  const joinPage = await (await browse(inviteOnly("Sam", "github:2"), "/")).text();
-  assert.match(joinPage, hostCanRead);
+  const joinPage = (await (await browse(inviteOnly("Sam", "github:2"), "/")).text()).replace(
+    /\s+/g,
+    " ",
+  );
+  assert.match(
+    joinPage,
+    /<p> Ada runs this server and Ada's account can technically read everything on it, including/,
+  );
+  assert.match(joinPage, /Per the <a href="\/privacy">privacy policy<\/a>, Ada can change that/);
   assert.match(joinPage, full);
-  assert.match(await (await browse(ada, "/settings")).text(), hostCanRead);
+  assert.match(
+    await (await browse(ada, "/settings")).text(),
+    /Ada runs this server and can read everything on it/,
+  );
   for (const [browser, path] of /** @type {const} */ ([
     [null, "/"],
     [ada, "/settings"],

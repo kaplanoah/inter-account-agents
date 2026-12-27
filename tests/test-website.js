@@ -37,6 +37,7 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
   const env = {
     STORE: { getByName: () => store },
     OAUTH_KV: {},
+    VERSION: { tag: "example-release" },
     HOST_GITHUB_ID: "1",
     HOST_NAME: "Ada",
     GITHUB_CLIENT_ID: "client",

@@ -18,6 +18,10 @@ redact_query_string = true
 enabled = true
 invocation_logs = false
 
+# Which release is live. Each deploy tags its version with its commit.
+[version_metadata]
+binding = "VERSION"
+
 [[durable_objects.bindings]]
 name = "STORE"
 class_name = "ServerStore"

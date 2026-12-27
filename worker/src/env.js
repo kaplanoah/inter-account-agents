@@ -5,6 +5,7 @@ import { RuleError } from "./core/rule-error.js";
  * @typedef {object} Env
  * @property {{ getByName: (name: string) => Store }} STORE
  * @property {unknown} OAUTH_KV
+ * @property {{ tag: string }} VERSION The live release, tagged with its commit.
  * @property {string} HOST_GITHUB_ID The numeric GitHub id of the person who runs the server.
  * @property {string} HOST_NAME What that person is called here.
  * @property {string} GITHUB_CLIENT_ID

@@ -95,7 +95,13 @@ test("setup asks for four things, and puts the server online", async () => {
     GITHUB_CLIENT_SECRET: CLIENT_SECRET,
     SERVER_SECRET: "r".repeat(64),
   });
-  assert.deepEqual(world.commands.at(-1), ["deploy", "--message", "c".repeat(40)]);
+  assert.deepEqual(world.commands.at(-1), [
+    "deploy",
+    "--tag",
+    "c".repeat(12),
+    "--message",
+    "c".repeat(40),
+  ]);
   assert.deepEqual(world.opened, [writeGitHubAppLink(SERVER), SERVER]);
   assert.match(world.said.at(-1) ?? "", /Next: sign in there/);
 });

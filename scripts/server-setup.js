@@ -215,7 +215,7 @@ export async function setUpServer(tools) {
     tools.wrangler(["secret", "bulk"], { accountId, input: JSON.stringify(secrets) });
   }
   tools.say("Putting the server online...");
-  tools.wrangler(["deploy", "--message", commit], { accountId });
+  tools.wrangler(["deploy", "--tag", commit.slice(0, 12), "--message", commit], { accountId });
   if (!(await isAnswering(tools, server))) {
     throw new Error(
       `The server is deployed but doesn't answer yet. A new address can take a few minutes. Open ${server} in five minutes. If it still doesn't answer, run this again.`,

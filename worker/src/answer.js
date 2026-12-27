@@ -40,8 +40,10 @@ const MAX_FORM_BYTES = 64 * 1024;
  * @returns {Promise<Response>}
  */
 export async function answerRequest(request, env, surroundings) {
+  const refusal = refusePlainHttp(request);
+  if (refusal !== null) return refusal;
   const { pathname } = new URL(request.url);
-  if (pathname === "/health") return answerHealth(request);
+  if (pathname === "/health") return answerHealth(request, env);
   if (pathname === "/oauth/token" || pathname.startsWith("/.well-known/")) {
     return answerDiscoveryOrToken(request, env, surroundings.executionContext);
   }
@@ -97,12 +99,35 @@ function answerProblem(error) {
   return answerHtml(page, { status: 500 });
 }
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
 /** @param {Request} request */
-function answerHealth(request) {
-  if (request.method !== "GET" && request.method !== "HEAD") {
+const isReading = ({ method }) => method === "GET" || method === "HEAD";
+
+/**
+ * Answers a request sent over plain HTTP, whose contents anyone on the way could have read, or
+ * gives null for one that came safely. Local development has no HTTPS.
+ * @param {Request} request
+ */
+function refusePlainHttp(request) {
+  const url = new URL(request.url);
+  if (url.protocol !== "http:" || LOCAL_HOSTS.has(url.hostname)) return null;
+  if (!isReading(request)) {
+    return answerText("Send this again to the same address, starting with https://.", 403);
+  }
+  url.protocol = "https:";
+  return redirectTo(url.href);
+}
+
+/**
+ * @param {Request} request
+ * @param {Env} env
+ */
+function answerHealth(request, env) {
+  if (!isReading(request)) {
     return answerText("This address only answers GET requests.", 405, { Allow: "GET, HEAD" });
   }
-  return answerJson({ ok: true });
+  return answerJson({ ok: true, release: env.VERSION.tag });
 }
 
 /**

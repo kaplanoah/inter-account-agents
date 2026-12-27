@@ -6,9 +6,12 @@ import copyScript from "./pages/copy-button/copy-button.js" with { type: "bytes"
 import phoneIcon from "./pages/icon/apple-touch-icon.png" with { type: "bytes" };
 import oldTabIcon from "./pages/icon/favicon.ico" with { type: "bytes" };
 import tabIcon from "./pages/icon/icon.svg" with { type: "bytes" };
+import { silenceWarnings } from "./problem-log.js";
 import { COPY_SCRIPT_PATH, FONT_PATHS, ICON_PATHS } from "./pages/html.js";
 
 export { ServerStore } from "./store.js";
+
+silenceWarnings();
 
 const PUBLIC_FILES = new Map([
   [ICON_PATHS.tab, tabIcon],

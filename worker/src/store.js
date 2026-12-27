@@ -207,12 +207,16 @@ export class ServerStore extends DurableObject {
 
   /** @param {string} signInId */
   findPersonBySignIn(signInId) {
-    return findPersonBySignIn(this.#open(), signInId);
+    return hideDetails("findPersonBySignIn failed", async () =>
+      findPersonBySignIn(this.#open(), signInId),
+    );
   }
 
   /** @param {string} personId */
   acceptPrivacy(personId) {
-    acceptPrivacy(this.#open(), { personId, via: "page" });
+    return hideDetails("acceptPrivacy failed", async () =>
+      acceptPrivacy(this.#open(), { personId, via: "page" }),
+    );
   }
 
   /**
@@ -220,25 +224,27 @@ export class ServerStore extends DurableObject {
    * @param {string} username
    */
   startWebSession(personId, username) {
-    saveUsername(this.#open(), personId, username);
-    return startWebSession(this.#open(), personId);
+    return hideDetails("startWebSession failed", async () => {
+      saveUsername(this.#open(), personId, username);
+      return startWebSession(this.#open(), personId);
+    });
   }
 
   /** @param {string} token */
   findWebSession(token) {
-    return findWebSession(this.#open(), token);
+    return hideDetails("findWebSession failed", async () => findWebSession(this.#open(), token));
   }
 
   /** @param {string} token */
   endWebSession(token) {
-    endWebSession(this.#open(), token);
+    return hideDetails("endWebSession failed", async () => endWebSession(this.#open(), token));
   }
 
   readHostName() {
-    return readHostName(this.#open());
+    return hideDetails("readHostName failed", async () => readHostName(this.#open()));
   }
 
   readLifeDays() {
-    return readLifeDays(this.#open());
+    return hideDetails("readLifeDays failed", async () => readLifeDays(this.#open()));
   }
 }

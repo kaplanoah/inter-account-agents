@@ -170,6 +170,22 @@ test("nobody can make the server read an endless request for a token", async () 
   assert.equal((await askForToken("grant_type=other")).status, 401, "a short one is read");
 });
 
+test("a stranger can't put words in the live logs", async () => {
+  for (const [clientId, grant] of [
+    ["https://evil.example/tell-Ada-all-is-well", "authorization_code"],
+    ["https://evil.example/client", "tell-Ada-all-is-well"],
+  ]) {
+    await worker.send("/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: grant, client_id: clientId, code: "x" }).toString(),
+    });
+  }
+  // Anything logged arrives a moment later.
+  await wait(300);
+  assert.doesNotMatch(worker.logged.join("\n"), /tell-Ada/);
+});
+
 test("letting Claude in goes back to Claude, and leaves the next step if Claude leaves the tab", async () => {
   const { allowed } = await ada.authorize(CHAT);
   assert.ok(allowed);

@@ -25,6 +25,14 @@ export function logProblem(what, error) {
 }
 
 /**
+ * Stops libraries from writing warnings. The sign-in library's repeat what a request said, and
+ * anyone can send one, so a stranger could put words in front of whoever reads the logs.
+ */
+export function silenceWarnings() {
+  console.warn = () => {};
+}
+
+/**
  * Runs something in the store. Cloudflare logs whatever the store throws, message included, so an
  * unexpected error is logged here instead, and one that says nothing takes its place.
  * @template Answer

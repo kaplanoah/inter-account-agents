@@ -23,6 +23,8 @@ export async function startLocalWorker() {
   const fired = [];
   /** @type {string[]} */
   const unexpected = [];
+  /** Everything the Worker logged. @type {string[]} */
+  const logged = [];
 
   /** @param {import("miniflare").Request} request */
   const answerOutside = async (request) => {
@@ -52,6 +54,7 @@ export async function startLocalWorker() {
         token_endpoint_auth_method: "none",
       });
     }
+    if (url.hostname === "evil.example") return new Response("Not here", { status: 404 });
     if (url.href === "https://github.com/login/oauth/access_token") {
       const form = new URLSearchParams(await request.text());
       return Response.json({ access_token: `token-${form.get("code")}` });
@@ -95,6 +98,7 @@ export async function startLocalWorker() {
         SERVER_SECRET: "x".repeat(32),
       },
       outboundService: answerOutside,
+      handleStructuredLogs: ({ message }) => logged.push(message),
     }),
   );
   await worker.ready;
@@ -107,6 +111,7 @@ export async function startLocalWorker() {
     send,
     fired,
     unexpected,
+    logged,
     /** The conversations that have a key in KV. */
     listKeys: async () => {
       const namespace = await worker.getKVNamespace("OAUTH_KV");

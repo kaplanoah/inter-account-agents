@@ -40,20 +40,18 @@ test("the front page shows /health's answer as it is now, and how to match it to
   const refreshAddresses = new Set();
   for (const release of ["0123456789ab", "ba9876543210"]) {
     env.VERSION.tag = release;
-    const answer = await browse(null, "/health");
+    const answer = await (await browse(null, "/health")).json();
     const front = await readFront();
-    const shown = `Response Jan 4, 2027, 12:00:0${refreshAddresses.size} PM UTC ${answer.status} ${answer.headers.get("Content-Type")} ${await answer.text()}`;
-    assert.ok(readWords(front).includes(shown), readWords(front));
-    assert.match(
-      readWords(front),
-      /Request GET https:\/\/inter-account-agents\.example\.com\/health/,
-    );
+    const shown = `Request GET /health Response ${JSON.stringify(answer, null, 2)} Answered Jan 4, 2027, 12:00:0${refreshAddresses.size} PM UTC Ask again`;
+    assert.ok(readWords(front).includes(shown.replace(/\s+/g, " ")), readWords(front));
+    assert.ok(readWords(front).includes(`this server says it runs ${release}.`));
+    assert.ok(front.includes('<a href="https://inter-account-agents.example.com/health">'));
     assert.ok(front.includes(`<span class="string">&quot;${release}&quot;</span>`));
     assert.ok(front.includes(`inter-account-agents/commit/${release}"`));
     assert.match(readWords(front), /it's only the server's word/);
     assert.ok(readWords(front).includes(`blob/${release}/docs/check-server.md`));
 
-    const refresh = /href="(\/\?at=\d+)#live"\s+aria-label="Ask the server again"/.exec(front)?.[1];
+    const refresh = /class="refresh" href="(\/\?at=\d+)#live"/.exec(front)?.[1];
     assert.equal((await browse(null, refresh ?? "/missing")).status, 200);
     refreshAddresses.add(refresh);
     server.context.now += 1000;
@@ -70,24 +68,32 @@ test("the front page's request to Cloudflare asks for the token, and says what t
   env.VERSION.tag = "0123456789ab";
   const front = await (await browse(null, "/")).text();
   assert.ok(readWords(front).includes('"workers/message": "0123456789ab..."'));
-  assert.match(readWords(front), /doesn't prove that the code is the same/);
+  assert.match(
+    readWords(front),
+    /shows which version was deployed\. Your Claude can compare the code itself, below/,
+  );
 
-  const block = /<code class="lines">(<span class="name">printf[\s\S]*?)<\/code>/.exec(front)?.[1];
+  const block = /<code class="lines">(\(\s+<span class="name">printf[\s\S]*?)<\/code>/.exec(
+    front,
+  )?.[1];
   const command = (block ?? "")
     .split(/<[^>]*>/)
     .join("")
     .replaceAll("&quot;", '"')
     .replaceAll("&amp;", "&");
   // Runs the command as it is shown, with a curl that only prints what it was given.
-  const output = execFileSync("bash", ["-c", `curl() { printf '%s\\n' "$@"; }\n${command}`], {
+  const script = `curl() { printf '%s\\n' "$@"; cat; }\n${command}\necho "left: $ACCOUNT_ID$TOKEN"`;
+  const output = execFileSync("bash", ["-c", script], {
     input: "example-account\nexample-token\n",
     encoding: "utf8",
   });
   assert.deepEqual(output.split("\n").slice(1), [
     "-sS",
     "-H",
-    "Authorization: Bearer example-token",
+    "@-",
     "https://api.cloudflare.com/client/v4/accounts/example-account/workers/scripts/inter-account-agents/deployments?per_page=1",
+    "Authorization: Bearer example-token",
+    "left: ",
     "",
   ]);
 });
@@ -100,7 +106,7 @@ test("the front page and /llms.txt give an agent the same instructions, word for
     front.indexOf("<h3>For agents</h3>"),
     front.lastIndexOf("</section>"),
   );
-  assert.match(section, /<a href="\/llms\.txt">Read this as plain text<\/a>/);
+  assert.match(section, /<a href="\/llms\.txt">Read these steps as plain text<\/a>/);
   const text = await (await browse(null, "/llms.txt")).text();
   const guide = text.slice(text.indexOf("## Steps") + "## Steps".length);
   assert.match(
@@ -145,7 +151,7 @@ test("the front page and /llms.txt hide nothing from the person whose agent read
   ];
   assert.deepEqual(
     unseenWords.map(([, words]) => words),
-    ["Ask the server again", "Ask the server again"],
+    [],
   );
   for (const [, inside] of front.matchAll(/<svg[^>]*aria-hidden="true">([\s\S]*?)<\/svg>/g)) {
     assert.equal(readWords(inside).trim(), "");
@@ -219,19 +225,20 @@ test("the menu marks the page someone is on, and shows People only to the host",
   assert.doesNotMatch(friendPage, /href="\/people"/);
 });
 
-test("the pages use a font this server gives to anyone, and load nothing from elsewhere", async () => {
+test("the pages use fonts this server gives to anyone, and load nothing from elsewhere", async () => {
   const { browse } = createTestWebsite();
   const front = await browse(null, "/");
   assert.match(front.headers.get("Content-Security-Policy") ?? "", /; font-src 'self';/);
   const page = await front.text();
   const addresses = [...page.matchAll(/url\("([^"]*)"\)/g)].map(([, address]) => address);
-  assert.equal(addresses.length, 1);
-  assert.match(addresses[0], /^\/[^/]/);
+  assert.deepEqual(addresses, ["/figtree.woff2", "/commit-mono.woff2"]);
 
-  const font = await browse(null, addresses[0]);
-  assert.equal(font.status, 200);
-  assert.equal(font.headers.get("Content-Type"), "font/woff2");
-  assert.equal(font.headers.get("X-Content-Type-Options"), "nosniff");
-  const bytes = Buffer.from(await font.arrayBuffer());
-  assert.equal(bytes.subarray(0, 4).toString(), "wOF2");
+  for (const address of addresses) {
+    const font = await browse(null, address);
+    assert.equal(font.status, 200);
+    assert.equal(font.headers.get("Content-Type"), "font/woff2");
+    assert.equal(font.headers.get("X-Content-Type-Options"), "nosniff");
+    const bytes = Buffer.from(await font.arrayBuffer());
+    assert.equal(bytes.subarray(0, 4).toString(), "wOF2");
+  }
 });

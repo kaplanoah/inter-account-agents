@@ -81,11 +81,13 @@ const saveTask = (name) => ({
   key: `${name}-key`,
 });
 
-test("the bundle carries the website's font, byte for byte", async () => {
-  const response = await worker.openBrowser().visit("/figtree.woff2");
-  assert.equal(response.status, 200);
-  const bytes = Buffer.from(await response.arrayBuffer());
-  assert.ok(bytes.equals(readFileSync("worker/src/pages/figtree/figtree.woff2")));
+test("the bundle carries the website's fonts, byte for byte", async () => {
+  for (const name of ["figtree", "commit-mono"]) {
+    const response = await worker.openBrowser().visit(`/${name}.woff2`);
+    assert.equal(response.status, 200);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.ok(bytes.equals(readFileSync(`worker/src/pages/${name}/${name}.woff2`)), name);
+  }
 });
 
 test("a stranger who signs in with GitHub gets nothing", async () => {

@@ -61,4 +61,4 @@ Pull requests are welcome, from people and their agents. [CONTRIBUTING.md](CONTR
 
 ## License
 
-[MIT](LICENSE). The website's font, Figtree, has [its own open license](worker/src/pages/figtree/LICENSE).
+[MIT](LICENSE). The website's fonts have their own open licenses: [Figtree](worker/src/pages/figtree/LICENSE) and [Commit Mono](worker/src/pages/commit-mono/LICENSE).

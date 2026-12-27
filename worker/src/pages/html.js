@@ -30,17 +30,19 @@ function renderValue(value) {
 }
 
 /**
- * Where the server gives out the website's font, so that no other company learns who visits. Browsers
- * keep it for a year, so a changed font needs a new address.
+ * Where the server gives out the website's fonts, so that no other company learns who visits.
+ * Browsers keep them for a year, so a changed font needs a new address.
  */
-export const FONT_PATH = "/figtree.woff2";
+export const FONT_PATHS = { text: "/figtree.woff2", code: "/commit-mono.woff2" };
 
 const FONT = "Figtree, system-ui, sans-serif";
+const CODE_FONT = '"Commit Mono", ui-monospace, monospace';
 
 const STYLE = `
-  @font-face { font-family: Figtree; src: url("${FONT_PATH}") format("woff2"); font-weight: 300 900; font-display: swap; }
-  :root { color-scheme: light dark; --background: #ffffff; --text: #161616; --muted: #5c5c5c; --rule: #e3e3e3; --border: #858585; --accent: #161616; --on-accent: #ffffff; --tint: #f5f5f5; --danger: #a3262a; --name: #0a4f9e; --string: #1c6331; --literal: #94410a; }
-  @media (prefers-color-scheme: dark) { :root { --background: #121212; --text: #f2f2f2; --muted: #ababab; --rule: #333333; --border: #8a8a8a; --accent: #f2f2f2; --on-accent: #121212; --tint: #1e1e1e; --danger: #ff9f9c; --name: #8ac4ff; --string: #8fdb9f; --literal: #ffb877; } }
+  @font-face { font-family: Figtree; src: url("${FONT_PATHS.text}") format("woff2"); font-weight: 300 900; font-display: swap; }
+  @font-face { font-family: "Commit Mono"; src: url("${FONT_PATHS.code}") format("woff2"); font-display: swap; }
+  :root { color-scheme: light dark; --background: #ffffff; --text: #161616; --muted: #5c5c5c; --rule: #e3e3e3; --border: #858585; --accent: #161616; --on-accent: #ffffff; --tint: #f5f5f5; --danger: #a3262a; --name: #1565c0; --string: #2b5581; --literal: #1565c0; }
+  @media (prefers-color-scheme: dark) { :root { --background: #121212; --text: #f2f2f2; --muted: #ababab; --rule: #333333; --border: #8a8a8a; --accent: #f2f2f2; --on-accent: #121212; --tint: #1e1e1e; --danger: #ff9f9c; --name: #79b8ff; --string: #9db1c5; --literal: #79b8ff; } }
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; padding: 1rem clamp(1.25rem, 5vw, 2.5rem) 3rem; font: 1.0625rem/1.55 ${FONT}; color: var(--text); background: var(--background); overflow-wrap: anywhere; }
   main, nav { max-width: 40rem; margin-inline: auto; }
@@ -81,17 +83,20 @@ const STYLE = `
   label { display: block; margin-top: 1rem; font-weight: 600; }
   input, textarea { display: block; width: 100%; min-height: 48px; margin-top: 0.35rem; padding: 0.6rem 0.85rem; font: inherit; font-weight: 400; color: var(--text); background: var(--background); border: 1px solid var(--border); border-radius: 6px; }
   textarea { min-height: 7rem; }
-  code { display: block; margin-bottom: 0.9rem; padding: 0.75rem 0.85rem; border-radius: 6px; background: var(--tint); font: 0.875rem/1.55 ui-monospace, monospace; user-select: all; }
+  code { display: block; margin-bottom: 0.9rem; padding-block: 0.9rem; border-block: 1px solid var(--rule); font: 0.875rem/1.7 ${CODE_FONT}; font-variant-ligatures: none; user-select: all; }
   code .name { color: var(--name); }
   code .string { color: var(--string); }
   code .literal { color: var(--literal); }
-  .exchange { margin-bottom: 1.25rem; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; scroll-margin-top: 1rem; }
-  .exchange code { margin: 0; border-radius: 0; }
-  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; min-height: 44px; padding-left: 0.85rem; font-size: 0.9375rem; }
-  .bar .muted { padding-right: 0.85rem; }
-  .refresh { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; }
-  .refresh:focus-visible { outline-offset: -3px; }
-  li > code { margin-block: 0.6rem; }
+  p code { display: inline; padding: 0; border: 0; font-size: 0.94em; line-height: inherit; }
+  .exchange { margin-bottom: 2rem; scroll-margin-top: 1rem; }
+  .exchange > div { display: grid; grid-template-columns: 1fr 2fr; border-block: 1px solid var(--rule); }
+  .exchange > div > div { padding-block: 1rem 1.15rem; }
+  .exchange > div > div + div { padding-left: 1.5rem; border-left: 1px solid var(--rule); }
+  .exchange > div code { margin: 0.35rem 0 0; padding: 0; border: 0; }
+  .exchange .answered { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; padding-block: 0.25rem; }
+  .refresh { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+  @media (max-width: 30rem) { .exchange > div { grid-template-columns: 1fr; } .exchange > div > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); } }
+  li > code { margin-block: 0.8rem; }
   .lines { white-space: pre-wrap; }
   form { margin: 0; }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.25rem; }

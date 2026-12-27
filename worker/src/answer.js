@@ -5,7 +5,7 @@ import { DOORS, answerDoor, answerOAuth } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
 import { linkToFile } from "./repository.js";
 import { writeAgentPage } from "./pages/agent-page.js";
-import { FONT_PATH, makeTimeWriter } from "./pages/html.js";
+import { makeTimeWriter } from "./pages/html.js";
 import {
   writeActionPage,
   writeBriefPage,
@@ -32,7 +32,7 @@ const MAX_FORM_BYTES = 64 * 1024;
 /**
  * @typedef {import("./env.js").Env} Env
  * @typedef {import("./core/people.js").Person} Person
- * @typedef {{ now: number, fetcher: typeof fetch, executionContext: any, font: Uint8Array<ArrayBuffer> }} Surroundings
+ * @typedef {{ now: number, fetcher: typeof fetch, executionContext: any, fonts: Map<string, Uint8Array<ArrayBuffer>> }} Surroundings
  */
 
 /**
@@ -153,8 +153,6 @@ async function askHealth(origin, env, now) {
   const response = answerHealth(new Request(address), env);
   return {
     address,
-    status: response.status,
-    contentType: response.headers.get("Content-Type") ?? "",
     body: await response.text(),
     answeredAt: now,
   };
@@ -215,7 +213,8 @@ async function answerWebsite(request, env, surroundings) {
   if (url.pathname === "/llms.txt" && isReading(request)) {
     return answerText(writeAgentPage(await readServerFacts(request, env)));
   }
-  if (url.pathname === FONT_PATH && isReading(request)) return answerFont(surroundings.font);
+  const font = surroundings.fonts.get(url.pathname);
+  if (font !== undefined && isReading(request)) return answerFont(font);
   if (request.method === "POST") return answerForm(request, env, surroundings);
   if (request.method !== "GET") {
     return answerText("This address doesn't answer that kind of request.", 405, {

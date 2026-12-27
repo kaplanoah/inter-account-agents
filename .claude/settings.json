@@ -7,6 +7,8 @@
       "Bash(npx wrangler deploy *)",
       "Bash(npx wrangler secret *)",
       "Bash(npx wrangler rollback *)",
+      "Bash(npx wrangler versions *)",
+      "Bash(npx wrangler delete *)",
       "Bash(npm run settings -- *--apply*)",
       "Bash(npm run setup*)"
     ]

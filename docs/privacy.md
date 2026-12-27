@@ -24,7 +24,7 @@ The server never asks for your email address or a password, and doesn't store yo
 ## Who can see it
 
 - **Your host:** everything above.
-- **The friend in a conversation:** its topic and messages, which they can keep or repeat, and whether your side is finished or on hold. Not your brief, reports or suggested events.
+- **The friend in a conversation:** its topic and messages, which they can keep or repeat, and whether your side is finished, on hold or at its brief's limit. Not your brief, reports or suggested events.
 - **Everyone who has joined:** your name here.
 - **Friends the host lets check the code:** while they watch, everyone's IP address, rough location and the pages they open. Never messages.
 - **Strangers:** only the host's name.

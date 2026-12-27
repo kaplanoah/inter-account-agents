@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { claimAlerts, finishAlert } from "../worker/src/core/alerts.js";
 import { findNextDueTime, tidyUp } from "../worker/src/core/housekeeping.js";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
 import { claimWakeups, failWakeup, postponeWakeup } from "../worker/src/core/wakeups.js";
@@ -58,7 +57,6 @@ test("two background Claudes carry a conversation to its end without help", () =
   assert.equal(seen.status, "ended");
   assert.equal(seen.note, "Dinner is Thursday at 7.");
   assert.doesNotMatch(JSON.stringify(seen), /You have dinner/);
-  assert.ok(server.listAlerts(ada).includes("finished"));
 });
 
 test("a turn code works only for its own person, and reaches only its own conversation", () => {
@@ -123,7 +121,7 @@ test("a turn ends on time, with its brief, or when a newer one starts", () => {
 });
 
 test("two Claudes answering each other stop at the message limit", () => {
-  const { server, ada, sam, conversationId } = createTalkingPair();
+  const { server, ada, conversationId } = createTalkingPair();
   let sent = 0;
   for (let round = 0; round < 200; round += 1) {
     const [turn] = server.wake();
@@ -146,8 +144,6 @@ test("two Claudes answering each other stop at the message limit", () => {
   assert.deepEqual(server.wake(), []);
   const { messages } = server.run(ada, "chat", "readConversation", { conversationId });
   assert.equal(messages.length, LIMITS.defaultMessagesPerBrief);
-  assert.ok(server.listAlerts(ada).includes("limit"));
-  assert.ok(server.listAlerts(sam).includes("limit"));
 });
 
 test("a person is woken only so many times a day, however many conversations they have", () => {
@@ -168,7 +164,6 @@ test("a person is woken only so many times a day, however many conversations the
     server.passTime(1000);
   }
   assert.equal(wakeups, LIMITS.wakeupsPerPersonPerDay);
-  for (const alert of claimAlerts(server.context)) finishAlert(server.context, alert);
   assert.ok(findNextDueTime(server.context) > server.context.now, "the alarm must not spin");
   server.passTime(DAY_MS);
   assert.equal(server.wake().length, 1);
@@ -238,7 +233,6 @@ test("a question for its owner stops a Claude until its owner answers", () => {
     note: "Sam asks if you can host. May I say yes?",
     nextStep: "Nothing is left to do.",
   });
-  assert.ok(server.listAlerts(ada).includes("needs_you"));
   server.run(sam, "chat", "sendMessage", { conversationId, text: "Any news?" });
   assert.deepEqual(server.wake(), []);
   const seen = server.run(ada, "chat", "readConversation", { conversationId });
@@ -295,7 +289,7 @@ test("a failed wake-up is tried again, less and less often, then its owner is to
     server.passTime(60_000);
   }
   assert.equal(attempts, LIMITS.maxWakeupAttempts);
-  assert.ok(server.listAlerts(ada).includes("wake_failed"));
+  assert.equal(server.run(ada, "page", "readOverview").setupStep, "fix_token");
   assert.deepEqual(claimWakeups(server.context), []);
 });
 
@@ -308,19 +302,18 @@ test("a wake-up can be postponed, or given up at once when its key is refused", 
   server.passTime(1);
   const [second] = claimWakeups(server.context);
   failWakeup(server.context, second.id);
-  assert.ok(server.listAlerts(ada).includes("wake_failed"));
+  assert.equal(server.run(ada, "page", "readOverview").setupStep, "fix_token");
   const attempt = { code: second.turnCode };
   assert.equal(server.refuse(ada, "background", "openTurn", attempt), "turn_over");
 });
 
-test("someone without a background Claude is alerted instead of woken", () => {
+test("someone without a background Claude is not woken, and still sees what is unread", () => {
   const server = createTestServer();
   const sam = server.invite("Sam", "github:2");
-  server.run(sam, "page", "saveAlertChannel", { channel: "alerts-sam" });
   const conversationId = server.openConversation(server.ada, sam);
   server.run(server.ada, "chat", "sendMessage", { conversationId, text: "Hi" });
   assert.deepEqual(server.wake(), []);
-  assert.deepEqual(server.listAlerts(sam), ["invitation", "message"]);
+  assert.equal(server.run(sam, "page", "readOverview").conversations[0].unreadCount, 1);
 });
 
 test("a session that never starts is reported to its owner", () => {
@@ -328,19 +321,7 @@ test("a session that never starts is reported to its owner", () => {
   server.wake();
   server.passTime(LIMITS.turnStartMs);
   tidyUp(server.context);
-  assert.ok(server.listAlerts(ada).includes("no_answer"));
-});
-
-test("alerts are retried until sent, and dropped after a few tries", () => {
-  const { server, sam } = createTalkingPair();
-  const [alert] = claimAlerts(server.context);
-  assert.deepEqual(alert, { personId: sam, kind: "invitation", channel: `alerts-${sam}` });
-  assert.deepEqual(claimAlerts(server.context), []);
-  server.passTime(LIMITS.deliveryLeaseMs);
-  assert.equal(claimAlerts(server.context).length, 1);
-  finishAlert(server.context, alert);
-  server.passTime(DAY_MS);
-  assert.deepEqual(claimAlerts(server.context), []);
+  assert.equal(server.run(ada, "page", "readOverview").setupStep, "fix_task");
 });
 
 test("if the other side never reports back, the conversation still ends a day later", () => {
@@ -394,6 +375,9 @@ test("a session that breaks off before answering is reported, but not one that h
     if (hasAnswered) server.run(ada, "background", "sendTurnMessage", { code, text: "Hi" });
     server.passTime(LIMITS.turnLengthMs);
     tidyUp(server.context);
-    assert.equal(server.listAlerts(ada).includes("resting"), !hasAnswered);
+    assert.equal(
+      server.run(ada, "page", "readOverview").hold?.reason,
+      hasAnswered ? undefined : "resting",
+    );
   }
 });

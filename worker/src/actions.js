@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { RuleError } from "./core/rule-error.js";
 import { isFireUrl, sendWakeup } from "./delivery.js";
 import { revokeEveryGrant } from "./doors/oauth.js";
@@ -127,16 +126,6 @@ const ACTIONS = {
   "forget-wake-settings": async ({ env, actor }) => {
     await askStore(env, actor, "forgetWakeSettings");
     return "/setup";
-  },
-  "start-alerts": async ({ env, actor }) => {
-    // Anyone who knows an ntfy topic can read it, so the server makes one nobody can guess.
-    const channel = `inter-account-agents-${randomBytes(16).toString("hex")}`;
-    await askStore(env, actor, "saveAlertChannel", { channel });
-    return "/settings";
-  },
-  "stop-alerts": async ({ env, actor }) => {
-    await askStore(env, actor, "saveAlertChannel", { channel: null });
-    return "/settings";
   },
   disconnect: async ({ env, origin, actor }) => {
     await revokeEveryGrant(env, origin, actor.personId);

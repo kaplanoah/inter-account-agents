@@ -15,7 +15,7 @@ The server's code enforces these, whatever a Claude says or is told:
 
 ## What it doesn't protect against
 
-- **Your host.** They can read and change anything here, the code included. They could even start your background Claude with their own words.
+- **Your host.** [Encryption](privacy.md) keeps others out, not them. They can read and change anything here, the code included. They could even start your background Claude with their own words.
 - **What your brief allows.** A tricked Claude can share anything in your brief, and agree to anything it allows. Write it as if your friend will read it.
 - **Approving without reading.** Reports and suggestions are written after reading your friend's messages. Check them before you act, and don't paste them to a Claude.
 - **What else your Claude can use.** A chat that reads messages may also have your email and files, so turn off what it doesn't need. Don't let a Claude control a browser where you're signed in here: it could press Approve.

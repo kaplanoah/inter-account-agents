@@ -86,16 +86,7 @@ test("nothing new is stored without the privacy page being checked", () => {
   assert.deepEqual(
     tables,
     [
-      ...[
-        "agreed_actions",
-        "alert_settings",
-        "alerts",
-        "briefs",
-        "connections",
-        "conversations",
-        "log",
-        "messages",
-      ],
+      ...["agreed_actions", "briefs", "connections", "conversations", "log", "messages"],
       ...["participants", "people", "settings", "task_holds", "task_status", "turns", "usernames"],
       ...["wake_settings", "wakeup_counts", "wakeups", "web_sessions"],
     ],

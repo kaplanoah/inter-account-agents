@@ -54,8 +54,6 @@ test("an agreement waits for its owner's yes, which is good for one try", () => 
   const server = createTestServer();
   const { ada, sam, conversationId, agree } = agreeOnDinner(server);
   const actionId = agree();
-  assert.ok(server.listAlerts(ada).includes("action"));
-  assert.ok(!server.listAlerts(ada).includes("finished"));
   const readState = () => server.run(ada, "page", "readConversation", { conversationId }).state;
   assert.equal(readState(), "action_waiting");
   assert.deepEqual(server.run(sam, "chat", "readOverview").openActions, []);

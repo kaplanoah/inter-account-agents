@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createTables } from "../worker/src/core/schema.js";
 import { tidyUp } from "../worker/src/core/housekeeping.js";
 import { LIMITS } from "../worker/src/core/limits.js";
 import { failWakeup, claimWakeups } from "../worker/src/core/wakeups.js";
@@ -232,4 +233,15 @@ test("a background Claude either fixes a refusal, stops, or leaves it to its per
   assert.equal(suggest("too_long"), "Shorten it.");
   assert.match(suggest("turn_over"), /^Stop here/);
   assert.match(suggest("message_limit"), /finish_turn with outcome needs_owner.*Shorten it\./);
+});
+
+test("what an earlier version kept for alerts is deleted, and that version can start again", () => {
+  const { sql } = createTestServer();
+  sql.exec("CREATE TABLE alert_settings (person_id TEXT PRIMARY KEY, channel TEXT NOT NULL)");
+  sql.exec("INSERT INTO alert_settings VALUES ('someone', 'topic')");
+  createTables(sql);
+  assert.deepEqual(
+    sql.exec("SELECT name FROM sqlite_master WHERE name LIKE 'alert%'").toArray(),
+    [],
+  );
 });

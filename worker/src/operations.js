@@ -37,12 +37,7 @@ import {
   readNewMessages,
   sendTurnMessage,
 } from "./core/turns.js";
-import {
-  forgetWakeSettings,
-  hasWakeSettings,
-  saveAlertChannel,
-  saveWakeSettings,
-} from "./core/wakeups.js";
+import { forgetWakeSettings, hasWakeSettings, saveWakeSettings } from "./core/wakeups.js";
 import { endEverySession } from "./core/web-sessions.js";
 
 /**
@@ -58,9 +53,6 @@ import { endEverySession } from "./core/web-sessions.js";
  */
 function readOverview(context, actor) {
   const person = requireActivePerson(context, actor.personId);
-  const [alerts] = context.sql
-    .exec("SELECT channel FROM alert_settings WHERE person_id = ?", person.id)
-    .toArray();
   return {
     you: person,
     hostName: readHostName(context),
@@ -72,7 +64,6 @@ function readOverview(context, actor) {
     setupStep: findSetupStep(context, person.id),
     hold: findHold(context, person.id),
     hasBackgroundClaude: hasWakeSettings(context, person.id),
-    alertChannel: /** @type {string | null} */ (alerts?.channel ?? null),
   };
 }
 
@@ -113,7 +104,6 @@ const OPERATIONS = {
   forgetWakeSettings: { via: ["page"], run: forgetWakeSettings },
   startTaskTest: { via: ["page"], run: startTaskTest },
   failTaskTest: { via: ["page"], run: failTaskTest },
-  saveAlertChannel: { via: ["page"], run: saveAlertChannel },
   listEveryone: { via: ["page"], run: listEveryone },
   invitePerson: { via: ["page"], run: invitePerson },
   endEverySession: { via: ["page"], run: endEverySession },

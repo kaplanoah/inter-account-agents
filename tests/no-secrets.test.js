@@ -71,10 +71,6 @@ const SECRETS = [
     isPlaceholder: (match) => isOneCharacterRun(match[1]),
   },
   {
-    name: "someone's ntfy topic",
-    pattern: /\binter-account-agents-[0-9a-f]{32}\b/g,
-  },
-  {
     name: "a US phone number",
     pattern: /(?<![\w.])(?:\+?1[ .-]?)?\(?[2-9]\d{2}\)?[ .-]?([2-9]\d{2})[ .-]?(\d{4})(?![\w])/g,
     isPlaceholder: (match) => match[1] === "555" && match[2].startsWith("01"),
@@ -138,7 +134,6 @@ test("real-looking values are found", () => {
   assert.deepEqual(nameSecrets(["trig", "01Ab".repeat(6)].join("_")), ["a Claude task's id"]);
   assert.deepEqual(nameSecrets(["Ov23", "liAbCdEf01234567"].join("")), ["a GitHub OAuth app's id"]);
   assert.deepEqual(nameSecrets(`SERVER_SECRET=${"Ab3/".repeat(16)}`), ["a server secret"]);
-  assert.deepEqual(nameSecrets(["inter-account-agents", hex].join("-")), ["someone's ntfy topic"]);
   // Written in pieces, so this file doesn't hold the values it checks for.
   const exchange = ["86", "7"].join("");
   for (const phone of [

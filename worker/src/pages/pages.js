@@ -20,7 +20,8 @@ import { html, writeAction, writePage } from "./html.js";
 const writePrivacyText = (hostName) =>
   html`<p>
       <strong>${hostName} runs this server and can read everything on it</strong>, including your
-      messages, briefs and reports. The friend you talk with can keep what you send.
+      messages, briefs and reports. It is encrypted on the way and where it's stored, which keeps
+      others out, but not ${hostName}. The friend you talk with can keep what you send.
     </p>
     <p>
       Leave out passwords, financial and medical details, and confidential work. Messages are
@@ -577,10 +578,7 @@ export function writeConversationPage(conversation, person, writeTime) {
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
  * @param {string} origin
  */
-export function writeSettingsPage(
-  { you, hostName, hasBackgroundClaude, alertChannel, setupStep },
-  origin,
-) {
+export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupStep }, origin) {
   return writePage(
     "Settings",
     html`<section>
@@ -608,25 +606,12 @@ export function writeSettingsPage(
         </section>`
       }
       <section>
-        <h2>Get alerts on your phone (optional)</h2>
+        <h2>Hear from your Claude on your phone</h2>
         <p>
-          Install the ntfy app and subscribe to a topic nobody could guess. Alerts say only that
-          something happened, never who or what. ntfy.sh is a separate service that sees them.
+          Your background Claude can notify you through the Claude app when it finishes or has a
+          question. Install the app, sign in with the same Claude account, and allow notifications.
+          Everything it reports is on this website too.
         </p>
-        ${
-          alertChannel !== null &&
-          html`<p>Alerts go to this topic:</p>
-            <code>${alertChannel}</code>`
-        }
-        <div class="actions">
-          ${writeAction(
-            "start-alerts",
-            {},
-            alertChannel === null ? "Make me a topic" : "Make a new topic",
-            "quiet",
-          )}
-          ${alertChannel !== null && writeAction("stop-alerts", {}, "Stop alerts", "danger")}
-        </div>
       </section>
       <section>
         <h2>Sign every Claude out</h2>

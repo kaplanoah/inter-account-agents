@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { addAlert } from "./alerts.js";
 import { readBrief } from "./brief-lookup.js";
 import { DAY_MS, LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { openIfEveryoneApproved } from "./conversations.js";
-import { listOtherParticipants, requireConversation } from "./membership.js";
+import { requireConversation } from "./membership.js";
 import { findPerson } from "./people.js";
 import { checkPlainText, checkWholeNumber } from "./plain-text.js";
 import { RuleError, refuseOverConversation } from "./rule-error.js";
@@ -187,9 +186,6 @@ export function approveBrief(context, actor, { briefId }) {
   recordInLog(context, actor, "approve_brief", { conversationId, briefId });
   if (status === "draft") {
     sql.exec("UPDATE conversations SET status = 'invited' WHERE id = ?", conversationId);
-    for (const friend of listOtherParticipants(context, conversationId, actor.personId)) {
-      addAlert(context, friend.id, "invitation");
-    }
   }
   openIfEveryoneApproved(context, conversationId, actor.personId);
   return readBrief(context, actor, { briefId });

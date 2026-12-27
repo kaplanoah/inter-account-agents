@@ -1,4 +1,3 @@
-import { addAlert } from "./alerts.js";
 import { endConversation } from "./conversations.js";
 import { holdTask } from "./holds.js";
 import { DAY_MS, LIMITS } from "./limits.js";
@@ -30,7 +29,6 @@ function endOldBriefs(context) {
     )
     .toArray();
   for (const brief of ended) {
-    addAlert(context, brief.person_id, "limit");
     recordInLog(context, { personId: brief.person_id, via: "server" }, "end_brief", {
       conversationId: brief.conversation_id,
       briefId: brief.id,
@@ -65,8 +63,7 @@ function endOldTurns(context) {
     // A task that has worked before most likely met a limit. One that never has needs fixing.
     const hasWorked = turn.is_opened === 1 || readTaskStatus(context, personId)?.status === "works";
     if (!hasWorked) saveTaskStatus(context, personId, "unanswered");
-    const isNews = holdTask(context, personId, hasWorked ? "resting" : "broken");
-    if (isNews) addAlert(context, personId, hasWorked ? "resting" : "no_answer");
+    holdTask(context, personId, hasWorked ? "resting" : "broken");
     queueWakeup(context, personId, turn.conversation_id, { isForMessagesOnly: false });
   }
 }
@@ -160,7 +157,6 @@ export function findNextDueTime({ sql, now }) {
          SELECT MIN(due_at) AS due FROM wakeups JOIN people ON people.id = person_id
            WHERE wakeups.status = 'waiting' AND is_paused = 0
              AND NOT EXISTS (SELECT 1 FROM settings WHERE name = 'server_paused')
-         UNION ALL SELECT MIN(due_at) FROM alerts
          UNION ALL SELECT MIN(expires_at) FROM turns
          UNION ALL SELECT MIN(ends_at) FROM briefs WHERE status = 'approved'
          UNION ALL SELECT MIN(closing_at) + ? FROM conversations WHERE status = 'closing')`,

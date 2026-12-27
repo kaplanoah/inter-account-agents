@@ -18,8 +18,6 @@ const GITHUB_USERS = new Map([
 export async function startLocalWorker() {
   /** @type {{ key: string | null, text: string, path: string }[]} */
   const fired = [];
-  /** @type {{ topic: string, text: string }[]} */
-  const alerts = [];
   /** @type {string[]} */
   const unexpected = [];
 
@@ -63,10 +61,6 @@ export async function startLocalWorker() {
       fired.push({ key, text, path: url.pathname });
       return Response.json({ type: "routine_fire" });
     }
-    if (url.hostname === "ntfy.sh") {
-      alerts.push({ topic: url.pathname.slice(1), text: await request.text() });
-      return Response.json({});
-    }
     unexpected.push(url.href);
     return new Response("Not here", { status: 404 });
   };
@@ -99,7 +93,6 @@ export async function startLocalWorker() {
   return {
     send,
     fired,
-    alerts,
     unexpected,
     stop: () => worker.dispose(),
     openBrowser: () => createBrowser(send),

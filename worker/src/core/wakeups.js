@@ -1,4 +1,3 @@
-import { addAlert } from "./alerts.js";
 import { countWakeup, endHold, findHold, forgetHold, holdTask } from "./holds.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
@@ -32,15 +31,6 @@ export function readWakeSettings({ sql }, personId) {
 export const hasWakeSettings = (context, personId) => readWakeSettings(context, personId) !== null;
 
 /**
- * @param {Context} context
- * @param {string} personId
- */
-const hasWaitingWakeup = ({ sql }, personId) =>
-  sql
-    .exec("SELECT 1 FROM wakeups WHERE person_id = ? AND status = 'waiting' LIMIT 1", personId)
-    .toArray().length > 0;
-
-/**
  * Queues one wake-up for someone's background Claude. While a session of theirs is still busy with
  * the conversation, it gets the chance to pick the message up before a new one starts.
  * @param {Context} context
@@ -51,7 +41,6 @@ const hasWaitingWakeup = ({ sql }, personId) =>
 export function queueWakeup(context, personId, conversationId, { isForMessagesOnly }) {
   const { sql, now } = context;
   if (!hasWakeSettings(context, personId)) {
-    addAlert(context, personId, "message");
     return;
   }
   const [turn] = sql
@@ -64,9 +53,6 @@ export function queueWakeup(context, personId, conversationId, { isForMessagesOn
     )
     .toArray();
   const hold = findHold(context, personId);
-  if (hold?.reason === "daily_limit" && !hasWaitingWakeup(context, personId)) {
-    addAlert(context, personId, "resting");
-  }
   const dueAt = Math.max(
     now,
     hold?.until ?? 0,
@@ -139,7 +125,6 @@ export function claimWakeups(context) {
     const hold = findHold(context, personId);
     if (hold !== null) {
       sql.exec("UPDATE wakeups SET due_at = ? WHERE id = ?", hold.until, id);
-      if (hold.reason === "daily_limit") addAlert(context, personId, "resting");
       continue;
     }
     if (wakeup.attempts >= LIMITS.maxWakeupAttempts) {
@@ -192,15 +177,12 @@ function holdWakeup(context, wakeupId, reason, retryAfterMs) {
     wakeup.conversation_id,
   );
   if (reason === "broken") saveTaskStatus(context, wakeup.person_id, "refused");
-  const isNews = holdTask(context, wakeup.person_id, reason, retryAfterMs);
+  holdTask(context, wakeup.person_id, reason, retryAfterMs);
   context.sql.exec(
     "UPDATE wakeups SET attempts = 0, due_at = ? WHERE id = ?",
     findHold(context, wakeup.person_id)?.until ?? context.now,
     wakeupId,
   );
-  if (isNews) {
-    addAlert(context, wakeup.person_id, reason === "broken" ? "wake_failed" : "resting");
-  }
 }
 
 /**
@@ -268,23 +250,4 @@ export function forgetWakeSettings(context, actor) {
   forgetTaskStatus(context, actor.personId);
   forgetHold(context, actor.personId);
   recordInLog(context, actor, "forget_wake_settings");
-}
-
-/**
- * @param {Context} context
- * @param {Actor} actor
- * @param {{ channel: string | null }} input
- */
-export function saveAlertChannel(context, actor, { channel }) {
-  if (channel === null) {
-    context.sql.exec("DELETE FROM alert_settings WHERE person_id = ?", actor.personId);
-    context.sql.exec("DELETE FROM alerts WHERE person_id = ?", actor.personId);
-  } else {
-    context.sql.exec(
-      "INSERT OR REPLACE INTO alert_settings (person_id, channel) VALUES (?, ?)",
-      actor.personId,
-      channel,
-    );
-  }
-  recordInLog(context, actor, "save_alert_channel");
 }

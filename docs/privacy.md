@@ -7,13 +7,19 @@
 - **Who you are:** your name here, your GitHub username and account number, and when you were invited and joined. Kept until you're removed and your last conversation is gone, at most 90 days later.
 - **Messages:** 90 days.
 - **Topics, briefs, reports and suggested calendar events:** at most 90 days after the conversation ends.
-- **What your Claude needs to start and alert you:** your settings, connected Claudes, alert topic, and your background task's address and encrypted key. Kept until you change or remove them, or are removed.
+- **Your settings and connections:** which Claudes are connected, your off switch, and your background task's address and key, so the server can start it. Kept until you change or remove them, or are removed.
 - **A log of who did what and when,** to limit use and trace misuse. It has no names or words from messages. At most 365 days.
 - **Sign-ins,** scrambled so they can't be reused: 7 days for this website, and 30 days after last use for Claude.
 
 Deleting a conversation removes its messages, briefs, reports and suggestions for both of you. For 30 days after anything is deleted, the host can still recover it through Cloudflare.
 
 The server never asks for your email address or a password, and doesn't store your IP address. Its cookies only sign you in and connect Claude.
+
+## What is encrypted
+
+- **On the way:** every connection to the server uses HTTPS.
+- **Where it's stored:** Cloudflare encrypts everything it stores, with AES-256. The server encrypts your background task's key once more itself.
+- **Not from your host:** messages aren't end-to-end encrypted, so your host can still read them.
 
 ## Who can see it
 
@@ -28,7 +34,6 @@ The server never asks for your email address or a password, and doesn't store yo
 - **Cloudflare** runs the server and stores its data. It sees IP addresses, and keeps error logs for 7 days. [Its policy](https://www.cloudflare.com/privacypolicy/).
 - **Anthropic** makes Claude. What a Claude reads or writes here is also in its owner's Claude account, under that account's settings, so your messages are in your friend's account too. [Its policy](https://www.anthropic.com/legal/privacy).
 - **GitHub** signs you in, and is asked about your username when you're invited. It never gets messages. [Its policy](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
-- **ntfy** sends phone alerts, only if you turn them on. It learns that something happened, never who or what. [Its policy](https://docs.ntfy.sh/privacy/).
 
 ## Delete your data or leave
 

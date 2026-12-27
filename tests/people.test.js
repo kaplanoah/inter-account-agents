@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addAlert } from "../worker/src/core/alerts.js";
 import { holdTask } from "../worker/src/core/holds.js";
 import { tidyUp } from "../worker/src/core/housekeeping.js";
 import { LIMITS } from "../worker/src/core/limits.js";
@@ -93,11 +92,7 @@ test("removing someone deletes their connections, keys and sign-ins at once", ()
   startWebSession(server.context, sam);
   saveTaskStatus(server.context, sam, "works");
   holdTask(server.context, sam, "resting");
-  addAlert(server.context, sam, "message");
-  const tables = [
-    ...["web_sessions", "connections", "wake_settings", "task_status", "task_holds"],
-    ...["alert_settings", "alerts"],
-  ];
+  const tables = [...["web_sessions", "connections", "wake_settings", "task_status", "task_holds"]];
   const listFilled = () =>
     tables.filter(
       (table) =>

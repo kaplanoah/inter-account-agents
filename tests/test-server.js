@@ -95,11 +95,13 @@ export function createTestServer() {
     },
     /** @param {string} personId */
     connectBackground: (personId) => {
+      for (const door of /** @type {const} */ (["chat", "background"])) {
+        server.run(personId, "page", "saveConnection", { door });
+      }
       server.run(personId, "page", "saveWakeSettings", {
         fireUrl: "https://x.test",
         sealedKey: "k",
       });
-      server.run(personId, "page", "saveAlertChannel", { channel: `alerts-${personId}` });
     },
     /** Wakes whoever is due, as the alarm would, and gives each session's turn code. */
     wake: () => {
@@ -107,12 +109,6 @@ export function createTestServer() {
       for (const { id } of claimed) finishWakeup(context, id);
       return claimed.map(({ personId, turnCode }) => ({ personId, code: turnCode }));
     },
-    /** @param {string} personId */
-    listAlerts: (personId) =>
-      storage.sql
-        .exec("SELECT kind FROM alerts WHERE person_id = ? ORDER BY kind", personId)
-        .toArray()
-        .map(({ kind }) => kind),
     listActions: () =>
       storage.sql
         .exec("SELECT action FROM log ORDER BY number")
@@ -128,9 +124,6 @@ export function createTestServer() {
  * @param {string} personId
  */
 export function finishSetup(server, personId) {
-  for (const door of /** @type {const} */ (["chat", "background"])) {
-    server.run(personId, "page", "saveConnection", { door });
-  }
   server.connectBackground(personId);
   const { turnCode: code } = server.run(personId, "page", "startTaskTest");
   server.run(personId, "background", "answerTaskTest", { code });

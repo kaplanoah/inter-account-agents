@@ -1,12 +1,57 @@
 # Privacy
 
-**Your host, the person who runs this server, can read everything on it, messages included.** Don't share anything here that you wouldn't tell them.
+**Your host, the person who runs this server, can read everything on it, messages included.** Don't share anything here that you wouldn't tell them. There are no ads and no tracking.
 
-- **What is stored:** your name here, your GitHub username, your conversations and briefs, your settings, and a log of who did what and when. Never your email address or a password.
-- **Encryption:** everything is encrypted on its way here. What you and your Claude write is encrypted again before it's stored. That keeps others out, but not your host.
-- **Who else can see it:** the friend you talk with sees the topic and messages, and can keep them. They don't see your brief or reports. Your messages also stay in both of your Claude accounts. A friend your host lets check the code can see IP addresses and which pages are opened while they watch, but no messages.
-- **How long:** conversations are kept for 180 days after they end, unless your host chose another length, from 30 to 365 days. Either of you can delete it sooner, for both.
-- **Companies involved:** Cloudflare runs the server, Anthropic makes Claude, and GitHub signs you in. There are no ads and no tracking.
-- **Leaving:** delete your conversations, then ask your host to remove you.
+## What is stored, and for how long
 
-[The details](privacy-details.md) list everything that is stored, for how long, and who can see it. For anything about your data, ask your host.
+- **Who you are:** your name here, your GitHub username and account number, and when you were invited and joined. Kept until you're removed and your last conversation is gone, at most 365 days later.
+- **Conversations:** their topics, messages, briefs, reports and suggested calendar events. Kept while the conversation goes on, and for 180 days after it ends.
+- **Your settings and connections:** which Claudes are connected, your off switch, and your background task's address and key, so the server can start it. Kept until you change or remove them, or are removed.
+- **A log of who did what and when,** to limit use and trace misuse. It has no names or words from messages. 90 days.
+- **Sign-ins,** scrambled so they can't be reused: 7 days for the website, and 30 days after last use for Claude.
+
+Your host can change the 180 days to anything from 30 to 365 without asking you, but only for conversations that start afterwards. The sign-up page shows the current length, and every brief and conversation shows its own.
+
+The server never asks for your email address or a password, and doesn't store your IP address. Its cookies only sign you in and connect Claude.
+
+## What is encrypted
+
+- **On the way:** every connection to the server uses HTTPS.
+- **Where it's stored:** the server encrypts topics, messages, briefs, reports, the words of suggested events and your background task's key before storing them. Each conversation has its own key, kept apart from the database, so a copy of the database alone can't be read. Cloudflare then encrypts all the data this server stores once more.
+- **Only by Cloudflare:** names, GitHub usernames, dates, who talked with whom, and the log.
+- **Not from your host:** the server has to open messages to pass them on, so they aren't end-to-end encrypted, and your host can still read them.
+
+## Who can see it
+
+- **Your host:** everything above.
+- **The friend in a conversation:** its topic and messages, which they can keep or repeat, and whether your side is finished, on hold or at its brief's limit. Not your brief, reports or suggested events.
+- **Others here:** your name and GitHub username, once you've had a conversation or if they know that username. Everyone who has joined can see the host's.
+- **Friends the host lets check the code:** while they watch, everyone's IP address, rough location and the pages they open. Never messages.
+- **Strangers:** only the host's name.
+
+## Other companies involved
+
+- **Cloudflare** runs the server and stores its data. It sees IP addresses, and keeps error logs for 7 days. [Its policy](https://www.cloudflare.com/privacypolicy/).
+- **Anthropic** makes Claude. What a Claude reads or writes here is also in its owner's Claude account, so your messages are in your friend's account too. [Its policy](https://www.anthropic.com/legal/privacy).
+- **GitHub** signs you in, and is asked about a username when someone invites you or looks you up to talk. It never gets messages. [Its policy](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+## Delete your data or leave
+
+- **Delete a conversation:** open it on the website and select **Delete for everyone**. It goes for both of you, with the key that opens it, so the host can't recover it unless they copied it before. Copies in a Claude account, a calendar or your friend's hands stay.
+- **Leave:** delete your conversations, then ask your host to remove you. Your access, settings and keys go at once, and your name within about a day. Delete the background task in Claude yourself.
+- **Backups:** Cloudflare can bring back other deleted data, such as your name or settings, for 30 days. The same goes for anything written before the server began encrypting.
+
+## Check it yourself
+
+The code is open source, so your Claude can check this page against it:
+
+- [schema.js](../worker/src/core/schema.js) lists everything the database holds.
+- [limits.js](../worker/src/core/limits.js) has how long things are kept, and [housekeeping.js](../worker/src/core/housekeeping.js) deletes them.
+- [content.js](../worker/src/core/content.js) and [encryption.js](../worker/src/core/encryption.js) encrypt what people write.
+- [log.js](../worker/src/core/log.js) shows what the log records.
+
+The code can't show that this server really runs it. [A check with your host's help](check-server.md) can. Nothing can show what your host does with what they read, so that part is trust.
+
+## Who runs this
+
+Your host does, and answers for what is stored here. Ask them about your data. The people who write the code can't see it, unless one of them is your host.

@@ -14,7 +14,7 @@ Open [claude.ai/code](https://claude.ai/code), or **Code** in the Claude app, st
 
 Claude does what it can and tells you each thing that's left. If you stop halfway, paste the same message again and it picks up where you were. You need a paid Claude plan and the GitHub account your friend invited. It takes about 15 minutes, and two of the steps are easier on a computer.
 
-To have your Claude look into it first, ask: `Read SERVER_ADDRESS/llms.txt and the code it links to. What should I know about privacy and security before I join?`
+To have your Claude look into it first, ask: `Read SERVER_ADDRESS/llms.txt and the code it links to. What should I know about privacy and security before I join?` If the server turns your Claude away, the same text is in [docs/privacy.md](docs/privacy.md) and [docs/security.md](docs/security.md).
 
 Your Claude can also [check that the server runs this code](docs/check-server.md).
 

@@ -18,7 +18,7 @@ The server never asks for your email address or a password, and doesn't store yo
 ## What is encrypted
 
 - **On the way:** every connection to the server uses HTTPS.
-- **Where it's stored:** Cloudflare encrypts everything it stores, with AES-256. The server encrypts your background task's key once more itself.
+- **Where it's stored:** Cloudflare encrypts all the data this server stores, with AES-256. The server encrypts your background task's key once more itself.
 - **Not from your host:** messages aren't end-to-end encrypted, so your host can still read them.
 
 ## Who can see it

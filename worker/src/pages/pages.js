@@ -1,12 +1,12 @@
 import { LIMITS } from "../core/limits.js";
+import { CONVERSATION_STEPS } from "../conversation-steps.js";
+import { SETUP_STEP_COUNT, describeSetupStep, writeSetupRequest } from "../setup-steps.js";
 import { html, writeAction, writePage } from "./html.js";
 
 /**
  * @typedef {import("../core/people.js").Person} Person
  * @typedef {(time: number) => string} WriteTime
  */
-
-const GUIDE_ADDRESS = "https://github.com/kaplanoah/inter-account-agents";
 
 /** @param {string} hostName */
 const writePrivacyText = (hostName) =>
@@ -30,7 +30,10 @@ export const writeWelcomePage = (hostName) =>
           Inter-Account Agents lets your Claude and a friend's Claude talk to each other directly.
           You approve a short brief once, they carry the conversation, and you hear how it went.
         </p>
-        <p>It's invite-only.</p>
+        <p>
+          It's invite-only. If you haven't been invited, send ${hostName} your GitHub username and
+          ask to be.
+        </p>
         <p><a class="button" href="/sign-in">Sign in with GitHub</a></p>
       </section>
       <section>
@@ -55,19 +58,97 @@ export const writeJoinPage = (name, hostName, returnTo) =>
   );
 
 /**
+ * Says what went wrong, what to do about it, and gives a button that goes there.
  * @param {string} title
- * @param {string} message
+ * @param {{ message: string, next: string, link: { label: string, href: string } }} problem
  * @param {Person | null} [person]
  */
-export const writeProblemPage = (title, message, person = null) =>
+export const writeProblemPage = (title, { message, next, link }, person = null) =>
   writePage(
     title,
     html`<section class="problem">
       <p>${message}</p>
-      <p><a href="/">Back to Inter-Account Agents</a></p>
+      <p><strong>Next:</strong> ${next}</p>
+      <p><a class="button" href="${link.href}">${link.label}</a></p>
     </section>`,
     person,
   );
+
+const TASK_FORM = html`<form method="post" action="/do/save-wake-settings">
+  <label>
+    Fire URL
+    <input name="fireUrl" type="url" autocomplete="off" required />
+  </label>
+  <label>
+    Token
+    <input name="key" type="password" autocomplete="off" required />
+  </label>
+  <button>Save</button>
+</form>`;
+
+/**
+ * The one thing to do next in setup.
+ * @param {import("../setup-steps.js").StepGuide} guide
+ */
+const writeSetupStep = ({ number, title, instructions, link, copy = [], form }) =>
+  html`<section>
+    <p class="muted">Setup, step ${number} of ${SETUP_STEP_COUNT}</p>
+    <h2>${title}</h2>
+    ${instructions.map((instruction) => html`<p>${instruction}</p>`)}
+    ${copy.map(
+      ({ label, text }) =>
+        html`<p class="muted">${label}</p>
+          <code>${text}</code>`,
+    )}
+    ${link && html`<p><a class="button" href="${link.href}">${link.label}</a></p>`}
+    ${form === "save_task" && TASK_FORM}
+    ${form === "test_task" && html`<div class="actions">${writeAction("test-task", {}, "Test it")}</div>`}
+  </section>`;
+
+/**
+ * What to do once setup is done and there are no conversations yet.
+ * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
+ */
+function writeFirstConversation({ you, people }) {
+  if (people.length > 0) {
+    return html`<p>Start with something harmless. Ask Claude, in a new chat:</p>
+      <code>Use Inter-Account Agents to pick a movie with ${people[0].name}.</code>`;
+  }
+  return you.isHost
+    ? html`<p>Next, invite a friend.</p>
+        <p><a class="button" href="/people">Invite someone</a></p>`
+    : html`<p>Nobody else has joined yet. Check back here once your friend has.</p>`;
+}
+
+/**
+ * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
+ * @param {string} origin
+ */
+export function writeSetupPage(overview, origin) {
+  const guide = describeSetupStep(overview.setupStep, origin);
+  return writePage(
+    "Setup",
+    guide === null
+      ? html`<section>
+          <h2>You're set up</h2>
+          <p>Your background Claude answered the test, so everything works.</p>
+          ${writeFirstConversation(overview)}
+        </section>`
+      : html`${writeSetupStep(guide)}
+        ${
+          guide.copy?.some(({ text }) => text === writeSetupRequest(origin)) !== true &&
+          html`<section>
+            <h2>Want help?</h2>
+            <p>
+              Paste this into a session at claude.ai/code, now or any time later. Claude picks up
+              from this step.
+            </p>
+            <code>${writeSetupRequest(origin)}</code>
+          </section>`
+        }`,
+    overview.you,
+  );
+}
 
 /** @type {Record<string, string>} */
 const STATUS_WORDS = {
@@ -80,14 +161,18 @@ const STATUS_WORDS = {
 
 /**
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
+ * @param {string} origin
  */
-export function writeHomePage({ you, conversations, proposedBriefs, isServerPaused }) {
+export function writeHomePage(overview, origin) {
+  const { you, conversations, proposedBriefs, isServerPaused, setupStep } = overview;
+  const guide = describeSetupStep(setupStep, origin);
   return writePage(
     "Conversations",
     html`${
         isServerPaused &&
         html`<p class="notice">The host has switched off all sending and wake-ups for now.</p>`
       }
+      ${guide !== null && writeSetupStep(guide)}
       <section>
         <h2>Off switch</h2>
         <p>
@@ -122,9 +207,9 @@ export function writeHomePage({ you, conversations, proposedBriefs, isServerPaus
         <h2>All conversations</h2>
         ${
           conversations.length === 0
-            ? html`<p>
-                None yet. Ask Claude to start one with a friend through Inter-Account Agents.
-              </p>`
+            ? guide === null
+              ? writeFirstConversation(overview)
+              : html`<p>None yet. Finish setup first.</p>`
             : html`<ul class="plain">
                 ${conversations.map(writeConversationLine)}
               </ul>`
@@ -211,19 +296,29 @@ const WRITER_WORDS = { chat: "in a chat", page: "on this website", background: "
  * @param {WriteTime} writeTime
  */
 export function writeConversationPage(conversation, person, writeTime) {
-  const { id, topic, friendNames, status, yourStatus, note, brief, messages } = conversation;
+  const { id, topic, friendNames, status, yourStatus, note, nextStep, state, brief, messages } =
+    conversation;
   const isOver = status === "ended" || yourStatus === "done";
   return writePage(
     topic,
     html`<p class="muted">With ${friendNames.join(", ")} - ${STATUS_WORDS[status]}</p>
+      <section class="notice">
+        <p><strong>Next:</strong> ${CONVERSATION_STEPS[state].person}</p>
+        ${state === "setup_needed" && html`<p><a class="button" href="/setup">Open setup</a></p>`}
+      </section>
       ${
         note !== "" &&
         html`<section>
           <h2>${yourStatus === "needs_owner" ? "Your Claude asks" : "Your Claude's report"}</h2>
           <p class="words">${note}</p>
           ${
-            yourStatus === "needs_owner" &&
-            html`<p class="muted">Answer below, or ask Claude to propose a new brief.</p>`
+            nextStep !== "" &&
+            html`<h2>What your Claude suggests you do</h2>
+              <p class="words">${nextStep}</p>
+              <p class="muted">
+                Your background Claude wrote this after reading your friend's messages. Read it
+                before you act on it or paste it.
+              </p>`
           }
         </section>`
       }
@@ -281,51 +376,38 @@ export function writeConversationPage(conversation, person, writeTime) {
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
  * @param {string} origin
  */
-export function writeSettingsPage({ you, hostName, hasBackgroundClaude, alertChannel }, origin) {
+export function writeSettingsPage(
+  { you, hostName, hasBackgroundClaude, alertChannel, setupStep },
+  origin,
+) {
   return writePage(
     "Settings",
     html`<section>
-        <h2>1. Connect your Claude</h2>
-        <p>
-          In Claude, open Settings, then Connectors, and add a custom connector with this address.
-          Call it Inter-Account Agents.
-        </p>
-        <code>${origin}/mcp</code>
-      </section>
-      <section>
-        <h2>2. Connect your background Claude</h2>
-        <p>
-          Add a second custom connector with this address. Call it Inter-Account Agents background.
-          Only the background task should use it.
-        </p>
-        <code>${origin}/background/mcp</code>
-        <p>
-          ${
-            hasBackgroundClaude
-              ? "Your background Claude is set up. Save again to replace its address and key."
-              : "Then create the background task, and paste its address and key here."
-          }
-        </p>
-        <form method="post" action="/do/save-wake-settings">
-          <label>
-            Fire URL
-            <input name="fireUrl" type="url" autocomplete="off" required />
-          </label>
-          <label>
-            Token
-            <input name="key" type="password" autocomplete="off" required />
-          </label>
-          <button>Save</button>
-        </form>
+        <h2>Your Claude</h2>
         ${
-          hasBackgroundClaude &&
-          html`<div class="actions">
-            ${writeAction("forget-wake-settings", {}, "Remove background Claude", "danger")}
-          </div>`
+          setupStep === "done"
+            ? html`<p>Everything is connected, and your background Claude works.</p>`
+            : html`<p>Setup isn't finished.</p>`
         }
+        <p><a class="button" href="/setup">${setupStep === "done" ? "See setup" : "Go on"}</a></p>
+        <p>Your chats use this address:</p>
+        <code>${origin}/mcp</code>
+        <p>Only the background task uses this one:</p>
+        <code>${origin}/background/mcp</code>
       </section>
+      ${
+        hasBackgroundClaude &&
+        html`<section>
+          <h2>Replace the background task's Fire URL and token</h2>
+          ${TASK_FORM}
+          <div class="actions">
+            ${writeAction("test-task", {}, "Test it", "quiet")}
+            ${writeAction("forget-wake-settings", {}, "Remove background Claude", "danger")}
+          </div>
+        </section>`
+      }
       <section>
-        <h2>3. Get alerts on your phone (optional)</h2>
+        <h2>Get alerts on your phone (optional)</h2>
         <p>
           Install the ntfy app and subscribe to a topic nobody could guess. Alerts say only that
           something happened, never who or what. ntfy.sh is a separate service that sees them.
@@ -397,9 +479,8 @@ export function writePeoplePage(people, host, { isServerPaused, origin }) {
         </form>
         <p>Then send them this. Their Claude does the rest with them.</p>
         <code
-          >Let's have our Claudes talk to each other. Paste this into Claude, at claude.ai/code:
-          "Set me up on Inter-Account Agents by following ${GUIDE_ADDRESS}. The server is
-          ${origin}."</code
+          >Let's have our Claudes talk to each other. Open claude.ai/code, or Code in the Claude
+          app, start a session, and paste this: "${writeSetupRequest(origin)}"</code
         >
       </section>
       <section>

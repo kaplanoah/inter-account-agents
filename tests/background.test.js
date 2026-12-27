@@ -40,6 +40,7 @@ test("two background Claudes carry a conversation to its end without help", () =
     code: second.code,
     outcome: "done",
     note: "Dinner is Thursday at 7.",
+    nextStep: "Nothing is left to do.",
   });
 
   const [last] = server.wake();
@@ -49,6 +50,7 @@ test("two background Claudes carry a conversation to its end without help", () =
     code: last.code,
     outcome: "done",
     note: "You have dinner on Thursday.",
+    nextStep: "Nothing is left to do.",
   });
 
   assert.deepEqual(server.wake(), []);
@@ -230,6 +232,7 @@ test("a question for its owner stops a Claude until its owner answers", () => {
     code,
     outcome: "needs_owner",
     note: "Sam asks if you can host. May I say yes?",
+    nextStep: "Nothing is left to do.",
   });
   assert.ok(server.listAlerts(ada).includes("needs_you"));
   server.run(sam, "chat", "sendMessage", { conversationId, text: "Any news?" });
@@ -252,7 +255,12 @@ test("a question for its owner stops a Claude until its owner answers", () => {
 test("an owner answering by hand also answers their Claude's question", () => {
   const { server, ada, sam, conversationId } = createTalkingPair();
   const [{ code }] = server.wake();
-  server.run(ada, "background", "finishTurn", { code, outcome: "needs_owner", note: "Host?" });
+  server.run(ada, "background", "finishTurn", {
+    code,
+    outcome: "needs_owner",
+    note: "Host?",
+    nextStep: "Nothing is left to do.",
+  });
   server.run(ada, "chat", "sendMessage", { conversationId, text: "I can host." });
   server.wake();
   server.run(sam, "chat", "sendMessage", { conversationId, text: "Great" });
@@ -269,7 +277,10 @@ test("a report or question needs words, and plain ones", () => {
     server.refuse(ada, "background", "finishTurn", { code, ...input });
   assert.equal(refuse({ outcome: "done" }), "bad_text");
   assert.equal(refuse({ outcome: "needs_owner", note: "" }), "bad_text");
-  assert.equal(refuse({ outcome: "done", note: "Hi\u200B" }), "hidden_characters");
+  assert.equal(
+    refuse({ outcome: "done", note: "Hi\u200B", nextStep: "Nothing is left to do." }),
+    "hidden_characters",
+  );
 });
 
 test("a failed wake-up is tried again, less and less often, then its owner is told", () => {
@@ -331,7 +342,12 @@ test("alerts are retried until sent, and dropped after a few tries", () => {
 test("if the other side never reports back, the conversation still ends a day later", () => {
   const { server, ada, sam, conversationId } = createTalkingPair();
   const [{ code }] = server.wake();
-  server.run(ada, "background", "finishTurn", { code, outcome: "done", note: "Nothing to do." });
+  server.run(ada, "background", "finishTurn", {
+    code,
+    outcome: "done",
+    note: "Nothing to do.",
+    nextStep: "Nothing is left to do.",
+  });
   assert.equal(server.run(sam, "chat", "readConversation", { conversationId }).status, "closing");
   server.passTime(LIMITS.closingMs);
   tidyUp(server.context);

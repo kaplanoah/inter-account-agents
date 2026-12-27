@@ -80,6 +80,7 @@ export async function startLocalWorker() {
       compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
       durableObjects: { STORE: { className: "ServerStore", useSQLite: true } },
       kvNamespaces: ["OAUTH_KV"],
+      versionMetadata: "VERSION",
       bindings: {
         HOST_GITHUB_ID: "1",
         HOST_NAME: "Ada",

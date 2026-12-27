@@ -32,6 +32,7 @@ const TABLES = [
     person_id TEXT NOT NULL REFERENCES people (id),
     status TEXT NOT NULL CHECK (status IN ('invited', 'active', 'needs_owner', 'done')),
     note TEXT NOT NULL DEFAULT '',
+    next_step TEXT NOT NULL DEFAULT '',
     person_read_to INTEGER NOT NULL DEFAULT 0,
     background_read_to INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (conversation_id, person_id)
@@ -64,6 +65,20 @@ const TABLES = [
     person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,
     fire_url TEXT NOT NULL,
     sealed_key TEXT NOT NULL
+  )`,
+  // What setup has got to: which addresses Claude is connected to, and whether the background task
+  // is known to work.
+  `CREATE TABLE IF NOT EXISTS connections (
+    person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    door TEXT NOT NULL CHECK (door IN ('chat', 'background')),
+    PRIMARY KEY (person_id, door)
+  )`,
+  `CREATE TABLE IF NOT EXISTS task_status (
+    person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,
+    status TEXT NOT NULL
+      CHECK (status IN ('testing', 'works', 'refused', 'unreached', 'unanswered')),
+    test_code_hash TEXT,
+    changed_at INTEGER NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS alert_settings (
     person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,

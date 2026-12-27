@@ -1,0 +1,86 @@
+import { LIMITS } from "./limits.js";
+import { recordInLog } from "./log.js";
+import { findPerson, isServerPaused } from "./people.js";
+import { RuleError } from "./rule-error.js";
+import { createSecret, hashSecret } from "./secrets.js";
+import { readTaskStatus, saveTaskStatus } from "./task-status.js";
+import { countWakeup, findNextAllowedWakeup, readWakeSettings } from "./wakeups.js";
+
+/**
+ * A test starts someone's background task with a code that opens no conversation. The task hands the
+ * code back, which proves the whole path works before a friend is waiting on it.
+ * @typedef {import("./log.js").Context} Context
+ * @typedef {import("./log.js").Actor} Actor
+ */
+
+/**
+ * @param {Context} context
+ * @param {Actor} actor
+ */
+export function startTaskTest(context, actor) {
+  const { personId } = actor;
+  const settings = readWakeSettings(context, personId);
+  if (settings === null) {
+    throw new RuleError(
+      "no_task",
+      "There is no background task to test yet.",
+      "Save its Fire URL and token on the setup page first.",
+    );
+  }
+  if (findPerson(context, personId)?.isPaused) {
+    throw new RuleError(
+      "paused",
+      "Your task is saved, but your off switch is on, so it can't be tested.",
+      "Turn your Claude back on, then test the task on the setup page.",
+    );
+  }
+  if (isServerPaused(context)) {
+    throw new RuleError(
+      "server_paused",
+      "Your task is saved, but the host has switched everything off for now.",
+      "Test it on the setup page once they switch it back on.",
+    );
+  }
+  if (findNextAllowedWakeup(context, personId) > context.now) {
+    throw new RuleError(
+      "daily_limit",
+      `Your background Claude has already started ${LIMITS.wakeupsPerPersonPerDay} times today.`,
+      "Test it on the setup page tomorrow.",
+    );
+  }
+  const code = createSecret();
+  countWakeup(context, personId);
+  saveTaskStatus(context, personId, "testing", hashSecret(code));
+  recordInLog(context, actor, "start_task_test");
+  return { personId, ...settings, turnCode: code };
+}
+
+/**
+ * Records a test that Claude never started. One it did start is finished by the task's answer.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ status: "refused" | "unreached" }} input
+ */
+export function failTaskTest(context, { personId }, { status }) {
+  if (readTaskStatus(context, personId)?.status !== "testing") return;
+  saveTaskStatus(context, personId, status);
+}
+
+/**
+ * Whether a code is the owner's own test. If so, their task works.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ code: string }} input
+ */
+export function answerTaskTest(context, actor, { code }) {
+  const current = readTaskStatus(context, actor.personId);
+  if (
+    current?.testCodeHash !== hashSecret(code) ||
+    current.changedAt + LIMITS.turnStartMs <= context.now
+  ) {
+    return false;
+  }
+  saveTaskStatus(context, actor.personId, "works");
+  recordInLog(context, actor, "answer_task_test");
+  return true;
+}

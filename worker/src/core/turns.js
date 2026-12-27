@@ -9,6 +9,7 @@ import { findPerson, isServerPaused } from "./people.js";
 import { checkPlainText } from "./plain-text.js";
 import { RuleError } from "./rule-error.js";
 import { hashSecret } from "./secrets.js";
+import { saveTaskStatus } from "./task-status.js";
 
 /**
  * A turn is one wake-up of a background Claude: it opens one conversation, for one person, for a
@@ -25,7 +26,7 @@ import { hashSecret } from "./secrets.js";
 function requireTurn(context, actor, code) {
   const { sql, now } = context;
   if (isServerPaused(context) || findPerson(context, actor.personId)?.isPaused) {
-    throw new RuleError("paused", "The off switch is on. Stop here.");
+    throw new RuleError("paused", "The off switch is on.", "Stop here.");
   }
   const [turn] = sql
     .exec(
@@ -38,7 +39,7 @@ function requireTurn(context, actor, code) {
   const brief =
     turn === undefined ? null : findApprovedBrief(context, turn.conversation_id, actor.personId);
   if (turn === undefined || brief === null || brief.endsAt <= now) {
-    throw new RuleError("turn_over", "This turn is over. Stop here; nothing more is needed.");
+    throw new RuleError("turn_over", "This turn is over.", "Stop here; nothing more is needed.");
   }
   sql.exec("UPDATE turns SET last_seen_at = ? WHERE code_hash = ?", now, turn.code_hash);
   return {
@@ -87,6 +88,7 @@ export function openTurn(context, actor, { code }) {
       actor.personId,
       conversationId,
     );
+    saveTaskStatus(context, actor.personId, "works");
     recordInLog(context, actor, "open_turn", { conversationId, briefId: brief.id });
   }
   const { status } = requireConversation(context, actor, conversationId);
@@ -162,26 +164,27 @@ function endTurn({ sql, now }, codeHash) {
  * How a background Claude ends its session: waiting for the friend, asking its owner, or finished.
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", note?: string }} input
+ * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", note?: string, nextStep?: string }} input
  */
-export function finishTurn(context, actor, { code, outcome, note: rawNote }) {
+export function finishTurn(context, actor, { code, outcome, note, nextStep }) {
   const { codeHash, conversationId, brief } = requireTurn(context, actor, code);
-  const note = checkPlainText(rawNote, {
-    name: "note",
-    maxLength: LIMITS.noteLength,
-    isOptional: outcome === "waiting",
-  });
+  const rule = { maxLength: LIMITS.noteLength, isOptional: outcome === "waiting" };
+  const report = {
+    note: checkPlainText(note, { name: "note", ...rule }),
+    nextStep: checkPlainText(nextStep, { name: "next step", ...rule }),
+  };
   recordInLog(context, actor, `finish_turn_${outcome}`, { conversationId, briefId: brief.id });
   if (outcome === "done") {
-    finishSide(context, actor, conversationId, note);
+    finishSide(context, actor, conversationId, report);
     addAlert(context, actor.personId, "finished");
     return;
   }
   if (outcome === "needs_owner") {
     context.sql.exec(
-      `UPDATE participants SET status = 'needs_owner', note = ?
+      `UPDATE participants SET status = 'needs_owner', note = ?, next_step = ?
        WHERE conversation_id = ? AND person_id = ?`,
-      note,
+      report.note,
+      report.nextStep,
       conversationId,
       actor.personId,
     );

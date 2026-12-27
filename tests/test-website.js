@@ -11,8 +11,11 @@ const ORIGIN = "https://inter-account-agents.example.com";
 
 /** @typedef {{ personId: string, token: string }} Browser */
 
-/** The website in front of a test server's core, with signed-in browsers to visit it. */
-export function createTestWebsite() {
+/**
+ * The website in front of a test server's core, with signed-in browsers to visit it.
+ * @param {typeof fetch} [fetcher] Plays the services outside. Unless given, nothing answers.
+ */
+export function createTestWebsite(fetcher = () => Promise.reject(new Error("No network here."))) {
   const server = createTestServer();
   const { context } = server;
   /** @type {import("../worker/src/env.js").Store} */
@@ -34,6 +37,7 @@ export function createTestWebsite() {
   const env = {
     STORE: { getByName: () => store },
     OAUTH_KV: {},
+    VERSION: { tag: "example-release" },
     HOST_GITHUB_ID: "1",
     HOST_NAME: "Ada",
     GITHUB_CLIENT_ID: "client",
@@ -56,7 +60,7 @@ export function createTestWebsite() {
         },
       }),
       env,
-      { now: context.now, fetcher: refuseNetwork, executionContext: {} },
+      { now: context.now, fetcher, executionContext: {} },
     );
 
   /** @param {string} personId @returns {Browser} */
@@ -89,6 +93,3 @@ export function createTestWebsite() {
       }),
   };
 }
-
-/** @type {typeof fetch} */
-const refuseNetwork = () => Promise.reject(new Error("Tests never reach the network."));

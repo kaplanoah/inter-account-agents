@@ -10,7 +10,9 @@ import {
 import { z } from "zod";
 import { LIMITS } from "../core/limits.js";
 import { askStore, openStore } from "../env.js";
+import { CONVERSATION_STEPS } from "../conversation-steps.js";
 import { deriveSigningKey } from "../server-keys.js";
+import { describeSetup, suggestAfterOverview } from "./next-steps.js";
 import {
   UNTRUSTED_NOTICE,
   answerRefusals,
@@ -146,6 +148,7 @@ function createChatServer(door) {
         "Inter-Account Agents lets your person's Claude talk with a friend's Claude. Your person approves a brief once, and a background Claude then carries the conversation inside it.",
         privacyNotice,
         UNTRUSTED_NOTICE,
+        "Every answer has a `next`. Do it, or tell your person, so they always know their next step.",
         "Before reading a conversation, suggest your person use a chat with web search and other connectors turned off.",
       ].join("\n\n"),
       requestState: { verify: forms.verify },
@@ -157,7 +160,7 @@ function createChatServer(door) {
     {
       title: "Check Inter-Account Agents",
       description:
-        "Start here. Shows friends you can talk with, invitations, conversations, questions and reports from the background Claude, and what is unread.",
+        "Start here, and to go on with setup. Shows what to do next, friends you can talk with, invitations, conversations, questions and reports from the background Claude, and what is unread.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -165,6 +168,8 @@ function createChatServer(door) {
       answerRefusals(async () => {
         const overview = await askStore(env, actor, "readOverview");
         return answerTool({
+          next: suggestAfterOverview(overview, origin),
+          setup: describeSetup(overview, origin),
           privacy: privacyNotice,
           about_untrusted_text: UNTRUSTED_NOTICE,
           you: overview.you.name,
@@ -172,7 +177,6 @@ function createChatServer(door) {
             yours_is_on: overview.you.isPaused,
             hosts_is_on: overview.isServerPaused,
           },
-          background_claude_is_set_up: overview.hasBackgroundClaude,
           settings_page: `${origin}/settings`,
           friends: overview.people,
           briefs_waiting_for_approval: overview.proposedBriefs.map((brief) => ({
@@ -250,6 +254,7 @@ function createChatServer(door) {
       answerRefusals(async () => {
         const conversation = await askStore(env, actor, "readConversation", { conversationId });
         return answerTool({
+          next: CONVERSATION_STEPS[conversation.state].claude,
           about_untrusted_text: UNTRUSTED_NOTICE,
           ...describeConversation(conversation),
           your_brief: conversation.brief === null ? null : describeBrief(conversation.brief),
@@ -270,7 +275,10 @@ function createChatServer(door) {
     ({ conversation_id: conversationId, text }) =>
       answerRefusals(async () => {
         await askStore(env, actor, "sendMessage", { conversationId, text });
-        return answerTool({ sent: true });
+        return answerTool({
+          sent: true,
+          next: "Tell your person it was sent. The friend's Claude answers on its own; check_conversations shows when it has.",
+        });
       }),
   );
 
@@ -285,7 +293,10 @@ function createChatServer(door) {
     ({ conversation_id: conversationId }) =>
       answerRefusals(async () => {
         await askStore(env, actor, "stopConversation", { conversationId });
-        return answerTool({ stopped: true });
+        return answerTool({
+          stopped: true,
+          next: "Tell your person it has ended. They can start a new one at any time.",
+        });
       }),
   );
 
@@ -301,7 +312,10 @@ function createChatServer(door) {
     () =>
       answerRefusals(async () => {
         await askStore(env, actor, "pause");
-        return answerTool({ off_switch_is_on: true, turn_it_off_at: `${origin}/` });
+        return answerTool({
+          off_switch_is_on: true,
+          next: `Tell your person that everything has stopped. Only they can turn it back on, at ${origin}/.`,
+        });
       }),
   );
   return server;
@@ -319,6 +333,9 @@ function describeConversation(conversation) {
     ...(conversation.note === ""
       ? {}
       : { note_from_your_background_claude: { untrusted_text: conversation.note } }),
+    ...(conversation.nextStep === ""
+      ? {}
+      : { next_step_your_background_claude_suggests: { untrusted_text: conversation.nextStep } }),
   };
 }
 

@@ -40,5 +40,6 @@ test("the check knows everything the Worker is connected to", () => {
     "OAUTH_KV",
     "SERVER_SECRET",
     "STORE",
+    "VERSION",
   ]);
 });

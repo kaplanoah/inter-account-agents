@@ -41,6 +41,9 @@ export function describeBuild() {
         class_name,
       })),
       ...config.kv_namespaces.map(({ binding }) => ({ name: binding, type: "kv_namespace" })),
+      ...(config.version_metadata
+        ? [{ name: config.version_metadata.binding, type: "version_metadata" }]
+        : []),
       ...(config.secrets?.required ?? []).map((name) => ({ name, type: "secret_text" })),
     ],
     compatibilityDate: config.compatibility_date ?? "",

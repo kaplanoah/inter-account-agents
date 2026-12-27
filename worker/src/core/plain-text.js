@@ -13,29 +13,38 @@ function hasHiddenCharacters(text) {
 }
 
 /**
+ * @param {string} name
+ * @param {string} problem
+ */
+const refuseText = (name, problem) =>
+  new RuleError("bad_text", `The ${name} ${problem}.`, "Correct it and send it again.");
+
+/**
  * Text checked to be plain, visible, and no longer than allowed.
  * @param {unknown} value
  * @param {{ name: string, maxLength: number, isOptional?: boolean, isOneLine?: boolean }} rule
  */
 export function checkPlainText(value, { name, maxLength, isOptional = false, isOneLine = false }) {
   if (value === undefined && isOptional) return "";
-  if (typeof value !== "string") throw new RuleError("bad_text", `The ${name} must be text.`);
+  if (typeof value !== "string") throw refuseText(name, "must be text");
   const text = value.replace(/\r\n?/g, "\n").trim().normalize("NFC");
-  if (text === "" && !isOptional) throw new RuleError("bad_text", `The ${name} is empty.`);
+  if (text === "" && !isOptional) throw refuseText(name, "is empty");
   if (text.length > maxLength) {
     throw new RuleError(
       "too_long",
-      `The ${name} is ${text.length} characters long. Shorten it to ${maxLength} or fewer.`,
+      `The ${name} is ${text.length} characters long.`,
+      `Shorten it to ${maxLength} or fewer, and send it again.`,
     );
   }
   if (hasHiddenCharacters(text)) {
     throw new RuleError(
       "hidden_characters",
-      `The ${name} holds invisible or control characters. Send plain text without them.`,
+      `The ${name} holds invisible or control characters.`,
+      "Send it again as plain text without them.",
     );
   }
   if (isOneLine && text.includes("\n")) {
-    throw new RuleError("bad_text", `The ${name} must fit on one line.`);
+    throw refuseText(name, "must fit on one line");
   }
   return text;
 }
@@ -47,7 +56,11 @@ export function checkPlainText(value, { name, maxLength, isOptional = false, isO
 export function checkWholeNumber(value, { name, min, max, fallback }) {
   if (value === undefined) return fallback;
   if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
-    throw new RuleError("bad_number", `The ${name} must be a whole number from ${min} to ${max}.`);
+    throw new RuleError(
+      "bad_number",
+      `The ${name} must be a whole number from ${min} to ${max}.`,
+      "Pick one in that range, and send it again.",
+    );
   }
   return value;
 }

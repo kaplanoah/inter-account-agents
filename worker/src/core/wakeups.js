@@ -2,6 +2,7 @@ import { addAlert } from "./alerts.js";
 import { DAY_MS, LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { findPerson, isServerPaused } from "./people.js";
+import { forgetTaskStatus, saveTaskStatus } from "./task-status.js";
 import { startTurn } from "./turn-codes.js";
 
 /**
@@ -14,9 +15,20 @@ import { startTurn } from "./turn-codes.js";
  * @param {Context} context
  * @param {string} personId
  */
-export function hasWakeSettings({ sql }, personId) {
-  return sql.exec("SELECT 1 FROM wake_settings WHERE person_id = ?", personId).toArray().length > 0;
+export function readWakeSettings({ sql }, personId) {
+  const [row] = sql.exec("SELECT * FROM wake_settings WHERE person_id = ?", personId).toArray();
+  if (row === undefined) return null;
+  return {
+    fireUrl: /** @type {string} */ (row.fire_url),
+    sealedKey: /** @type {string} */ (row.sealed_key),
+  };
 }
+
+/**
+ * @param {Context} context
+ * @param {string} personId
+ */
+export const hasWakeSettings = (context, personId) => readWakeSettings(context, personId) !== null;
 
 /**
  * Queues one wake-up for someone's background Claude. While a session of theirs is still busy with
@@ -87,7 +99,7 @@ function isStillNeeded({ sql, now }, wakeup) {
  * @param {Context} context
  * @param {string} personId
  */
-function findNextAllowedWakeup({ sql, now }, personId) {
+export function findNextAllowedWakeup({ sql, now }, personId) {
   const sentToday = sql
     .exec(
       "SELECT sent_at FROM wakeup_counts WHERE person_id = ? AND sent_at > ? ORDER BY sent_at DESC",
@@ -97,6 +109,15 @@ function findNextAllowedWakeup({ sql, now }, personId) {
     .toArray();
   const oldestCounted = sentToday[LIMITS.wakeupsPerPersonPerDay - 1];
   return oldestCounted === undefined ? now : oldestCounted.sent_at + DAY_MS;
+}
+
+/**
+ * Counts one start toward the daily limit.
+ * @param {Context} context
+ * @param {string} personId
+ */
+export function countWakeup({ sql, now }, personId) {
+  sql.exec("INSERT INTO wakeup_counts (person_id, sent_at) VALUES (?, ?)", personId, now);
 }
 
 /**
@@ -140,7 +161,7 @@ export function claimWakeups(context) {
       id,
     );
     // Counted before it is sent, so failed and repeated attempts can't pass the daily limit.
-    sql.exec("INSERT INTO wakeup_counts (person_id, sent_at) VALUES (?, ?)", personId, now);
+    countWakeup(context, personId);
     claimed.push({
       id,
       personId,
@@ -176,6 +197,7 @@ export function failWakeup(context, wakeupId) {
     wakeup.person_id,
     wakeup.conversation_id,
   );
+  saveTaskStatus(context, wakeup.person_id, "refused");
   addAlert(context, wakeup.person_id, "wake_failed");
 }
 
@@ -202,6 +224,7 @@ export function saveWakeSettings(context, actor, { fireUrl, sealedKey }) {
     fireUrl,
     sealedKey,
   );
+  forgetTaskStatus(context, actor.personId);
   recordInLog(context, actor, "save_wake_settings");
 }
 
@@ -217,6 +240,7 @@ export function forgetWakeSettings(context, actor) {
     "DELETE FROM wakeups WHERE person_id = ? AND status = 'waiting'",
     actor.personId,
   );
+  forgetTaskStatus(context, actor.personId);
   recordInLog(context, actor, "forget_wake_settings");
 }
 

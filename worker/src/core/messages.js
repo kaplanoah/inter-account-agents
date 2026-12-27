@@ -5,7 +5,7 @@ import { recordInLog } from "./log.js";
 import { listOtherParticipants, requireConversation } from "./membership.js";
 import { findPerson, isServerPaused } from "./people.js";
 import { checkPlainText } from "./plain-text.js";
-import { RuleError } from "./rule-error.js";
+import { RuleError, refuseOverConversation } from "./rule-error.js";
 import { queueWakeup } from "./wakeups.js";
 
 /**
@@ -22,33 +22,48 @@ import { queueWakeup } from "./wakeups.js";
  */
 function checkSendingAllowed(context, actor, conversationId) {
   if (isServerPaused(context)) {
-    throw new RuleError("server_paused", "The host has switched off all sending for now.");
+    throw new RuleError(
+      "server_paused",
+      "The host has switched off all sending for now.",
+      "Try again later, or ask them when it will be back.",
+    );
   }
   if (findPerson(context, actor.personId)?.isPaused) {
-    throw new RuleError("paused", "Your off switch is on. Turn it off on the server's website.");
+    throw new RuleError(
+      "paused",
+      "Your off switch is on.",
+      "To send again, turn your Claude back on at the server's website.",
+    );
   }
   const { status } = requireConversation(context, actor, conversationId);
   if (status === "closing" || status === "ended") {
-    throw new RuleError("conversation_over", "That conversation is over.");
+    throw refuseOverConversation();
   }
   if (status !== "open") {
-    throw new RuleError("not_approved", "Not everyone in this conversation has approved a brief.");
+    throw new RuleError(
+      "not_approved",
+      "Not everyone in this conversation has approved a brief.",
+      "Approve yours if you haven't. Otherwise it starts once your friend approves theirs.",
+    );
   }
   const everyone = [
     { id: actor.personId, name: null },
     ...listOtherParticipants(context, conversationId, actor.personId),
   ];
   for (const { id, name } of everyone) {
-    const whose = name === null ? "Your" : `${name}'s`;
+    const [whose, next] =
+      name === null
+        ? [
+            "Your",
+            "To go on, ask Claude to draft a new brief for this conversation, and approve it.",
+          ]
+        : [`${name}'s`, `To go on, ${name} has to approve a new brief. Let them know.`];
     const brief = findApprovedBrief(context, conversationId, id);
     if (brief === null || brief.endsAt <= context.now) {
-      throw new RuleError("brief_ended", `${whose} brief has ended. It takes a new one to go on.`);
+      throw new RuleError("brief_ended", `${whose} brief has ended.`, next);
     }
     if (brief.messagesUsed >= brief.messageLimit) {
-      throw new RuleError(
-        "message_limit",
-        `${whose} brief has reached its message limit. It takes a new one to go on.`,
-      );
+      throw new RuleError("message_limit", `${whose} brief has reached its message limit.`, next);
     }
   }
 }
@@ -105,7 +120,7 @@ export function sendMessage(context, actor, { conversationId, text: rawText }) {
   );
   // Someone answering by hand has answered whatever their Claude was waiting to hear.
   sql.exec(
-    `UPDATE participants SET status = 'active', note = ''
+    `UPDATE participants SET status = 'active', note = '', next_step = ''
      WHERE conversation_id = ? AND person_id = ? AND status = 'needs_owner'`,
     conversationId,
     actor.personId,

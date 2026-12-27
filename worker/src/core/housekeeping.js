@@ -2,6 +2,7 @@ import { addAlert } from "./alerts.js";
 import { endConversation } from "./conversations.js";
 import { DAY_MS, LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
+import { saveTaskStatus } from "./task-status.js";
 
 /** @typedef {import("./log.js").Context} Context */
 
@@ -56,6 +57,7 @@ function endOldTurns(context) {
     )
     .toArray();
   for (const turn of expired) {
+    if (turn.is_opened === 0) saveTaskStatus(context, turn.person_id, "unanswered");
     // A session that never opened its turn, or broke off before answering, leaves the friend
     // waiting, so its owner should know.
     const [last] = sql

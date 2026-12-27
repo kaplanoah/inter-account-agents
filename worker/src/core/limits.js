@@ -23,6 +23,8 @@ export const LIMITS = {
   // How long a woken Claude has to start, and then to finish.
   turnStartMs: 15 * MINUTE_MS,
   turnLengthMs: 30 * MINUTE_MS,
+  // How long a tested task has to report back before its owner is told what to check.
+  taskTestMs: 5 * MINUTE_MS,
   // How long an open turn may be silent before a new message wakes a fresh session instead.
   turnSilenceMs: 3 * MINUTE_MS,
   maxEmptyWaitsPerTurn: 4,

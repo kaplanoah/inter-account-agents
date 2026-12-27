@@ -46,6 +46,13 @@ export function findPersonBySignIn({ sql }, signInId) {
   return row === undefined ? null : readPersonRow(row);
 }
 
+const refuseStranger = () =>
+  new RuleError(
+    "not_a_member",
+    "You are not a member of this server.",
+    "Open the server's website and sign in to finish joining. If you were removed, ask the person who runs it.",
+  );
+
 /**
  * Every request passes here first, so removing someone takes effect on their next one.
  * @param {Context} context
@@ -54,7 +61,7 @@ export function findPersonBySignIn({ sql }, signInId) {
 export function requireActivePerson(context, personId) {
   const person = findPerson(context, personId);
   if (person?.status !== "active") {
-    throw new RuleError("not_a_member", "You are not a member of this server.");
+    throw refuseStranger();
   }
   return person;
 }
@@ -65,7 +72,11 @@ export function requireActivePerson(context, personId) {
  */
 export function requireHost(context, actor) {
   if (!requireActivePerson(context, actor.personId).isHost) {
-    throw new RuleError("host_only", "Only the person who runs this server can do that.");
+    throw new RuleError(
+      "host_only",
+      "Only the person who runs this server can do that.",
+      "Ask them to do it.",
+    );
   }
 }
 
@@ -122,13 +133,21 @@ export function invitePerson(context, actor, input) {
     .exec("SELECT 1 FROM people WHERE name = ? AND sign_in_id <> ?", name, input.signInId)
     .toArray();
   if (taken !== undefined) {
-    throw new RuleError("name_taken", `Someone here is already called ${name}. Pick another name.`);
+    throw new RuleError(
+      "name_taken",
+      `Someone here is already called ${name}.`,
+      "Invite them again under another name.",
+    );
   }
   const [known] = sql
     .exec("SELECT status FROM people WHERE sign_in_id = ?", input.signInId)
     .toArray();
   if (known !== undefined && known.status !== "removed") {
-    throw new RuleError("already_invited", "That account is already invited.");
+    throw new RuleError(
+      "already_invited",
+      "That account is already invited.",
+      "Send them the message on the People page, if you haven't yet.",
+    );
   }
   sql.exec(
     `INSERT INTO people (id, sign_in_id, name, status, invited_at) VALUES (?, ?, ?, 'invited', ?)
@@ -150,7 +169,7 @@ export function invitePerson(context, actor, input) {
 export function acceptPrivacy(context, actor) {
   const person = findPerson(context, actor.personId);
   if (person === null || person.status === "removed") {
-    throw new RuleError("not_a_member", "You are not a member of this server.");
+    throw refuseStranger();
   }
   context.sql.exec(
     "UPDATE people SET status = 'active', privacy_accepted_at = ? WHERE id = ?",
@@ -171,11 +190,28 @@ export function removePerson(context, actor, { personId }) {
   const { sql, now } = context;
   const person = findPerson(context, personId);
   if (person === null || person.status === "removed") {
-    throw new RuleError("not_found", "There is no such person here.");
+    throw new RuleError(
+      "not_found",
+      "There is no such person here.",
+      "Look at the People page. They may already be removed.",
+    );
   }
-  if (person.isHost) throw new RuleError("host_stays", "The host can't be removed.");
+  if (person.isHost) {
+    throw new RuleError(
+      "host_stays",
+      "The host can't be removed.",
+      "To stop the server, use the off switch for everyone.",
+    );
+  }
   sql.exec("UPDATE people SET status = 'removed' WHERE id = ?", personId);
-  for (const table of ["web_sessions", "wake_settings", "alert_settings", "alerts"]) {
+  for (const table of [
+    "web_sessions",
+    "connections",
+    "wake_settings",
+    "task_status",
+    "alert_settings",
+    "alerts",
+  ]) {
     sql.exec(`DELETE FROM ${table} WHERE person_id = ?`, personId);
   }
   const theirs = `(SELECT conversation_id FROM participants WHERE person_id = ?)`;

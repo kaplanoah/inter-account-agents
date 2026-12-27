@@ -65,7 +65,8 @@ export async function finishSignIn(request, env, now, fetcher) {
   if (person === null) {
     throw new RuleError(
       "not_invited",
-      "That GitHub account isn't invited here. Ask the person who runs this server to invite it.",
+      "That GitHub account isn't invited here.",
+      `Ask ${await store.readHostName()} to invite the GitHub username you just used, then sign in again. If you have another account, sign in with that one.`,
     );
   }
   const token = await store.startWebSession(person.id);

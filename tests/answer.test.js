@@ -10,16 +10,36 @@ const { writeApprovalQuestion } = await import("../worker/src/doors/chat-door.js
  * @param {RequestInit} [options]
  */
 const askHealth = (path, options) =>
-  answerRequest(new Request(`https://example.com${path}`, options), /** @type {any} */ ({}), {
-    now: 0,
-    fetcher: fetch,
-    executionContext: {},
-  });
+  answerRequest(
+    new Request(`https://example.com${path}`, options),
+    /** @type {any} */ ({ VERSION: { tag: "abc" } }),
+    {
+      now: 0,
+      fetcher: fetch,
+      executionContext: {},
+    },
+  );
 
 test("/health says the Worker is up", async () => {
   const response = await askHealth("/health");
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true });
+  assert.deepEqual(await response.json(), { ok: true, release: "abc" });
+});
+
+test("plain HTTP is sent to HTTPS, and anything it carried is refused", async () => {
+  const ask = (/** @type {RequestInit} */ options) =>
+    answerRequest(
+      new Request("http://example.com/settings?a=b", options),
+      /** @type {any} */ ({}),
+      {
+        now: 0,
+        fetcher: fetch,
+        executionContext: {},
+      },
+    );
+  const page = await ask({});
+  assert.equal(page.headers.get("Location"), "https://example.com/settings?a=b");
+  assert.equal((await ask({ method: "POST", body: "secret" })).status, 403);
 });
 
 test("/health refuses anything but reading it", async () => {
@@ -66,7 +86,7 @@ test("someone invited must accept who can read their messages before anything el
   assert.equal(refused.status, 400);
   const joined = await submit(sam, "/do/accept-privacy", { returnTo: "/settings" });
   assert.equal(joined.headers.get("Location"), "/settings");
-  assert.match(await (await browse(sam, "/settings")).text(), /Connect your Claude/);
+  assert.match(await (await browse(sam, "/")).text(), /step 2 of 5[\s\S]*Connect your Claude/);
 });
 
 test("a form from another website does nothing", async () => {

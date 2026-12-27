@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { addAlert } from "../worker/src/core/alerts.js";
+import { holdTask } from "../worker/src/core/holds.js";
 import { tidyUp } from "../worker/src/core/housekeeping.js";
 import { LIMITS } from "../worker/src/core/limits.js";
 import {
@@ -8,6 +10,7 @@ import {
   findPersonBySignIn,
   readHostName,
 } from "../worker/src/core/people.js";
+import { saveTaskStatus } from "../worker/src/core/task-status.js";
 import { endWebSession, findWebSession, startWebSession } from "../worker/src/core/web-sessions.js";
 import { createTestServer } from "./test-server.js";
 
@@ -80,6 +83,29 @@ test("someone removed can be invited again, and must accept the notice again", (
     username: "sam",
   });
   assert.equal(server.refuse(sam, "chat", "readOverview"), "not_a_member");
+});
+
+test("removing someone deletes their connections, keys and sign-ins at once", () => {
+  const server = createTestServer();
+  const sam = server.invite("Sam", "github:2");
+  server.connectBackground(sam);
+  server.run(sam, "page", "saveConnection", { door: "chat" });
+  startWebSession(server.context, sam);
+  saveTaskStatus(server.context, sam, "works");
+  holdTask(server.context, sam, "resting");
+  addAlert(server.context, sam, "message");
+  const tables = [
+    ...["web_sessions", "connections", "wake_settings", "task_status", "task_holds"],
+    ...["alert_settings", "alerts"],
+  ];
+  const listFilled = () =>
+    tables.filter(
+      (table) =>
+        server.sql.exec(`SELECT 1 FROM ${table} WHERE person_id = ?`, sam).toArray().length > 0,
+    );
+  assert.deepEqual(listFilled(), tables);
+  server.run(server.ada, "page", "removePerson", { personId: sam });
+  assert.deepEqual(listFilled(), []);
 });
 
 test("someone removed is forgotten once their last conversation is gone", () => {

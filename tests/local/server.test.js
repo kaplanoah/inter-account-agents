@@ -164,6 +164,15 @@ test("letting Claude in goes back to Claude, and leaves the next step if Claude 
   assert.match(await allowed.text(), /It worked[^]*Next:[^]*href="\/setup">Go on with setup/);
 });
 
+test("the Allow page runs no scripts", async () => {
+  const { status, policy, html } = await ada.openConsent(CHAT);
+  assert.equal(status, 200);
+  assert.match(html, />\s*Allow\s*</);
+  assert.doesNotMatch(html, /<script/);
+  assert.match(policy, /default-src 'none'/);
+  assert.doesNotMatch(policy, /script-src/);
+});
+
 test("saying no, or using an old Allow page, shows the way to setup too", async () => {
   const page = await ada.openConsent(CHAT);
   const denied = await ada.submit("/authorize", { handle: page.handle, decision: "deny" });

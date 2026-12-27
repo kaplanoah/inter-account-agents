@@ -4,7 +4,7 @@ const MARKS = /\*\*(?<bold>[^*]+)\*\*|\[(?<label>[^\]]+)\]\((?<address>[^)]+)\)/
 const JSON_PARTS =
   /(?<name>"(?:[^"\\]|\\.)*")(?=:)|(?<string>"(?:[^"\\]|\\.)*")|(?<literal>true|false|null|-?\d+)/g;
 const COMMAND_PARTS =
-  /(?<=^ *|\| )(?<name>[a-z]+)|(?<string>"[^"]*"|https:\/\/\S+)|(?<literal>\b[A-Z_]{2,}\b)/gm;
+  /(?<=^ *|\| )(?<command>[a-z]+)|(?<string>"[^"]*"|https:\/\/\S+)|(?<literal>\b[A-Z_]{2,}\b)/gm;
 const ADDRESSES = /(?<string>https:\/\/[^\s"]*[^\s".,])/g;
 
 /**

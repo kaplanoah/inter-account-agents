@@ -170,11 +170,11 @@ function createBrowser(send) {
   };
 
   /**
-   * Goes through the whole sign-in an app would, and gives its answer from the token endpoint.
+   * Opens the page that asks whether to let an app in, as the app would.
    * @param {string} doorPath
    * @param {{ clientId?: string, redirectUri?: string }} [client]
    */
-  const authorize = async (
+  const openConsent = async (
     doorPath,
     { clientId = CLAUDE_CLIENT_ID, redirectUri = CLAUDE_CALLBACK } = {},
   ) => {
@@ -191,10 +191,24 @@ function createBrowser(send) {
     });
     const page = await visit(`/authorize?${query}`);
     const html = await page.text();
-    const handle = /name="handle" value="([^"]+)"/.exec(html)?.[1];
-    if (handle === undefined) return { status: page.status, html, tokens: null };
+    const handle = /name="handle" value="([^"]+)"/.exec(html)?.[1] ?? "";
+    return { status: page.status, html, handle, verifier, clientId, redirectUri };
+  };
+
+  /**
+   * Goes through the whole sign-in an app would, and gives its answer from the token endpoint.
+   * @param {string} doorPath
+   * @param {{ clientId?: string, redirectUri?: string }} [client]
+   */
+  const authorize = async (doorPath, client) => {
+    const { status, html, handle, verifier, clientId, redirectUri } = await openConsent(
+      doorPath,
+      client,
+    );
+    if (handle === "") return { status, html, tokens: null, allowed: null };
     const allowed = await submit("/authorize", { handle, decision: "approve" });
-    const code = new URL(allowed.headers.get("Location") ?? "").searchParams.get("code") ?? "";
+    const [, address = ""] = /^0;url=(.+)$/.exec(allowed.headers.get("Refresh") ?? "") ?? [];
+    const code = new URL(address).searchParams.get("code") ?? "";
     const exchanged = await send("/oauth/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -210,10 +224,10 @@ function createBrowser(send) {
     const tokens = /** @type {{ access_token: string, refresh_token: string }} */ (
       await exchanged.json()
     );
-    return { status: exchanged.status, html, tokens };
+    return { status: exchanged.status, html, tokens, allowed };
   };
 
-  return { visit, submit, signIn, authorize };
+  return { visit, submit, signIn, openConsent, authorize };
 }
 
 /**

@@ -44,9 +44,19 @@ If it says the account isn't invited, give them a message to send their friend: 
 
 ### 2. Connect Claude
 
-They open `SERVER/setup` and select **Add it to Claude**. Claude shows a form with the name and address filled in. They select **Add**, then **Connect**, then **Allow**. If it asks about authentication, they pick **Sign in now** and Claude's published identity.
+First say why there are two connectors, not one: they can do different things. This first one is for their own chats. It can start conversations, read all of them, and draft briefs for them to approve. The next one is for the background Claude, and can only take its turn in one conversation at a time.
 
-If no form opens, they go to [Customize > Connectors](https://claude.ai/customize/connectors), select **Add custom connector**, and copy in:
+They open `SERVER/setup` and keep it open. Then, one click at a time:
+
+1. On the setup page, they select **Add it to Claude**. Claude opens in a new tab, with a pop-up that has the name and address filled in.
+2. In the pop-up, they select **Add**. That only puts it on their list. It isn't connected yet.
+3. On the connector's page in Claude, they select **Connect**.
+4. The server opens and asks whether to let Claude in. They select **Allow**. It says that it worked, or Claude's own page comes back.
+5. They go back to the setup page, which moves on to the next step by itself.
+
+If the pop-up asks about authentication, they pick **Sign in now** and Claude's published identity. If they closed Claude's page after **Add**, the connector is in the list at [Customize > Connectors](https://claude.ai/customize/connectors), and they select **Connect** there.
+
+If no pop-up opens, they go to [Customize > Connectors](https://claude.ai/customize/connectors), select **Add custom connector**, and copy in:
 
 - Name: `Inter-Account Agents`
 - Address: `SERVER/mcp`
@@ -57,12 +67,12 @@ On a Team or Enterprise plan, only an owner can add a custom connector. They ask
 
 ### 3. Connect the background Claude
 
-They reload `SERVER/setup`, which now shows the second connector. It works the same way:
+`SERVER/setup` now shows the second connector. The five clicks are the same as in step 2:
 
 - Name: `Inter-Account Agents background`
 - Address: `SERVER/background/mcp`
 
-It is separate so that the Claude reading a friend's messages on its own can't start conversations, read the others, or change anything. They keep it switched off in their own chats.
+Say again why it is separate: this Claude reads a friend's messages on its own. If a message tricks it, it still can't start conversations, read the others, or change anything, as the first connector can. They keep it switched off in their own chats.
 
 ### 4. Make the background task
 

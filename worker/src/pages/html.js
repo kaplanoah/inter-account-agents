@@ -93,11 +93,14 @@ const STYLE = `
   label { display: block; margin-top: 1rem; font-weight: 600; }
   input, textarea { display: block; width: 100%; min-height: 48px; margin-top: 0.35rem; padding: 0.6rem 0.85rem; font: inherit; font-weight: 400; color: var(--text); background: var(--background); border: 1px solid var(--border); border-radius: 6px; }
   textarea { min-height: 7rem; }
-  code { display: block; margin-bottom: 0.9rem; padding-block: 0.9rem; border-block: 1px solid var(--rule); font: 0.875rem/1.7 ${CODE_FONT}; font-variant-ligatures: none; user-select: all; }
+  code { display: block; margin-bottom: 0.9rem; padding-block: 0.9rem; border-block: 1px solid var(--rule); font: 0.875rem/1.7 ${CODE_FONT}; font-variant-ligatures: none; -webkit-user-select: all; user-select: all; }
   code .name { color: var(--name); }
   code .command { color: var(--command); }
   code .string { color: var(--string); }
   code .literal { color: var(--literal); }
+  .copy-label { margin: 1.5rem 0 0.4rem; font-weight: 600; }
+  .copy { margin: 0 0 0.5rem; padding: 0.9rem 1rem; border: 1px solid var(--border); border-radius: 6px; -webkit-user-select: all; user-select: all; cursor: text; }
+  .new-tab { flex: none; margin-left: 0.4rem; vertical-align: -0.1em; }
   p code { display: inline; padding: 0; border: 0; font-size: 0.94em; line-height: inherit; }
   .exchange { margin-bottom: 2rem; scroll-margin-top: 1rem; }
   .exchange > div { display: grid; grid-template-columns: 1fr 2fr; border-block: 1px solid var(--rule); }
@@ -126,7 +129,7 @@ const STYLE = `
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.25rem; }
   button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0.6rem 1.125rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: var(--on-accent); font: inherit; line-height: 1.3; font-weight: 600; text-decoration: none; cursor: pointer; }
   label + button { margin-top: 1.25rem; }
-  p + form, p + p:has(> .button) { margin-top: 1.25rem; }
+  .actions + p, p + form, p + p:has(> .button) { margin-top: 1.25rem; }
   form + p { margin-top: 1.5rem; }
   .quiet { background: none; border-color: var(--border); color: var(--accent); }
   .danger { background: none; border-color: var(--danger); color: var(--danger); }

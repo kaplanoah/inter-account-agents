@@ -175,7 +175,10 @@ test("every setup step says what to do, and links only to Claude or this server"
 test("a Claude helping with setup hears what to try when someone gets stuck", () => {
   const server = createTestServer();
   const setup = describeSetup(server.run(server.ada, "chat", "readOverview"), ORIGIN);
-  assert.match(setup?.instructions.join(" ") ?? "", /If no form opens/);
+  assert.match(
+    setup?.instructions.join(" ") ?? "",
+    /select \*\*Add\*\*[^]*select \*\*Connect\*\*[^]*Select \*\*Allow\*\*[^]*If no pop-up opens/,
+  );
 });
 
 test("every problem page says what to do next, and has a button that goes there", async () => {
@@ -250,4 +253,32 @@ test("what an earlier version kept for alerts is deleted, and that version can s
     sql.exec("SELECT name FROM sqlite_master WHERE name LIKE 'alert%'").toArray(),
     [],
   );
+});
+
+test("setup says why there are two connectors, at both of them", () => {
+  const [first, second] = /** @type {const} */ (["connect_chat", "connect_background"]).map(
+    (step) => describeSetupStep(step, ORIGIN)?.instructions.join(" ") ?? "",
+  );
+  assert.match(first, /two connectors, because they can do different things/);
+  assert.match(first, /can only take its turn in one conversation at a time/);
+  assert.match(second, /If a message tricks it, it still can't start conversations/);
+});
+
+test("the setup page loads again by itself only while the next step happens somewhere else", async () => {
+  const { server, browse, ada } = createTestWebsite();
+  const readRefresh = async (path = "/setup") => (await browse(ada, path)).headers.get("Refresh");
+  assert.equal(await readRefresh(), "20");
+  assert.equal(await readRefresh("/setup?check=off"), null);
+  assert.equal(await readRefresh("/"), null);
+  server.run(server.ada, "page", "saveConnection", { door: "chat" });
+  assert.equal(await readRefresh(), "20");
+  server.run(server.ada, "page", "saveConnection", { door: "background" });
+  assert.equal(await readRefresh(), null, "a form here would lose what someone has typed");
+});
+
+test("making the task starts with a session that has the message filled in", async () => {
+  const guide = describeSetupStep("save_task", ORIGIN);
+  const link = guide?.request?.link.href ?? "";
+  assert.ok(link.startsWith("https://claude.ai/code/new?q=Set%20me%20up%20on"), link);
+  assert.equal(new URL(link).searchParams.get("q"), guide?.request?.text);
 });

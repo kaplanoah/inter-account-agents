@@ -61,12 +61,12 @@ export function answerPublicFile(path, bytes) {
 }
 
 /**
- * A page of the website. It has no scripts, and its forms can go only to this server and, for the
- * page that lets a Claude in, back to the app that asked.
+ * A page of the website. It has no scripts, and its forms can go only to this server.
  * @param {string} html
- * @param {{ status?: number, cookies?: string[], formTargets?: string[] }} [options]
+ * @param {{ status?: number, cookies?: string[], refresh?: { seconds: number, address?: string } }} [options]
+ *   `refresh` loads the page again after a while, or goes on to another address.
  */
-export function answerHtml(html, { status = 200, cookies = [], formTargets = [] } = {}) {
+export function answerHtml(html, { status = 200, cookies = [], refresh } = {}) {
   const headers = new Headers({
     ...SAFE_HEADERS,
     "Content-Type": "text/html; charset=utf-8",
@@ -76,14 +76,19 @@ export function answerHtml(html, { status = 200, cookies = [], formTargets = [] 
       "font-src 'self'",
       // Browsers count a tab's icon as an image.
       "img-src 'self'",
-      ["form-action 'self'", ...formTargets].join(" "),
+      "form-action 'self'",
       "frame-ancestors 'none'",
       "base-uri 'none'",
     ].join("; "),
   });
+  if (refresh !== undefined) headers.set("Refresh", writeRefresh(refresh));
   for (const cookie of cookies) headers.append("Set-Cookie", cookie);
   return new Response(html, { status, headers });
 }
+
+/** @param {{ seconds: number, address?: string }} refresh */
+const writeRefresh = ({ seconds, address }) =>
+  address === undefined ? String(seconds) : `${seconds};url=${new URL(address).href}`;
 
 /**
  * @param {string} location

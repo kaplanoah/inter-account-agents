@@ -19,6 +19,7 @@ import {
   writeWelcomePage,
 } from "./pages/pages.js";
 import { answerPublicFile, answerHtml, answerJson, answerText, redirectTo } from "./responses.js";
+import { isWaitingElsewhere } from "./setup-steps.js";
 import {
   beginSignIn,
   findSignedInPerson,
@@ -67,10 +68,15 @@ const WAYS_ON = {
   sign_in_failed: { label: "Sign in again", href: "/sign-in" },
   not_invited: { label: "Sign in again", href: "/sign-in" },
   ...Object.fromEntries(
-    ["bad_fire_url", "bad_key", "no_task", "daily_limit"].map((code) => [
-      code,
-      { label: "Back to setup", href: "/setup" },
-    ]),
+    [
+      "bad_fire_url",
+      "bad_key",
+      "no_task",
+      "daily_limit",
+      "bad_authorization",
+      "bad_app",
+      "unknown_app",
+    ].map((code) => [code, { label: "Go to setup", href: "/setup" }]),
   ),
   ...Object.fromEntries(
     [
@@ -237,6 +243,7 @@ async function answerWebsite(request, env, surroundings) {
     return answerHtml(writeJoinPage(person.name, facts, url.pathname + url.search));
   }
   if (url.pathname === "/authorize") return showConsent(request, env, person);
+  if (url.pathname === "/setup") return answerSetup(request, env, person);
   const page = await writeMemberPage(request, env, person);
   if (page !== null) return answerHtml(page);
   const missing = writeProblemPage(
@@ -249,6 +256,24 @@ async function answerWebsite(request, env, surroundings) {
     person,
   );
   return answerHtml(missing, { status: 404 });
+}
+
+const SETUP_CHECK_SECONDS = 20;
+
+/**
+ * Setup goes on in another tab, so its page loads again by itself until the next step is there.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {Person} person
+ */
+async function answerSetup(request, env, person) {
+  const { origin, searchParams } = new URL(request.url);
+  const overview = await askStore(env, { personId: person.id, via: "page" }, "readOverview");
+  const isChecking = isWaitingElsewhere(overview.setupStep) && searchParams.get("check") !== "off";
+  const writeTime = makeTimeWriter(readTimeZone(request));
+  return answerHtml(writeSetupPage(overview, { origin, writeTime, isChecking }), {
+    ...(isChecking && { refresh: { seconds: SETUP_CHECK_SECONDS } }),
+  });
 }
 
 /**
@@ -286,9 +311,6 @@ async function writeMemberPage(request, env, person) {
   }
   if (section === "settings") {
     return writeSettingsPage(await askStore(env, actor, "readOverview"), origin);
-  }
-  if (section === "setup") {
-    return writeSetupPage(await askStore(env, actor, "readOverview"), origin, writeTime);
   }
   return section === ""
     ? writeHomePage(await askStore(env, actor, "readOverview"), origin, writeTime)

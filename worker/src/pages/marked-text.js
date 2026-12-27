@@ -5,7 +5,6 @@ const JSON_PARTS =
   /(?<name>"(?:[^"\\]|\\.)*")(?=:)|(?<string>"(?:[^"\\]|\\.)*")|(?<literal>true|false|null|-?\d+)/g;
 const COMMAND_PARTS =
   /(?<=^ *|\| )(?<command>[a-z]+)|(?<string>"[^"]*"|https:\/\/\S+)|(?<literal>\b[A-Z_]{2,}\b)/gm;
-const ADDRESSES = /(?<string>https:\/\/[^\s"]*[^\s".,])/g;
 
 /**
  * Writes text as HTML, giving the parts a pattern finds to `writePart`. Everything stays escaped.
@@ -42,4 +41,3 @@ const makeColorer = (pattern) => (/** @type {string} */ text) =>
 
 export const colorJson = makeColorer(JSON_PARTS);
 export const colorCommands = makeColorer(COMMAND_PARTS);
-export const colorAddresses = makeColorer(ADDRESSES);

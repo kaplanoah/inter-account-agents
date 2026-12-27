@@ -2,13 +2,15 @@ import { AuthorizationError, CimdFetchError } from "@cloudflare/workers-oauth-pr
 import { RuleError } from "./core/rule-error.js";
 import { SCOPE, findDoorName, openOAuth } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
-import { writeConsentPage } from "./pages/pages.js";
-import { answerHtml, redirectTo } from "./responses.js";
+import { writeAllowedPage, writeConsentPage, writeProblemPage } from "./pages/pages.js";
+import { answerHtml } from "./responses.js";
 
 /** Where Claude's apps ask for access to be sent. Nothing else can be let in, even by mistake. */
 const CLAUDE_ORIGINS = ["https://claude.ai", "https://claude.com"];
 
-const START_AGAIN = "In Claude, open the connector and select Connect to start again.";
+const START_AGAIN =
+  "Open setup, which shows whether Claude is connected. If it isn't, open the connector in Claude and select Connect again.";
+const TO_SETUP = { label: "Go to setup", href: "/setup" };
 
 /** @typedef {import("./env.js").Env} Env */
 
@@ -38,11 +40,7 @@ export function showConsent(request, env, person) {
       person,
       hostName: await openStore(env).readHostName(),
     });
-    return answerHtml(page, {
-      cookies: consent.headers.getSetCookie(),
-      // Chrome applies form-action to every redirect that follows the form, too.
-      formTargets: [new URL(client.redirectUri).origin, ...CLAUDE_ORIGINS],
-    });
+    return answerHtml(page, { cookies: consent.headers.getSetCookie() });
   });
 }
 
@@ -63,7 +61,16 @@ export function finishConsent(request, form, env, person) {
     const handle = String(form.get("handle"));
     if (form.get("decision") !== "approve") {
       const denied = await oauth.denyConsent(request, handle);
-      return redirectTo(denied.redirectTo, denied.headers.getSetCookie());
+      const page = writeProblemPage(
+        "Claude wasn't let in",
+        {
+          message: "You selected Deny, so nothing was connected.",
+          next: "Nothing, if that's what you wanted. To connect it after all, go to setup.",
+          link: TO_SETUP,
+        },
+        person,
+      );
+      return goBackToClaude(page, denied.redirectTo, denied.headers.getSetCookie());
     }
     const approved = await oauth.approveConsent(request, handle, {
       scope: [SCOPE, "offline_access"],
@@ -79,9 +86,21 @@ export function finishConsent(request, form, env, person) {
     if (door !== null) {
       await askStore(env, { personId: person.id, via: "page" }, "saveConnection", { door });
     }
-    return redirectTo(address, approved.headers.getSetCookie());
+    return goBackToClaude(writeAllowedPage(person), address, approved.headers.getSetCookie());
   });
 }
+
+/**
+ * Sends the browser back to the app with a page that says what happened, not a bare redirect.
+ * Claude may pass the browser on to its desktop app, and then this tab goes nowhere: the page stays
+ * and says what to do next. A redirect would leave the form there instead, because browsers apply
+ * the page's form-action to every redirect after a form, and a claude: address isn't in it.
+ * @param {string} page
+ * @param {string} address
+ * @param {string[]} [cookies]
+ */
+const goBackToClaude = (page, address, cookies = []) =>
+  answerHtml(page, { cookies, refresh: { seconds: 0, address } });
 
 /**
  * Sends a mistake back to the app once its address is known to be its own, and otherwise shows it
@@ -93,7 +112,14 @@ async function answerOAuthErrors(run) {
     return await run();
   } catch (error) {
     if (error instanceof AuthorizationError) {
-      if (error.redirectTo) return redirectTo(error.redirectTo);
+      if (error.redirectTo) {
+        const page = writeProblemPage("Claude wasn't let in", {
+          message: "Claude asked for something this server doesn't offer.",
+          next: START_AGAIN,
+          link: TO_SETUP,
+        });
+        return goBackToClaude(page, error.redirectTo);
+      }
       throw new RuleError("bad_authorization", error.description, START_AGAIN);
     }
     if (error instanceof CimdFetchError) {

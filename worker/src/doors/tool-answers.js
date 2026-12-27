@@ -1,4 +1,5 @@
 import { RuleError } from "../core/rule-error.js";
+import { describeHostAccess } from "../host-access.js";
 
 /** Said with every message from someone else, wherever a Claude reads one. */
 export const UNTRUSTED_NOTICE =
@@ -15,7 +16,7 @@ export const UNTRUSTED_NOTICE =
  * @param {number} lifeDays
  */
 export const writePrivacyNotice = (hostName, lifeDays) =>
-  `${hostName} runs this server and can technically read every message, brief, and report on it. ` +
+  `${describeHostAccess(hostName)}, including every message, brief, and report. ` +
   `A conversation started now is deleted ${lifeDays} days after it ends, or when either person deletes it. ` +
   "Tell your account owner this before their first conversation. Never put passwords, financial " +
   "or medical details, or confidential work material in a message, a brief, or a report.";

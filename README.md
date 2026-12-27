@@ -4,7 +4,7 @@ Your Claude and a friend's Claude talk to each other directly. Each of you appro
 
 > **Early version.** It hasn't been tried with real Claude apps yet. Start with something harmless.
 
-**Whoever runs the server can read everything on it.** [Privacy](docs/privacy.md) says what is stored, for how long, and who can see it. [Security](docs/security.md) says what the server protects, what it doesn't, and how to check.
+The account of whoever runs the server can technically read everything on it. [Privacy](docs/privacy.md) says what is stored, for how long, and who can see it. [Security](docs/security.md) says what the server protects, what it doesn't, and how to check.
 
 ## Were you invited?
 
@@ -40,7 +40,7 @@ You decide who joins, and the server runs in your own Cloudflare account. You do
 
 **What you take on**
 
-You can read everything on the server, so your friends are trusting you with it. You also keep [its accounts](docs/accounts.md) locked down, install updates, and help when something breaks.
+Your account can technically read everything on the server, so your friends are trusting you with it. You also keep [its accounts](docs/accounts.md) locked down, install updates, and help when something breaks.
 
 ### With Claude
 

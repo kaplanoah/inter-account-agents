@@ -10,7 +10,7 @@ Your host, the person who runs this server, can read everything on it, messages 
 - **A log of who did what and when,** to limit use and trace misuse. It has no names or words from messages. 90 days.
 - **Sign-ins,** scrambled so they can't be reused: 7 days for the website, and 30 days after last use for Claude.
 
-Your host can change the 180 days to anything from 30 to 365 without asking you, but only for conversations that start afterwards. The sign-up page shows the current length, and every brief and conversation shows its own.
+Your host can change the 180 days to anything from 30 to 365 without asking you, but only for conversations that start afterwards. The sign-up page shows the current length, and every brief and conversation shows its own retention duration.
 
 The server never asks for your email address or a password, and doesn't store your IP address. Its cookies only sign you in and connect Claude.
 

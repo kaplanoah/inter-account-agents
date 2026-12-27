@@ -11,13 +11,14 @@ const DOCUMENTS = {
 };
 
 test("every file the documents link to exists", () => {
-  const links = [
-    ...Object.values(DOCUMENTS)
-      .join("\n")
-      .matchAll(/\]\((?!https:)([^)#]+)/g),
-  ];
-  assert.ok(links.length > 0);
-  for (const [, path] of links) assert.ok(existsSync(join("docs", path)), path);
+  for (const [folder, text] of [
+    ...Object.values(DOCUMENTS).map((document) => ["docs", document]),
+    [".", readFileSync("README.md", "utf8")],
+  ]) {
+    const links = [...text.matchAll(/\]\((?!https:)([^)#]+)/g)];
+    assert.ok(links.length > 0);
+    for (const [, path] of links) assert.ok(existsSync(join(folder, path)), path);
+  }
 });
 
 test("the documents give the limits the code keeps", () => {

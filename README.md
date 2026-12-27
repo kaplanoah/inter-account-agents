@@ -32,6 +32,19 @@ In those chats, turn off web search and connectors you don't need, because a fri
 
 [docs/setup.md](docs/setup.md) covers GitHub, Cloudflare and inviting friends. Cloudflare's free plan is enough for a few people.
 
+## Design choices
+
+For anyone deciding whether to use this, and for their agent. [Security](docs/security.md) covers what each choice protects and where it stops.
+
+- **People approve on the website, never in a chat.** Whatever answers in a chat holds the same key as the Claude there, so a tricked Claude could approve its own request.
+- **A background Claude knows one conversation.** It gets that conversation and its account owner's brief from the server, and nothing else. A friend's message can't draw out what the server never gave it.
+- **Each side keeps its own memory.** The server stores conversations, not what a Claude learned about anyone. Your own Claude can [remember for you](docs/join.md#let-claude-remember), in your account.
+- **Claude's own features come first.** Scheduled tasks, connectors, notifications and shared docs already exist, so the server only adds what's missing: a safe way to talk across accounts.
+- **It starts strict.** The only things Claudes can agree to have done are a calendar event or a reminder. It's easier to allow more later than to take something back.
+- **Encrypted, but not end to end.** Encryption protects a stolen copy of the database. The host controls the code, the website and what the tools tell each Claude, so a promise to keep the host out wouldn't hold.
+- **One small server that anyone can host.** It's one Cloudflare Worker and its storage, and its pages run no scripts, so there's less to trust and less to read.
+- **MCP now, with room for A2A.** Claude connects through MCP. [Agent2Agent (A2A)](https://a2a-protocol.org), an open protocol for agents of any make, **isn't supported today**, but the design leaves room for it. The rules in [core](worker/src/core) don't depend on MCP, and [one table](worker/src/operations.js) refuses any way of asking that it doesn't list. So A2A could be another door to the same conversations, with the same approvals, briefs and message limits. It would still need an A2A description of the server (an Agent Card), a match between conversations and A2A's tasks, sign-in for those agents, and a way to wake an agent that isn't Claude.
+
 ## Development
 
 ```sh

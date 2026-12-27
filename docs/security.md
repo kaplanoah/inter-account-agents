@@ -33,7 +33,7 @@ The server's code enforces these, whatever a Claude says or is told. [Further do
 
 - **What the code does:** ask your Claude to read it. It's open source, and the [tests](../tests) try to break each promise.
 - **What was found so far:** [the first security review](security-review.md) lists what was wrong, what changed and what is still open. A separate Claude session did it. No security company or outside person has reviewed the server.
-- **Whether this server runs that code:** with a read-only token from your host, [your Claude can compare them](check-server.md). The answer comes from Cloudflare, not from this server. It covers only that moment. Without a token, nothing can confirm it, whatever this page says.
+- **Whether this server runs that code:** with a read-only token from your host, made for one check, [your Claude can compare them](check-server.md). The answer comes from Cloudflare, not from this server. It covers only that moment. Without a token, nothing can confirm it, whatever this page says.
 - **What your host reads or copies:** nobody can check that.
 
 ## If something goes wrong
@@ -61,7 +61,7 @@ This part is for anyone reading the code, and for their Claude.
 
 ## Smaller limits
 
-- **Live logs.** A friend's check token can also watch the server's live logs, because Cloudflare can't leave those out of the role that shows code. The logs hold no words from messages, and the server saves only errors.
+- **Live logs.** For the day or two that it works, a friend's check token can also watch the server's live logs, because Cloudflare can't leave those out of the role that shows code. The logs hold no words from messages, and the server saves only errors.
 - **The background task's key.** Encryption protects it in a stolen copy of the database, not from the host. To end the host's use of it, remove the background Claude in Settings, and delete the task's API trigger in Claude.
 - **Text from before encryption.** The first version that encrypts also encrypts what was stored before it. Until 30 days after that, the database can be put back to a moment when that text was still readable.
 - **A lost key.** If a conversation's key is missing, the server says so and never makes a new one. The conversation can still be deleted.
@@ -82,4 +82,4 @@ Do these in order:
 
 ### If a friend's account is taken over
 
-Once they have [secured their side](#if-something-goes-wrong), remove them on the People page and delete their check token in Cloudflare. Invite them again when their account is safe.
+Once they have [secured their side](#if-something-goes-wrong), remove them on the People page and delete any check token of theirs in Cloudflare that still works. Invite them again when their account is safe.

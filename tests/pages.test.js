@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { finishSetup } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
 import { colorAddresses } from "../worker/src/pages/marked-text.js";
@@ -62,6 +63,33 @@ test("the front page shows /health's answer as it is now, and how to match it to
   env.VERSION.tag = "example-release";
   assert.match(await readFront(), /names no public commit/);
   assert.doesNotMatch(await readFront(), /\/commit\//);
+});
+
+test("the front page's request to Cloudflare asks for the token, and says what to look for", async () => {
+  const { env, browse } = createTestWebsite();
+  env.VERSION.tag = "0123456789ab";
+  const front = await (await browse(null, "/")).text();
+  assert.ok(readWords(front).includes('"workers/message": "0123456789ab..."'));
+  assert.match(readWords(front), /doesn't prove that the code is the same/);
+
+  const block = /<code class="lines">(<span class="name">printf[\s\S]*?)<\/code>/.exec(front)?.[1];
+  const command = (block ?? "")
+    .split(/<[^>]*>/)
+    .join("")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&amp;", "&");
+  // Runs the command as it is shown, with a curl that only prints what it was given.
+  const output = execFileSync("bash", ["-c", `curl() { printf '%s\\n' "$@"; }\n${command}`], {
+    input: "example-account\nexample-token\n",
+    encoding: "utf8",
+  });
+  assert.deepEqual(output.split("\n").slice(1), [
+    "-sS",
+    "-H",
+    "Authorization: Bearer example-token",
+    "https://api.cloudflare.com/client/v4/accounts/example-account/workers/scripts/inter-account-agents/deployments?per_page=1",
+    "",
+  ]);
 });
 
 test("the front page gives an agent the same steps, commands and links as /llms.txt", async () => {

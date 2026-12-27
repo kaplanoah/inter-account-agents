@@ -66,32 +66,17 @@ These steps are for the repository's owner, and keep unreviewed code from going 
 
 ## Deploys from GitHub
 
-1. Make a token that can update this Worker and nothing else. In the [Cloudflare dashboard](https://dash.cloudflare.com), go to Manage account > Settings > Access management > Account API tokens, and select Create token:
-   - Name: the project's name, then `deploy`
-   - Permission policies: Start from scratch
-   - Scope: Specified Workers, then this Worker
-   - Individual Workers: Editor
-   - Token expiration: 1 year
+In your copy of the repository, once the server is online and the GitHub settings are applied:
 
-   A project with its own domain also needs Workers Routes edit access to that domain's zone.
+```sh
+git pull && npm ci && npm run setup:deploys
+```
 
-2. Give the token to GitHub, where only `main` can use it. Each of the first three commands asks for its value, so it stays out of your shell history. The account ID is on the dashboard's Workers & Pages page. `SITE_URL` is your server's address, starting with `https://`:
+It opens Cloudflare's page for making a token that can update this Worker and nothing else, and says what to pick. Paste the token into the terminal, where it doesn't show. It goes straight to GitHub, where only `main` can use it. Then the first deploy starts. Run it again to replace the token.
 
-   ```sh
-   gh secret set CLOUDFLARE_API_TOKEN --env production
-   gh secret set CLOUDFLARE_ACCOUNT_ID --env production
-   gh secret set SITE_URL --env production
-   gh variable set DEPLOY_TO_CLOUDFLARE --body true
-   ```
+A project with its own domain also needs Workers Routes edit access to that domain's zone.
 
-3. Deploy through GitHub, and watch it finish:
-
-   ```sh
-   gh workflow run ci.yml --ref main
-   gh run watch
-   ```
-
-   After each deploy, CI checks that the live server answers from the new release, and puts the version before back if it doesn't. A check every 15 minutes opens an issue if the server stops answering.
+After each deploy, CI checks that the live server answers from the new release, and puts the version before back if it doesn't. A check every 15 minutes opens an issue if the server stops answering.
 
 ## Automated reviews
 

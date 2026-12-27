@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { findMissingPrerequisite } from "../scripts/setup-prerequisites.js";
-import { readWranglerAnswer } from "../scripts/wrangler-answer.js";
+import { readWranglerAnswer } from "../scripts/tool-answers.js";
 
 const READY = {
   nodeVersion: "v22.21.0",

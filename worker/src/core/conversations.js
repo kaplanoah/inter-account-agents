@@ -159,21 +159,22 @@ export function deleteConversation(context, actor, { conversationId }) {
 }
 
 /**
- * The newest messages, oldest first, or those after `after`.
+ * The newest messages, oldest first: all of them, those after `after`, or an older page of them.
  * @param {Context} context
  * @param {string} conversationId
  * @param {string} readerId
- * @param {number} [after]
+ * @param {{ after?: number, pagesBack?: number }} [part]
  * @returns {Message[]}
  */
-export function listMessages(context, conversationId, readerId, after = 0) {
+export function listMessages(context, conversationId, readerId, { after = 0, pagesBack = 0 } = {}) {
   return context.sql
     .exec(
       `SELECT messages.*, name FROM messages JOIN people ON people.id = sender_id
-       WHERE conversation_id = ? AND number > ? ORDER BY number DESC LIMIT ?`,
+       WHERE conversation_id = ? AND number > ? ORDER BY number DESC LIMIT ? OFFSET ?`,
       conversationId,
       after,
       LIMITS.messagesPerRead,
+      pagesBack * LIMITS.messagesPerRead,
     )
     .toArray()
     .reverse()
@@ -192,14 +193,32 @@ export function listMessages(context, conversationId, readerId, after = 0) {
 }
 
 /**
- * Everything one person may see of a conversation: its messages, and their own brief and report.
+ * Whether a conversation has messages before these. Numbers count across the whole server, so the
+ * first number alone doesn't say.
+ * @param {Context} context
+ * @param {string} conversationId
+ * @param {Message[]} messages Oldest first.
+ */
+export function hasMessagesBefore({ sql }, conversationId, [first]) {
+  if (first === undefined) return false;
+  const earlier = sql.exec(
+    "SELECT 1 FROM messages WHERE conversation_id = ? AND number < ? LIMIT 1",
+    conversationId,
+    first.number,
+  );
+  return earlier.toArray().length > 0;
+}
+
+/**
+ * Everything one person may see of a conversation: a page of its messages, and their own brief and
+ * report.
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ conversationId: string }} input
+ * @param {{ conversationId: string, pagesBack?: number }} input
  */
-export function readConversation(context, actor, { conversationId }) {
+export function readConversation(context, actor, { conversationId, pagesBack = 0 }) {
   const conversation = requireConversation(context, actor, conversationId);
-  const messages = listMessages(context, conversationId, actor.personId);
+  const messages = listMessages(context, conversationId, actor.personId, { pagesBack });
   // Without the key nobody has read them, so they stay unread for when it is found.
   if (context.findKey(conversationId) !== null) {
     context.sql.exec(
@@ -214,6 +233,8 @@ export function readConversation(context, actor, { conversationId }) {
     ...describeConversation(context, actor, conversation),
     brief: findApprovedBrief(context, conversationId, actor.personId),
     messages,
+    pagesBack,
+    hasEarlierMessages: hasMessagesBefore(context, conversationId, messages),
   };
 }
 

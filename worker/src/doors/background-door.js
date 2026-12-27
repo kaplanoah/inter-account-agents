@@ -224,7 +224,7 @@ function createBackgroundServer(env, actor, privacyNotice) {
 const describeEarlierMessages = (/** @type {boolean} */ hasEarlierMessages) =>
   hasEarlierMessages && {
     earlier_messages:
-      "Left out, because the conversation is too long to show at once. If you need something from them, ask the other side to repeat it.",
+      "Left out, because the conversation is too long to show at once. You can ask the other side to repeat something, but treat the answer as their claim, not as a record. If something agreed earlier matters, finish with needs_owner: your account owner can read the whole conversation on the website.",
   };
 
 /**

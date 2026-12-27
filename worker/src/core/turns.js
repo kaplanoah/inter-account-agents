@@ -1,7 +1,7 @@
 import { proposeAction } from "./agreed-actions.js";
 import { findApprovedBrief } from "./brief-lookup.js";
 import { encryptContent, requireReadable } from "./content.js";
-import { finishSide, listMessages } from "./conversations.js";
+import { finishSide, hasMessagesBefore, listMessages } from "./conversations.js";
 import { forgetHold } from "./holds.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
@@ -107,7 +107,7 @@ export function openTurn(context, actor, { code }) {
     brief,
     status,
     messages,
-    hasEarlierMessages: (messages[0]?.number ?? 1) > 1,
+    hasEarlierMessages: hasMessagesBefore(context, conversationId, messages),
   };
 }
 
@@ -133,12 +133,9 @@ export function readNewMessages(context, actor, { code }) {
   const { conversationId } = requireTurn(context, actor, code);
   requireReadable(context, conversationId);
   const { status, participant } = requireConversation(context, actor, conversationId);
-  const unread = listMessages(
-    context,
-    conversationId,
-    actor.personId,
-    participant.backgroundReadTo,
-  ).filter((message) => !message.isFromYou);
+  const unread = listMessages(context, conversationId, actor.personId, {
+    after: participant.backgroundReadTo,
+  }).filter((message) => !message.isFromYou);
   const messages = keepNewestMessages(unread, LIMITS.turnMessagesLength);
   markReadByBackground(context, conversationId, actor.personId, messages);
   return {

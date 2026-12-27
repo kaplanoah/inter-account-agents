@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { LIMITS } from "../worker/src/core/limits.js";
 import { finishSetup } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
 
@@ -352,4 +353,38 @@ test("the icon turns light in dark mode, and runs and loads nothing", async () =
   const tags = [...icon.matchAll(/<([a-z]+)/gi)].map(([, tag]) => tag);
   assert.deepEqual(tags, ["svg", "style", "path"]);
   assert.doesNotMatch(icon, /\bon[a-z]+=|href|url\(|@import/i);
+});
+
+test("a person can read every message, however many a renewed conversation has", async () => {
+  const { server, browse, ada, join } = createTestWebsite();
+  const sam = join("Sam", "github:2");
+  const conversationId = server.openConversation(ada.personId, sam.personId);
+  for (let count = 1; count <= LIMITS.messagesPerRead + 1; count += 1) {
+    if (count % LIMITS.defaultMessagesPerBrief === 0) {
+      for (const { personId } of [ada, sam]) {
+        const renewal = { conversationId, goal: "Go on." };
+        const { id } = server.run(personId, "chat", "proposeBrief", renewal);
+        server.run(personId, "page", "approveBrief", { briefId: id });
+      }
+    }
+    server.run(ada.personId, "page", "sendMessage", { conversationId, text: `Message ${count}.` });
+  }
+  const path = `/conversations/${conversationId}`;
+  const readPage = async (query = "") => (await browse(sam, path + query)).text();
+
+  const newest = await readPage();
+  assert.doesNotMatch(newest, /Message 1\./);
+  assert.match(newest, /Message 2\./);
+  assert.ok(newest.includes(`<a href="${path}?back=1">Show earlier messages</a>`));
+  assert.doesNotMatch(newest, /Show the newest messages/);
+
+  const older = await readPage("?back=1");
+  assert.match(older, /Message 1\./);
+  assert.doesNotMatch(older, /Message 2\.|Show earlier messages/);
+  assert.ok(older.includes(`<a href="${path}">Show the newest messages</a>`));
+
+  assert.match(await readPage("?back=9999"), /There are none this far back\./);
+  for (const odd of ["-1", "1.5", "x", "99999"]) {
+    assert.equal(await readPage(`?back=${odd}`), newest);
+  }
 });

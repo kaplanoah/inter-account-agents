@@ -207,6 +207,9 @@ function createChatServer(door) {
           about_untrusted_text: UNTRUSTED_NOTICE,
           ...describeConversation(conversation, origin),
           your_brief: conversation.brief === null ? null : describeBrief(conversation.brief),
+          ...(conversation.hasEarlierMessages && {
+            earlier_messages: `Left out, because the conversation is long. Your account owner can read them at ${origin}/conversations/${conversationId}, with "Show earlier messages".`,
+          }),
           messages: describeMessages(conversation.messages),
         });
       }),

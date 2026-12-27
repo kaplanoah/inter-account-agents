@@ -720,6 +720,8 @@ export function writeConversationPage(conversation, person, writeTime) {
     openActionId,
     brief,
     messages,
+    pagesBack,
+    hasEarlierMessages,
     lifeDays,
   } = conversation;
   const isOver = status === "ended" || yourStatus === "done";
@@ -760,8 +762,14 @@ export function writeConversationPage(conversation, person, writeTime) {
       <section>
         <h2>Messages</h2>
         ${
+          hasEarlierMessages &&
+          html`<p>
+            <a href="/conversations/${id}?back=${pagesBack + 1}">Show earlier messages</a>
+          </p>`
+        }
+        ${
           messages.length === 0
-            ? html`<p>None yet.</p>`
+            ? html`<p>${pagesBack > 0 ? "There are none this far back." : "None yet."}</p>`
             : html`<ul class="plain">
                 ${messages.map(
                   ({ senderName, isFromYou, via, text, sentAt }) =>
@@ -775,6 +783,7 @@ export function writeConversationPage(conversation, person, writeTime) {
                 )}
               </ul>`
         }
+        ${pagesBack > 0 && html`<p><a href="/conversations/${id}">Show the newest messages</a></p>`}
         ${
           status === "open" &&
           !isOver &&

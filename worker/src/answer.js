@@ -323,12 +323,18 @@ async function answerSetup(request, env, person) {
 }
 
 /**
+ * How many pages of older messages an address asks to go back. Anything odd means none.
+ * @param {string | null} text
+ */
+const readPagesBack = (text) => (/^\d{1,4}$/.test(text ?? "") ? Number(text) : 0);
+
+/**
  * @param {Request} request
  * @param {Env} env
  * @param {Person} person
  */
 async function writeMemberPage(request, env, person) {
-  const { pathname, origin } = new URL(request.url);
+  const { pathname, origin, searchParams } = new URL(request.url);
   const actor = { personId: person.id, via: /** @type {const} */ ("page") };
   const site = describeSite(request, env);
   const writeTime = makeTimeWriter(readTimeZone(request));
@@ -346,7 +352,10 @@ async function writeMemberPage(request, env, person) {
       return writeActionPage(await askStore(env, actor, "readAction", { actionId: id }), person);
     }
     if (section === "conversations") {
-      const conversation = await askStore(env, actor, "readConversation", { conversationId: id });
+      const conversation = await askStore(env, actor, "readConversation", {
+        conversationId: id,
+        pagesBack: readPagesBack(searchParams.get("back")),
+      });
       return writeConversationPage(conversation, person, writeTime);
     }
     return null;

@@ -397,8 +397,11 @@ test("a long conversation still fits in what a background Claude can read, newes
   assert.ok(JSON.stringify(opened.messages).length < 50_000);
 });
 
-test("a short conversation is shown whole", () => {
-  const { server, ada, sam, conversationId } = createTalkingPair();
+test("a short conversation is shown whole, even when others came before it", () => {
+  const { server, ada, sam, conversationId: first } = createTalkingPair();
+  server.run(ada, "chat", "sendMessage", { conversationId: first, text: "Hi." });
+  server.run(ada, "chat", "stopConversation", { conversationId: first });
+  const conversationId = server.openConversation(ada, sam);
   server.run(sam, "page", "sendMessage", { conversationId, text: "Hello." });
   const { code } = server.wake().find(({ personId }) => personId === ada) ?? assert.fail();
   const opened = server.run(ada, "background", "openTurn", { code });

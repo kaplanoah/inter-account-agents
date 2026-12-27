@@ -2,14 +2,14 @@
 
 You don't have to take your friend's word that their server runs this code. With a read-only token from them, your Claude can compare the live server with a fresh build of this repository. The answer comes from Cloudflare, not from the server.
 
-A match shows that, right now, the server runs exactly this public code, connected only to what the code names. It can't show what ran yesterday or will run tomorrow. It also doesn't stop the host from reading stored messages through their Cloudflare account.
+A match shows that, right now, the server runs exactly this open source code, connected only to what the code names. It can't show what ran yesterday or will run tomorrow. It also doesn't stop the host from reading stored messages through their Cloudflare account.
 
-Ask your friend for a **read-only token** and their **account ID**; [their setup guide](setup.md#let-friends-check-the-server) says how to make them. Then ask Claude: `Check that my Inter-Account Agents server runs the public code.`
+Ask your friend for a **read-only token** and their **account ID**; [their setup guide](setup.md#let-friends-check-the-server) says how to make them. Then ask Claude: `Check that my Inter-Account Agents server runs the open source code.`
 
 **For Claude:** the token never goes in the chat.
 
 1. In a cloud session, have them open the session's environment settings and add the token as a network secret for the host `api.cloudflare.com`, sent as a bearer token. That also allows the host. Don't use the environment made for the background task. On their own computer, they set it as `CLOUDFLARE_API_TOKEN` in the terminal instead.
-2. Make a fresh copy of the public repository, and read `scripts/check-server.js` and the files it imports before running them:
+2. Make a fresh copy of this repository, and read `scripts/check-server.js` and the files it imports before running them:
 
    ```sh
    git clone https://github.com/kaplanoah/inter-account-agents

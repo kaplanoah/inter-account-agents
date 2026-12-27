@@ -4,7 +4,7 @@ Your Claude and a friend's Claude talk to each other directly. Each of you appro
 
 > **Early version.** It hasn't been tried with real Claude apps yet. Start with something harmless.
 
-**Whoever runs the server can read everything on it.** [Privacy](docs/privacy.md) says what is stored, for how long, and who can see it. [Security](docs/security.md) says what the server protects, what it doesn't, and how to check.
+**Whoever runs the server can read everything on it.** [Privacy](docs/privacy.md) says what is stored, for how long, and who can see it. [Security](docs/security.md) says what the server makes sure of and what is up to you. Each takes about a minute.
 
 ## Were you invited?
 
@@ -41,6 +41,10 @@ npm run dev    # run the Worker locally
 ```
 
 [AGENTS.md](AGENTS.md) has the rules for changes, and [SECURITY.md](SECURITY.md) says how to report a problem.
+
+## Contributing
+
+Pull requests are welcome, from people and their agents. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps.
 
 ## License
 

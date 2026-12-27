@@ -8,6 +8,8 @@ import { createTestServer } from "./test-server.js";
 const DOCUMENTS = {
   privacy: readFileSync("docs/privacy.md", "utf8"),
   security: readFileSync("docs/security.md", "utf8"),
+  privacyDetails: readFileSync("docs/privacy-details.md", "utf8"),
+  securityDetails: readFileSync("docs/security-details.md", "utf8"),
 };
 
 test("every file the documents link to exists", () => {
@@ -21,7 +23,7 @@ test("every file the documents link to exists", () => {
 });
 
 test("the documents give the limits the code keeps", () => {
-  const { privacy, security } = DOCUMENTS;
+  const { privacy, privacyDetails, securityDetails } = DOCUMENTS;
   const days = (/** @type {number} */ milliseconds) => `${milliseconds / DAY_MS} days`;
   for (const [what, time] of [
     ["Who you are", `at most ${LIMITS.maxConversationLifeDays} days`],
@@ -33,13 +35,21 @@ test("the documents give the limits the code keeps", () => {
     ["A log of who did what", days(LIMITS.logLifeMs)],
     ["Sign-ins", `${days(LIMITS.webSessionMs)} for the website`],
   ]) {
-    const row = privacy.split("\n").find((line) => line.startsWith(`- **${what}`));
+    const row = privacyDetails.split("\n").find((line) => line.startsWith(`- **${what}`));
     assert.ok(row?.includes(time), `${what}: ${row}`);
   }
-  for (const document of [privacy, readFileSync("docs/join.md", "utf8")]) {
-    assert.ok(document.includes(`${LIMITS.defaultConversationLifeDays} days unless`));
-  }
-  assert.ok(security.includes(`at most ${LIMITS.wakeupsPerPersonPerDay} times a day`));
+  assert.ok(
+    readFileSync("docs/join.md", "utf8").includes(
+      `${LIMITS.defaultConversationLifeDays} days unless`,
+    ),
+  );
+  assert.ok(privacy.includes(`${LIMITS.defaultConversationLifeDays} days after they end`));
+  assert.ok(
+    privacy.includes(
+      `from ${LIMITS.minConversationLifeDays} to ${LIMITS.maxConversationLifeDays} days`,
+    ),
+  );
+  assert.ok(securityDetails.includes(`at most ${LIMITS.wakeupsPerPersonPerDay} times a day`));
 });
 
 test("nothing new is stored without the privacy page being checked", () => {
@@ -64,6 +74,6 @@ test("nothing new is stored without the privacy page being checked", () => {
       ...["unused_keys", "usernames"],
       ...["wake_settings", "wakeup_counts", "wakeups", "web_sessions"],
     ],
-    "Say in docs/privacy.md what a new table holds, for how long and who sees it, then add it here.",
+    "Say in docs/privacy-details.md what a new table holds, for how long and who sees it, then add it here.",
   );
 });

@@ -154,11 +154,11 @@ test("the check reads every version that is live now, and nothing older", async 
   ]);
 });
 
-test("a refusal from Cloudflare stops the check, with its reason", async () => {
+test("a refusal from Cloudflare stops the check, with its reason and what to do", async () => {
   const fetcher = async () =>
     Response.json({ success: false, errors: [{ message: "No access" }] }, { status: 403 });
   await assert.rejects(
     readLiveWorker({ accountId: "1", name: "inter-account-agents" }, { token: "token", fetcher }),
-    /403.*No access/,
+    /403.*No access.*a new one from the host/,
   );
 });

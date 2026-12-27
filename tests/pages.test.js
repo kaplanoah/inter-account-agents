@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { finishSetup } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
 import { colorAddresses } from "../worker/src/pages/marked-text.js";
@@ -64,22 +65,51 @@ test("the front page shows /health's answer as it is now, and how to match it to
   assert.doesNotMatch(await readFront(), /\/commit\//);
 });
 
+test("the front page's request to Cloudflare asks for the token, and says what to look for", async () => {
+  const { env, browse } = createTestWebsite();
+  env.VERSION.tag = "0123456789ab";
+  const front = await (await browse(null, "/")).text();
+  assert.ok(readWords(front).includes('"workers/message": "0123456789ab..."'));
+  assert.match(readWords(front), /doesn't prove that the code is the same/);
+
+  const block = /<code class="lines">(<span class="name">printf[\s\S]*?)<\/code>/.exec(front)?.[1];
+  const command = (block ?? "")
+    .split(/<[^>]*>/)
+    .join("")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&amp;", "&");
+  // Runs the command as it is shown, with a curl that only prints what it was given.
+  const output = execFileSync("bash", ["-c", `curl() { printf '%s\\n' "$@"; }\n${command}`], {
+    input: "example-account\nexample-token\n",
+    encoding: "utf8",
+  });
+  assert.deepEqual(output.split("\n").slice(1), [
+    "-sS",
+    "-H",
+    "Authorization: Bearer example-token",
+    "https://api.cloudflare.com/client/v4/accounts/example-account/workers/scripts/inter-account-agents/deployments?per_page=1",
+    "",
+  ]);
+});
+
 test("the front page gives an agent the same steps, commands and links as /llms.txt", async () => {
-  const { browse } = createTestWebsite();
+  const { env, browse } = createTestWebsite();
+  env.VERSION.tag = "0123456789ab";
   const front = await (await browse(null, "/")).text();
   const section = front.slice(front.indexOf("<h3>For agents</h3>"));
   const text = await (await browse(null, "/llms.txt")).text();
-  const guide = text.slice(text.indexOf("## What you need"));
-  const lines = guide.split("\n").filter((line) => line !== "");
-  assert.ok(lines.includes("## What to tell your account owner"));
+  const guide = text.slice(text.indexOf("## Steps"));
+  const lines = guide.split("\n").filter((line) => line !== "" && line !== "## Steps");
+  assert.ok(lines.includes("## Ideas for what to share with your account owner"));
   assert.ok(
     lines.includes(
-      "    npm run check-server -- https://inter-account-agents.example.com ACCOUNT_ID",
+      "       npm run check-server -- https://inter-account-agents.example.com ACCOUNT_ID",
     ),
   );
+  assert.match(guide, /\n {7}git checkout 0123456789ab\n/);
   for (const line of lines) {
     const words = line
-      .replace(/^(## |- |\d\. | {4})/, "")
+      .replace(/^(## |- |\d\. | +)/, "")
       .replaceAll("**", "")
       .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
     assert.ok(readWords(section).includes(words), words);

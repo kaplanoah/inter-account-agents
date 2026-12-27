@@ -89,6 +89,19 @@ const writeExchange = ({ address, status, contentType, body, answeredAt }, write
   </div>`;
 
 /**
+ * Asks Cloudflare for the Worker's live deploy. It is one command, so pasting it whole can't answer
+ * its own questions, and it asks for the token so that the shell's history never holds it.
+ * @param {string} origin A workers.dev address, which starts with the Worker's name.
+ */
+const writeDeployRequest = (origin) =>
+  [
+    'printf "Account ID: " && read -r ACCOUNT_ID &&',
+    'printf "Token (stays hidden): " && read -rs TOKEN && echo &&',
+    'curl -sS -H "Authorization: Bearer $TOKEN" \\',
+    `"https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/workers/scripts/${new URL(origin).hostname.split(".")[0]}/deployments?per_page=1"`,
+  ].join("\n");
+
+/**
  * How a person matches the server to the code. What `/health` answers is the server's own word, so
  * this says what each step tells them.
  * @param {import("./agent-page.js").ServerFacts} server
@@ -113,9 +126,27 @@ function writeHumanCheck({ origin, hostName, health }, exchange, writeTime) {
         }
       </li>
       <li>
-        <strong>Have your Claude confirm it with Cloudflare.</strong> Ask ${hostName} for a
-        read-only token and an account ID, then paste this to your Claude. Cloudflare hosts the
-        server, so its answer tells you whether the server's word is true.
+        <strong>See which version Cloudflare says was deployed.</strong> Cloudflare hosts the
+        server. Ask ${hostName} for a read-only token that lasts one day and an account ID, then
+        paste this into a terminal on Mac or Linux. It asks for both.
+        <code class="lines">${colorCommands(writeDeployRequest(origin))}</code>
+        ${
+          commit === null
+            ? html`In the answer, <strong>workers/message</strong> is the label of the latest
+                deploy.`
+            : html`In the answer, look for the release above at the start of the latest deploy's
+                label:
+                <code>${colorJson(`"workers/message": "${commit}..."`)}</code>
+                If it's different, a new deploy may have just gone out, so refresh the answer above
+                and run this again. If it still differs, ask ${hostName} why.`
+        }
+        If you get an error, check both, or ask ${hostName} for a new token. ${hostName}'s deploys
+        write that label, so it doesn't prove that the code is the same. Step 3 checks that.
+      </li>
+      <li>
+        <strong>Have your Claude compare the code itself.</strong> It builds the open source code
+        and compares it with the code Cloudflare is running. It uses the same token and account ID,
+        but never put the token in a chat. The guide says where it goes.
         <code
           >${colorAddresses(`Check that ${origin} runs its open source code. Follow ${guide}`)}</code
         >
@@ -123,30 +154,25 @@ function writeHumanCheck({ origin, hostName, health }, exchange, writeTime) {
     </ol>`;
 }
 
-/** @param {string[]} items */
-const writeItems = (items) => items.map((item) => html`<li>${writeMarkedText(item)}</li>`);
+/** @param {import("./agent-page.js").AgentStep} step */
+const writeAgentStep = ({ task, commands, done }) =>
+  html`<li>
+    ${writeMarkedText(task)}
+    ${commands !== undefined && html`<code class="lines">${colorCommands(commands)}</code>`}
+    <p class="muted">Done when ${done}</p>
+  </li>`;
 
 /** @param {import("./agent-page.js").ServerFacts} server */
 function writeAgentCheck(server) {
-  const { aim, needs, checks, commands, results, report } = describeForAgents(server);
+  const { aim, steps, ideas } = describeForAgents(server);
   return html`<h3>For agents</h3>
     <p>${aim}</p>
-    <h4>What you need</h4>
-    <ul>
-      ${writeItems(needs)}
-    </ul>
-    <h4>What to check, in order</h4>
     <ol>
-      ${writeItems(checks)}
+      ${steps.map(writeAgentStep)}
     </ol>
-    <code class="lines">${colorCommands(commands)}</code>
-    <h4>What the result means</h4>
+    <h4>Ideas for what to share with your account owner</h4>
     <ul>
-      ${writeItems(results)}
-    </ul>
-    <h4>What to tell your account owner</h4>
-    <ul>
-      ${writeItems(report)}
+      ${ideas.map((idea) => html`<li>${writeMarkedText(idea)}</li>`)}
     </ul>`;
 }
 

@@ -20,6 +20,8 @@ const HEALTH_PAUSE_MS = 4000;
  * @property {() => string} makeSecret
  * @property {typeof fetch} fetcher
  * @property {(milliseconds: number) => Promise<void>} pause
+ *
+ * @typedef {Pick<Tools, "ask" | "say" | "wrangler" | "logIn" | "fetcher">} CloudflareTools
  */
 
 /**
@@ -35,11 +37,11 @@ export const writeGitHubAppLink = (server) =>
 
 /**
  * Asks until the answer is one that can work.
- * @param {Tools} tools
+ * @param {Pick<Tools, "ask" | "say">} tools
  * @param {string} question
  * @param {{ pattern: RegExp, hint: string, isHidden?: boolean }} rule
  */
-async function askUntilValid({ ask, say }, question, { pattern, hint, isHidden = false }) {
+export async function askUntilValid({ ask, say }, question, { pattern, hint, isHidden = false }) {
   for (;;) {
     const answer = (await ask(question, { isHidden })).trim();
     if (pattern.test(answer)) return answer;
@@ -47,8 +49,8 @@ async function askUntilValid({ ask, say }, question, { pattern, hint, isHidden =
   }
 }
 
-/** @param {Tools} tools */
-async function chooseAccount(tools) {
+/** @param {CloudflareTools} tools */
+export async function chooseAccount(tools) {
   const readAccounts = () => {
     const { loggedIn, accounts = [] } = JSON.parse(tools.wrangler(["whoami", "--json"]));
     return loggedIn ? /** @type {{ id: string, name: string }[]} */ (accounts) : null;
@@ -80,10 +82,10 @@ async function chooseAccount(tools) {
 }
 
 /**
- * @param {Tools} tools
+ * @param {CloudflareTools} tools
  * @param {string} accountId
  */
-async function chooseAddress(tools, accountId) {
+export async function chooseAddress(tools, accountId) {
   const { token } = JSON.parse(tools.wrangler(["auth", "token", "--json"]));
   const access = { accountId, token, fetcher: tools.fetcher };
   let subdomain = await findSubdomain(access);

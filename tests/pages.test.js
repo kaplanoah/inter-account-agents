@@ -138,10 +138,10 @@ test("the front page and /llms.txt hide nothing from the person whose agent read
   }
   assert.doesNotMatch(
     front,
-    /display:\s*none|visibility:|opacity:|font-size:\s*0[;\s}]|text-indent:|clip(-path)?:|position:|color:\s*transparent|<(template|noscript|script|details)\b|\shidden[\s>=]/,
+    /display:\s*none|visibility:|opacity:|font-size:\s*0[;\s}]|text-indent:|clip(-path)?:|position:|color:\s*transparent|<(template|noscript|script|details)\b|\shidden[\s>=]/i,
   );
   const unseenWords = [
-    ...front.matchAll(/\s(?:aria-label|aria-description|title|alt|data-[\w-]+)="([^"]*)"/g),
+    ...front.matchAll(/\s(?:aria-label|aria-description|title|alt|data-[\w-]+)="([^"]*)"/gi),
   ];
   assert.deepEqual(
     unseenWords.map(([, words]) => words),

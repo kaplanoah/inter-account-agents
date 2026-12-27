@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { listConversationsWithoutKey, encryptReadableContent } from "./core/old-content.js";
 import { forgetUnusedKey, listUnusedKeys, noteNewKey } from "./core/unused-keys.js";
 
 /**
@@ -11,9 +12,12 @@ import { forgetUnusedKey, listUnusedKeys, noteNewKey } from "./core/unused-keys.
  * @param {Context} context
  * @param {ConversationKeys} keys
  */
-export async function loadKeys({ sql }, keys) {
+export async function loadKeys({ sql, now }, keys) {
   const rows = sql.exec("SELECT id FROM conversations").toArray();
-  await keys.load(rows.map(({ id }) => id));
+  await keys.load(
+    rows.map(({ id }) => id),
+    now,
+  );
 }
 
 /**
@@ -26,6 +30,20 @@ export async function prepareConversation(context, keys) {
   noteNewKey(context, conversationId);
   await keys.create(conversationId);
   return conversationId;
+}
+
+/**
+ * Encrypts what a version from before encryption left readable. Call it once the keys are loaded.
+ * @param {Context} context
+ * @param {ConversationKeys} keys
+ */
+export async function encryptOldContent(context, keys) {
+  encryptReadableContent(context);
+  for (const conversationId of listConversationsWithoutKey(context)) {
+    await keys.create(conversationId);
+    // At once, so a failure at the next key leaves none that is in use but looks unused.
+    encryptReadableContent(context);
+  }
 }
 
 /**

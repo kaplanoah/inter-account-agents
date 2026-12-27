@@ -12,6 +12,9 @@ import { openText, sealText } from "./server-keys.js";
 
 const KEYS_PER_READ = 100;
 
+/** KV can take about this long to show a new key, so asking sooner is no use. */
+const MISSING_KEY_RETRY_MS = 60_000;
+
 /** @param {string} conversationId */
 const nameKey = (conversationId) => `conversation-key:${conversationId}`;
 
@@ -23,6 +26,8 @@ const nameKey = (conversationId) => `conversation-key:${conversationId}`;
 export class ConversationKeys {
   /** @type {Map<string, Buffer>} */
   #keys = new Map();
+  /** When to look again for each key that wasn't there. @type {Map<string, number>} */
+  #retryTimes = new Map();
   #namespace;
   #serverSecret;
 
@@ -52,17 +57,26 @@ export class ConversationKeys {
 
   /**
    * Fetches the keys not here yet. One that is missing, or was made with another secret, stays missing.
+   * It is looked for again after a minute, so a lost key doesn't slow down every request.
    * @param {string[]} conversationIds
+   * @param {number} now
    */
-  async load(conversationIds) {
-    const missing = conversationIds.filter((id) => !this.#keys.has(id));
+  async load(conversationIds, now) {
+    const missing = conversationIds.filter(
+      (id) => !this.#keys.has(id) && now >= (this.#retryTimes.get(id) ?? 0),
+    );
     for (let start = 0; start < missing.length; start += KEYS_PER_READ) {
       const ids = missing.slice(start, start + KEYS_PER_READ);
       const found = await this.#namespace.get(ids.map(nameKey));
       for (const id of ids) {
         const sealed = found.get(nameKey(id)) ?? null;
         const key = sealed === null ? null : await openText(sealed, this.#describeSeal(id));
-        if (key !== null) this.#keys.set(id, Buffer.from(key, "base64url"));
+        if (key === null) {
+          this.#retryTimes.set(id, now + MISSING_KEY_RETRY_MS);
+        } else {
+          this.#keys.set(id, Buffer.from(key, "base64url"));
+          this.#retryTimes.delete(id);
+        }
       }
     }
   }
@@ -81,6 +95,7 @@ export class ConversationKeys {
   /** @param {string} conversationId */
   async delete(conversationId) {
     this.#keys.delete(conversationId);
+    this.#retryTimes.delete(conversationId);
     await this.#namespace.delete(nameKey(conversationId));
   }
 }

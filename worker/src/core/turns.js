@@ -1,5 +1,6 @@
 import { proposeAction } from "./agreed-actions.js";
 import { findApprovedBrief } from "./brief-lookup.js";
+import { encryptContent, requireReadable } from "./content.js";
 import { finishSide, listMessages } from "./conversations.js";
 import { forgetHold } from "./holds.js";
 import { LIMITS } from "./limits.js";
@@ -76,6 +77,7 @@ function markReadByBackground({ sql }, conversationId, personId, messages) {
  */
 export function openTurn(context, actor, { code }) {
   const { codeHash, conversationId, isOpened, brief } = requireTurn(context, actor, code);
+  requireReadable(context, conversationId);
   if (!isOpened) {
     context.sql.exec(
       "UPDATE turns SET is_opened = 1, expires_at = ? WHERE code_hash = ?",
@@ -119,6 +121,7 @@ export function sendTurnMessage(context, actor, { code, text }) {
  */
 export function readNewMessages(context, actor, { code }) {
   const { conversationId } = requireTurn(context, actor, code);
+  requireReadable(context, conversationId);
   const { status, participant } = requireConversation(context, actor, conversationId);
   const messages = listMessages(
     context,
@@ -191,11 +194,12 @@ export function finishTurn(context, actor, { code, outcome, note, nextStep, acti
     return;
   }
   if (outcome === "needs_owner") {
+    const place = { conversationId, ownerId: actor.personId };
     context.sql.exec(
       `UPDATE participants SET status = 'needs_owner', note = ?, next_step = ?
        WHERE conversation_id = ? AND person_id = ?`,
-      report.note,
-      report.nextStep,
+      encryptContent(context, { ...place, column: "note" }, report.note),
+      encryptContent(context, { ...place, column: "next_step" }, report.nextStep),
       conversationId,
       actor.personId,
     );

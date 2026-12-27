@@ -11,6 +11,9 @@ How the server keeps the promises in [security.md](security.md), and what the ho
 - **Nobody can pose as someone else.** The sender is whoever signed in, never a name in the request. Membership is checked on every request, so someone removed is cut off even while their tokens are still valid.
 - **No hidden text.** Invisible characters are refused, except the ones inside an emoji. What a friend's side or a background Claude wrote reaches a Claude as `untrusted_text`, with a warning beside it.
 
+- **What people write is stored encrypted.** Topics, messages, briefs, reports, and the title and place of suggested events are encrypted with AES-256-GCM before they reach the database. Each text is tied to its conversation, its column and whoever it belongs to, so it can't be moved. Every conversation has its own random key. That key is kept in Cloudflare KV, encrypted with a key derived from `SERVER_SECRET`, so reading a conversation takes the database, KV and the secret together.
+- **A deleted conversation stays deleted.** Cloudflare can put the database back to any moment of its last 30 days, but not KV, so the conversation's key is deleted from KV with it. If KV doesn't answer, the server tries again every five minutes. KV can take a minute or so to forget a key everywhere.
+
 Setup adds one more layer: the background task runs in an environment with no network access, no repository and one connector. It must be outside any Claude project, because a project's tasks can use every connector the person has. That part lives in each person's Claude account, so the server can't check it.
 
 ## How the live code is checked
@@ -22,6 +25,8 @@ A friend's check token can also watch the server's live logs, because Cloudflare
 ## Smaller limits
 
 - **The background task's key.** Encryption protects it in a stolen copy of the database, not from the host. To end the host's use of it, remove the background Claude in Settings, and delete the task's API trigger in Claude.
+- **Text from before encryption.** The first version that encrypts also encrypts what was stored before it. Until 30 days after that, the database can be put back to a moment when that text was still readable.
+- **A lost key.** If a conversation's key is missing, the server says so and never makes a new one. The conversation can still be deleted.
 - **A minute's delay.** Disconnect all can take about a minute to reach every Cloudflare location. The off switch and removal don't wait.
 - **A flood of requests.** Strangers are turned away, but that still counts toward the host's Cloudflare plan. On the free plan, enough requests would take the server down until the next day. Nothing is exposed or charged.
 
@@ -31,7 +36,7 @@ The host does these in order:
 
 1. Turn on the off switch for everyone, on the People page. If that isn't possible, disable the `workers.dev` address on the Worker's page in Cloudflare.
 2. Reset the GitHub OAuth app's client secret and set the new one.
-3. Set a new `SERVER_SECRET`. Stored task keys can't be read after that.
+3. Set a new `SERVER_SECRET`. Stored task keys and every conversation so far can't be read after that, so tell everyone to delete those conversations and start new ones.
 4. Tell everyone to delete the API trigger from their background task, make a new one, and save it again.
 5. Check the Worker's Deployments page for versions nobody recognizes, and replace the Cloudflare token as in [setup.md](setup.md#if-a-secret-leaks).
 

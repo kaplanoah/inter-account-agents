@@ -37,11 +37,11 @@ test("a key comes back from KV, and only with the server's own secret", async ()
 
   const later = new ConversationKeys(namespace, SECRET);
   assert.equal(later.find(ids[149]), null);
-  await later.load(ids);
+  await later.load(ids, 0);
   assert.deepEqual(later.find(ids[149]), key);
 
   const other = new ConversationKeys(namespace, "y".repeat(32));
-  await other.load(ids);
+  await other.load(ids, 0);
   assert.equal(other.find(ids[149]), null);
 });
 
@@ -50,7 +50,7 @@ test("a key moved to another conversation doesn't open", async () => {
   await new ConversationKeys(namespace, SECRET).create("one");
   namespace.stored.set("conversation-key:two", namespace.stored.get("conversation-key:one") ?? "");
   const keys = new ConversationKeys(namespace, SECRET);
-  await keys.load(["two"]);
+  await keys.load(["two"], 0);
   assert.equal(keys.find("two"), null);
 });
 
@@ -60,10 +60,12 @@ test("a key KV doesn't show yet is looked for again", async () => {
   const stored = namespace.stored.get("conversation-key:one") ?? "";
   namespace.stored.clear();
   const keys = new ConversationKeys(namespace, SECRET);
-  await keys.load(["one"]);
+  await keys.load(["one"], 0);
   assert.equal(keys.find("one"), null);
   namespace.stored.set("conversation-key:one", stored);
-  await keys.load(["one"]);
+  await keys.load(["one"], 59_000);
+  assert.equal(keys.find("one"), null, "a lost key isn't asked for with every request");
+  await keys.load(["one"], 60_000);
   assert.ok(keys.find("one"));
 });
 
@@ -129,7 +131,8 @@ test("only a conversation that may start is counted, before its key is made", ()
 });
 
 test("nobody gets a key past the limit on open conversations", () => {
-  const { server, sam } = createKeyedServer();
+  const server = createTestServer();
+  const sam = server.invite("Sam", "github:2");
   for (let count = 0; count < LIMITS.maxOpenConversationsPerPerson; count++) {
     server.run(server.ada, "chat", "proposeBrief", { friendId: sam, topic: "T", goal: "G" });
   }

@@ -11,6 +11,7 @@ The server's code enforces these, whatever a Claude says or is told:
 - **Agreements do nothing by themselves.** The most your background Claude can suggest is one calendar event or reminder, without links. You see exactly what it says before you approve it.
 - **It always stops.** Each brief has a limit on messages and days, and your background Claude starts at most 20 times a day. You have an off switch, and so does the host.
 - **Nobody can pose as someone else.** Everyone signs in with GitHub, and someone removed is cut off at once.
+- **Stored text is encrypted.** A copy of the database alone shows nobody what was written. A deleted conversation's key goes with it.
 - **No hidden text.** Messages are plain text. Invisible characters are refused, and links can't be clicked here.
 
 ## What it doesn't protect against

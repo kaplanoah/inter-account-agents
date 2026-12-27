@@ -24,8 +24,8 @@ const writePrivacyText = (hostName) =>
     </p>
     <p>
       Leave out passwords, financial and medical details, and confidential work. Messages are
-      deleted after 90 days, or when you or your friend deletes the conversation. ${hostName} can
-      recover them for 30 days after that.
+      deleted after 90 days, or when you or your friend deletes the conversation. A deleted
+      conversation can't be recovered from the server.
     </p>`;
 
 /** @param {string} hostName */

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readBrief } from "./brief-lookup.js";
+import { encryptContent, requireReadable } from "./content.js";
 import { DAY_MS, LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { openIfEveryoneApproved } from "./conversations.js";
@@ -123,11 +124,20 @@ function draftConversation(context, actor, draft) {
   const { sql, now, newConversationId: id } = context;
   if (id === undefined) throw new Error("No key was made for the new conversation.");
   forgetUnusedKey(context, id);
+  const checkedTopic = checkPlainText(topic, {
+    name: "topic",
+    maxLength: LIMITS.topicLength,
+    isOneLine: true,
+  });
   sql.exec(
     `INSERT INTO conversations (id, topic, created_by, created_at, status)
      VALUES (?, ?, ?, ?, 'draft')`,
     id,
-    checkPlainText(topic, { name: "topic", maxLength: LIMITS.topicLength, isOneLine: true }),
+    encryptContent(
+      context,
+      { conversationId: id, column: "topic", ownerId: actor.personId },
+      checkedTopic,
+    ),
     actor.personId,
     now,
   );
@@ -166,6 +176,7 @@ export function proposeBrief(context, actor, draft) {
   );
   const { goal, mayShare, mayAgree, messageLimit, days } = checkBrief(draft);
   const id = randomUUID();
+  const place = { conversationId, ownerId: id };
   sql.exec(
     `INSERT INTO briefs (id, conversation_id, person_id, status, goal, may_share, may_agree,
        message_limit, ends_at, created_at)
@@ -173,9 +184,9 @@ export function proposeBrief(context, actor, draft) {
     id,
     conversationId,
     actor.personId,
-    goal,
-    mayShare,
-    mayAgree,
+    encryptContent(context, { ...place, column: "goal" }, goal),
+    encryptContent(context, { ...place, column: "may_share" }, mayShare),
+    encryptContent(context, { ...place, column: "may_agree" }, mayAgree),
     messageLimit,
     now + days * DAY_MS,
     now,
@@ -211,6 +222,7 @@ export function approveBrief(context, actor, { briefId }) {
   const { sql, now } = context;
   const brief = requireProposedBrief(context, actor, briefId);
   const { conversationId } = brief;
+  requireReadable(context, conversationId);
   if (brief.endsAt <= now) {
     throw new RuleError(
       "brief_ended",

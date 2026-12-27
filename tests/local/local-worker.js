@@ -1,4 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
 import { buildWorker } from "../../scripts/build-worker.js";
@@ -65,8 +68,10 @@ export async function startLocalWorker() {
     return new Response("Not here", { status: 404 });
   };
 
+  const folder = mkdtempSync(join(tmpdir(), "inter-account-agents-store-"));
   const worker = new Miniflare(
     convertV4MiniflareOptions({
+      resourcePersistencePath: folder,
       modules: true,
       script: buildWorker().toString("utf8"),
       compatibilityDate: "2026-12-01",
@@ -100,7 +105,16 @@ export async function startLocalWorker() {
       const { keys } = await namespace.list({ prefix: "conversation-key:" });
       return keys.map(({ name }) => name.slice("conversation-key:".length));
     },
-    stop: () => worker.dispose(),
+    /** Every byte the store has on disk, as a copy of the database would have it. */
+    readDatabase: () =>
+      readdirSync(folder, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => readFileSync(join(entry.parentPath, entry.name), "latin1"))
+        .join(""),
+    stop: async () => {
+      await worker.dispose();
+      rmSync(folder, { recursive: true });
+    },
     openBrowser: () => createBrowser(send),
   };
 }

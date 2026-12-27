@@ -430,3 +430,15 @@ test("removing someone cuts off their Claude and their browser at once", async (
 test("the Worker calls nothing but GitHub and Claude", () => {
   assert.deepEqual(worker.unexpected, []);
 });
+
+test("a copy of the whole database holds no words from any conversation", () => {
+  const database = worker.readDatabase();
+  assert.match(database, /CREATE TABLE conversations/);
+  assert.match(database, /Sam/, "names are stored readable, so this is the real database");
+  for (const words of [
+    ...["Dinner this week", "Is Thursday free", "Movie night", "Pick a film", "No horror"],
+    ...["A comedy", "Friday is good", "Ask Claude to add it"],
+  ]) {
+    assert.ok(!database.includes(words), words);
+  }
+});

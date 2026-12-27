@@ -13,7 +13,12 @@ import { endWebSession, findWebSession, startWebSession } from "./core/web-sessi
 import { ConversationKeys } from "./conversation-keys.js";
 import { sendWakeup } from "./delivery.js";
 import { makeGitHubSignInId } from "./github-sign-in.js";
-import { deleteUnusedKeys, loadKeys, prepareConversation } from "./key-upkeep.js";
+import {
+  deleteUnusedKeys,
+  encryptOldContent,
+  loadKeys,
+  prepareConversation,
+} from "./key-upkeep.js";
 import { needsKeys, runOperation } from "./operations.js";
 
 // Shorter than the minute after which Claude gives up on a tool call.
@@ -35,6 +40,8 @@ export class ServerStore extends DurableObject {
   /** Sessions waiting for something to happen. @type {Set<() => void>} */
   #waiting = new Set();
   #keys;
+  /** Encrypting what an older version left readable, once. @type {Promise<void> | null} */
+  #encryptingOldContent = null;
 
   /**
    * @param {import("cloudflare:workers").DurableObjectState} ctx
@@ -66,7 +73,10 @@ export class ServerStore extends DurableObject {
   async #loadKeys() {
     try {
       await loadKeys(this.#open(), this.#keys);
+      this.#encryptingOldContent ??= encryptOldContent(this.#open(), this.#keys);
+      await this.#encryptingOldContent;
     } catch (error) {
+      this.#encryptingOldContent = null;
       console.error(error);
     }
   }

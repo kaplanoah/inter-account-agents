@@ -25,6 +25,10 @@ export default [
     languageOptions: { globals: { ...globals.serviceworker } },
   },
   {
+    files: ["worker/src/pages/copy-button/*.js"],
+    languageOptions: { sourceType: "script", globals: { ...globals.browser } },
+  },
+  {
     files: [
       "tests/**/*.js",
       "scripts/**/*.js",

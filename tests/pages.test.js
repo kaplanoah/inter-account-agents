@@ -184,7 +184,7 @@ test("text to copy looks different from code to read, and says what to do with i
     const [style, body] = page.split("</style>");
     assert.match(
       style,
-      /\.copy \{[^}]*border: 1px solid[^}]*-webkit-user-select: all; user-select: all/,
+      /\.copy \{[^}]*border: 1px solid[^}]*background: var\(--tint\)[^}]*-webkit-user-select: all; user-select: all/,
     );
     const copies = [...body.matchAll(/<(div|code) class="copy[^>]*>/g)];
     assert.ok(copies.length > 0, path);

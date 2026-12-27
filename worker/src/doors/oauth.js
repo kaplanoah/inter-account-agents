@@ -64,8 +64,8 @@ export function answerDoor(name, request, env, executionContext) {
     validateToken: () => (/** @type {string} */ resource, /** @type {string} */ token) =>
       authorizationServer.validateToken(resource, token, /** @type {any} */ (env)),
     handler: {
-      fetch: (/** @type {Request} */ authorized, _env, /** @type {any} */ { props, auth }) =>
-        answer(authorized, env, { personId: props.personId, clientId: auth.clientId ?? "" }),
+      fetch: (/** @type {Request} */ authorized, _env, /** @type {any} */ { props }) =>
+        answer(authorized, env, { personId: props.personId }),
     },
   });
   return door.fetch(request, /** @type {any} */ (env), executionContext);

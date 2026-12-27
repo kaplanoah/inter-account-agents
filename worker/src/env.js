@@ -25,7 +25,7 @@ import { RuleError } from "./core/rule-error.js";
  * @property {(actor: Actor, code: string) => Promise<WaitAnswer>} waitForMessages
  * @property {(signInId: string) => Promise<Person | null>} findPersonBySignIn
  * @property {(personId: string) => Promise<void>} acceptPrivacy
- * @property {(personId: string) => Promise<string>} startWebSession
+ * @property {(personId: string, username: string) => Promise<string>} startWebSession
  * @property {(token: string) => Promise<Person | null>} findWebSession
  * @property {(token: string) => Promise<void>} endWebSession
  * @property {() => Promise<string>} readHostName

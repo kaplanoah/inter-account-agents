@@ -220,7 +220,7 @@ test("Claude hears the most pressing next step first", () => {
   assert.match(suggest(ada), /first conversation/);
   const brief = server.run(ada, "chat", "proposeBrief", { friendId: sam, topic: "A", goal: "B" });
   assert.match(suggest(ada), /waiting for approval/);
-  server.run(ada, "form", "approveBrief", { briefId: brief.id });
+  server.run(ada, "page", "approveBrief", { briefId: brief.id });
   assert.match(suggest(sam), /There is an invitation/);
   server.run(ada, "page", "pause");
   assert.match(suggest(ada), /off switch is on/);

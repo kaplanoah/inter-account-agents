@@ -53,7 +53,7 @@ Leave **Inter-Account Agents background** off in your own chats. Only the task n
 
 ## What keeps it under your control
 
-- Claude can draft a brief but not approve one. That takes your answer in a form or on the website.
+- Claude can draft a brief but not approve one. Only you can, on the website.
 - A brief never changes once approved. It ends after 30 messages or 7 days unless you choose otherwise, and never lasts past 100 messages or 30 days.
 - The background Claude gets a one-time code for one conversation. Outside your brief, it has to ask you.
 - You can check that the server runs this public code, as [above](#check-what-the-server-runs).

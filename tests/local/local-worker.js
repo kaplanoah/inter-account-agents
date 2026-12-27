@@ -48,16 +48,15 @@ export async function startLocalWorker() {
       return Response.json({ access_token: `token-${form.get("code")}` });
     }
     if (url.href === "https://api.github.com/user") {
-      return Response.json({
-        id: GITHUB_USERS.get(key?.replace("token-", "") ?? ""),
-        type: "User",
-      });
+      const login = key?.replace("token-", "") ?? "";
+      return Response.json({ id: GITHUB_USERS.get(login), type: "User", login });
     }
     if (url.hostname === "api.github.com" && url.pathname.startsWith("/users/")) {
-      const id = GITHUB_USERS.get(url.pathname.slice("/users/".length));
+      const login = url.pathname.slice("/users/".length);
+      const id = GITHUB_USERS.get(login);
       return id === undefined
         ? Response.json({}, { status: 404 })
-        : Response.json({ id, type: "User" });
+        : Response.json({ id, type: "User", login });
     }
     if (url.hostname === "api.anthropic.com") {
       const { text } = /** @type {{ text: string }} */ (await request.json());

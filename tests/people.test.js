@@ -17,7 +17,11 @@ test("a stranger who signs in is nobody here", () => {
 
 test("an invited person can do nothing until they accept who can see their messages", () => {
   const server = createTestServer();
-  server.run(server.ada, "page", "invitePerson", { name: "Sam", signInId: "github:2" });
+  server.run(server.ada, "page", "invitePerson", {
+    name: "Sam",
+    signInId: "github:2",
+    username: "sam",
+  });
   const sam = findPersonBySignIn(server.context, "github:2");
   assert.ok(sam);
   assert.equal(server.refuse(sam.id, "chat", "readOverview"), "not_a_member");
@@ -69,14 +73,18 @@ test("someone removed can be invited again, and must accept the notice again", (
   const server = createTestServer();
   const sam = server.invite("Sam", "github:2");
   server.run(server.ada, "page", "removePerson", { personId: sam });
-  server.run(server.ada, "page", "invitePerson", { name: "Sam", signInId: "github:2" });
+  server.run(server.ada, "page", "invitePerson", {
+    name: "Sam",
+    signInId: "github:2",
+    username: "sam",
+  });
   assert.equal(server.refuse(sam, "chat", "readOverview"), "not_a_member");
 });
 
 test("two people can't share a name, which could pass one off as the other", () => {
   const server = createTestServer();
   server.invite("Sam", "github:2");
-  const copy = { name: "SAM", signInId: "github:3" };
+  const copy = { name: "SAM", signInId: "github:3", username: "sam" };
   assert.equal(server.refuse(server.ada, "page", "invitePerson", copy), "name_taken");
 });
 
@@ -142,4 +150,14 @@ test("the host can be renamed in the settings, but not to a friend's name", () =
   assert.equal(readHostName(server.context), "Ada L");
   ensureHost(server.context, { signInId: "github:1", name: "Sam" });
   assert.equal(readHostName(server.context), "Ada L");
+});
+
+test("the host role can move to an account whose name is taken", () => {
+  const server = createTestServer();
+  ensureHost(server.context, { signInId: "github:9", name: "Ada" });
+  assert.equal(readHostName(server.context), "Ada (host)");
+  ensureHost(server.context, { signInId: "github:10", name: "Ada" });
+  ensureHost(server.context, { signInId: "github:9", name: "Ada" });
+  ensureHost(server.context, { signInId: "github:10", name: "Ada" });
+  assert.match(readHostName(server.context), /^Ada \([\da-f]{8}\)$/);
 });

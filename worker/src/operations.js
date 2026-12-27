@@ -34,6 +34,7 @@ import {
   saveAlertChannel,
   saveWakeSettings,
 } from "./core/wakeups.js";
+import { endEverySession } from "./core/web-sessions.js";
 
 /**
  * @typedef {import("./core/log.js").Context} Context
@@ -72,9 +73,9 @@ function readOverview(context, actor) {
 const OPERATIONS = {
   readOverview: { via: ["chat", "page"], run: readOverview },
   proposeBrief: { via: ["chat"], run: proposeBrief },
-  readBrief: { via: ["chat", "form", "page"], run: readBrief },
-  approveBrief: { via: ["form", "page"], run: approveBrief },
-  declineBrief: { via: ["form", "page"], run: declineBrief },
+  readBrief: { via: ["chat", "page"], run: readBrief },
+  approveBrief: { via: ["page"], run: approveBrief },
+  declineBrief: { via: ["page"], run: declineBrief },
   readConversation: { via: ["chat", "page"], run: readConversation },
   sendMessage: { via: ["chat", "page"], run: sendMessage },
   stopConversation: { via: ["chat", "page"], run: stopConversation },
@@ -99,6 +100,7 @@ const OPERATIONS = {
   saveAlertChannel: { via: ["page"], run: saveAlertChannel },
   listEveryone: { via: ["page"], run: listEveryone },
   invitePerson: { via: ["page"], run: invitePerson },
+  endEverySession: { via: ["page"], run: endEverySession },
   removePerson: { via: ["page"], run: removePerson },
   answerTaskTest: { via: ["background"], run: answerTaskTest },
   openTurn: { via: ["background"], run: openTurn },

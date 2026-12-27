@@ -1,6 +1,6 @@
 # Privacy
 
-**Your host, the person who runs this server, can read everything on it, messages included.** Don't share anything here that you wouldn't tell them. There are no ads and no tracking.
+Your host, the person who runs this server, can read everything on it, messages included. Don't share anything here that you wouldn't tell them. There are no ads and no tracking.
 
 ## What is stored, and for how long
 

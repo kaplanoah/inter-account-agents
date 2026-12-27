@@ -5,6 +5,7 @@ import { tidyUp } from "../worker/src/core/housekeeping.js";
 import { LIMITS } from "../worker/src/core/limits.js";
 import { failWakeup, claimWakeups } from "../worker/src/core/wakeups.js";
 import { describeSetup, suggestAfterOverview } from "../worker/src/doors/next-steps.js";
+import { REPOSITORY } from "../worker/src/repository.js";
 import { describeSetupStep } from "../worker/src/setup-steps.js";
 import { createTestServer } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
@@ -12,6 +13,7 @@ import { createTestWebsite } from "./test-website.js";
 const { suggestAfterRefusal } = await import("../worker/src/doors/background-door.js");
 
 const ORIGIN = "https://inter-account-agents.example.com";
+const SITE = { origin: ORIGIN, release: "0123456789ab" };
 const TASK = {
   fireUrl: "https://api.anthropic.com/v1/claude_code/routines/trig_1/fire",
   key: "example-token-value",
@@ -162,19 +164,19 @@ test("every setup step says what to do, and links only to Claude or this server"
     "fix_token",
     "fix_task",
   ])) {
-    const guide = describeSetupStep(step, ORIGIN);
+    const guide = describeSetupStep(step, SITE);
     assert.ok(guide !== null && guide.instructions.length > 0, step);
     assert.ok(guide.link !== undefined || guide.form !== undefined, `${step} has no way on`);
     const { origin } = new URL(guide.link?.href ?? "/setup", ORIGIN);
     assert.ok([ORIGIN, "https://claude.ai"].includes(origin), step);
   }
-  const link = new URL(describeSetupStep("connect_background", ORIGIN)?.link?.href ?? "");
+  const link = new URL(describeSetupStep("connect_background", SITE)?.link?.href ?? "");
   assert.equal(link.searchParams.get("connectorUrl"), `${ORIGIN}/background/mcp`);
 });
 
 test("a Claude helping with setup hears what to try when someone gets stuck", () => {
   const server = createTestServer();
-  const setup = describeSetup(server.run(server.ada, "chat", "readOverview"), ORIGIN);
+  const setup = describeSetup(server.run(server.ada, "chat", "readOverview"), SITE);
   assert.match(
     setup?.instructions.join(" ") ?? "",
     /select \*\*Add\*\*[^]*select \*\*Connect\*\*[^]*Select \*\*Allow\*\*[^]*If no pop-up opens/,
@@ -257,7 +259,7 @@ test("what an earlier version kept for alerts is deleted, and that version can s
 
 test("setup says why there are two connectors, at both of them", () => {
   const [first, second] = /** @type {const} */ (["connect_chat", "connect_background"]).map(
-    (step) => describeSetupStep(step, ORIGIN)?.instructions.join(" ") ?? "",
+    (step) => describeSetupStep(step, SITE)?.instructions.join(" ") ?? "",
   );
   assert.match(first, /two connectors, because they can do different things/);
   assert.match(first, /can only take its turn in one conversation at a time/);
@@ -277,8 +279,29 @@ test("the setup page loads again by itself only while the next step happens some
 });
 
 test("making the task starts with a session that has the message filled in", async () => {
-  const guide = describeSetupStep("save_task", ORIGIN);
+  const guide = describeSetupStep("save_task", SITE);
   const link = guide?.request?.link.href ?? "";
   assert.ok(link.startsWith("https://claude.ai/code/new?q=Set%20me%20up%20on"), link);
   assert.equal(new URL(link).searchParams.get("q"), guide?.request?.text);
+});
+
+test("the guide Claude is sent to is the one from the version the server runs", async () => {
+  const { env, ada, browse, server } = createTestWebsite();
+  env.VERSION.tag = SITE.release;
+  const guide = `${REPOSITORY}/blob/${SITE.release}/docs/join.md`;
+  const joining = await (await browse(ada, "/people")).text();
+  assert.ok(joining.includes(guide));
+  for (const door of /** @type {const} */ (["chat", "background"])) {
+    server.run(server.ada, "page", "saveConnection", { door });
+  }
+  for (const path of ["/", "/setup"]) {
+    const page = await (await browse(ada, path)).text();
+    assert.ok(page.includes(guide), path);
+    assert.doesNotMatch(page, /blob\/main/, path);
+  }
+  assert.match(
+    describeSetupStep("fix_task", { ...SITE, release: "local" })?.request?.text ?? "",
+    /blob\/main\/docs\/join\.md/,
+    "a build that names no public commit",
+  );
 });

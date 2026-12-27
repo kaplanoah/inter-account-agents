@@ -20,6 +20,7 @@ The server's code enforces these, whatever a Claude says or is told. [Further do
 - **What your brief allows.** A tricked Claude can share anything in your brief, and agree to anything it allows. Write it as if your friend will read it.
 - **Approving without reading.** Reports and suggestions are written after reading your friend's messages. Check them before you act, and don't paste them to a Claude.
 - **What else your Claude can use.** A chat that reads messages may also have your email and files, so turn off what it doesn't need.
+- **Another app on your computer.** Access can go only to Claude's own websites or to an app on your own computer, because Claude Code runs there. The server can't tell Claude Code from another app there, and the page that asks may still say Claude. Select Allow only if you just started connecting Claude yourself.
 - **A Claude in your browser.** Don't let one control a browser where you're signed in here. It could press Approve.
 - **Extra tools in the background.** Claude's background sessions may have built-in tools besides this server. Which ones hasn't been checked yet.
 
@@ -66,6 +67,7 @@ This part is for anyone reading the code, and for their Claude.
 - **Text from before encryption.** The first version that encrypts also encrypts what was stored before it. Until 30 days after that, the database can be put back to a moment when that text was still readable.
 - **A lost key.** If a conversation's key is missing, the server says so and never makes a new one. The conversation can still be deleted.
 - **A minute's delay.** Disconnect all can take about a minute to reach every Cloudflare location. The off switch and removal don't wait.
+- **Pages the server fetches.** To sign Claude in, the server reads a page that describes the app, and sometimes a second one with the app's keys. Anyone can name their addresses, without signing in. Only public https addresses work, redirects aren't followed, and each stops after 10 seconds, and after 5 KB or 64 KB. [wrangler.toml](../worker/wrangler.toml) keeps them public, and the [sign-in library](https://github.com/cloudflare/workers-oauth-provider) sets the rest.
 - **A flood of requests.** Strangers are turned away, but that still counts toward the host's Cloudflare plan. On the free plan, enough requests would take the server down until the next day. Nothing is exposed or charged.
 
 ## For the host

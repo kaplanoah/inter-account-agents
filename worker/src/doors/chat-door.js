@@ -6,6 +6,7 @@ import { RuleError } from "../core/rule-error.js";
 import { askStore, openStore } from "../env.js";
 import { findGitHubAccount } from "../github-sign-in.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
+import { MAX_TOOL_CALL_BYTES } from "./limits.js";
 import { registerActionTools } from "./action-tools.js";
 import { describeSetup, suggestAfterOverview } from "./next-steps.js";
 import {
@@ -97,7 +98,7 @@ function createChatServer(door) {
         const overview = await askStore(env, actor, "readOverview");
         return answerTool({
           next: suggestAfterOverview(overview, origin),
-          setup: describeSetup(overview, origin),
+          setup: describeSetup(overview, { origin, release: env.VERSION.tag }),
           privacy: privacyNotice,
           about_untrusted_text: UNTRUSTED_NOTICE,
           you: overview.you.name,
@@ -312,5 +313,7 @@ export async function answerChatDoor(request, env, { personId }, fetcher = fetch
     lifeDays: await openStore(env).readLifeDays(),
     fetcher,
   };
-  return createMcpHandler(() => createChatServer(door)).fetch(request);
+  return createMcpHandler(() => createChatServer(door), {
+    maxRequestBodySize: MAX_TOOL_CALL_BYTES,
+  }).fetch(request);
 }

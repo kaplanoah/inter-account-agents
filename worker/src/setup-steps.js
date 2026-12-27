@@ -1,4 +1,4 @@
-import { REPOSITORY } from "./repository.js";
+import { linkToFile } from "./repository.js";
 import { writeSessionLink } from "./session-link.js";
 
 /**
@@ -8,27 +8,28 @@ import { writeSessionLink } from "./session-link.js";
  * `request` is a message for Claude, and `link` opens it.
  * @typedef {import("./core/setup.js").SetupStep} SetupStep
  * @typedef {{ label: string, href: string }} Link
+ * @typedef {{ origin: string, release: string }} Site The server's address, and the version it runs.
  * @typedef {{ number: number, title: string, instructions: string[], steps?: string[], ifStuck?: string[], request?: { text: string, link: Link }, link?: Link, copy?: { label: string, text: string }[], form?: "save_task" | "test_task" }} StepGuide
  */
 
-const JOIN_GUIDE = `${REPOSITORY}/blob/main/docs/join.md`;
 const TASKS_PAGE = "https://claude.ai/code/routines";
 
 export const SETUP_STEP_COUNT = 5;
 
 /**
- * What someone pastes into Claude to be set up, or to carry on where they left off.
- * @param {string} origin
+ * What someone pastes into Claude to be set up, or to carry on where they left off. The guide is the
+ * one from the version this server runs, so Claude follows only what was deployed and checked.
+ * @param {Site} site
  */
-export const writeSetupRequest = (origin) =>
-  `Set me up on Inter-Account Agents. Follow ${JOIN_GUIDE} one step at a time. The server is ${origin}.`;
+export const writeSetupRequest = ({ origin, release }) =>
+  `Set me up on Inter-Account Agents. Follow ${linkToFile("docs/join.md", release)} one step at a time. The server is ${origin}.`;
 
-/** @param {string} origin */
-export const guideSetupRequest = (origin) => ({
-  text: writeSetupRequest(origin),
+/** @param {Site} site */
+export const guideSetupRequest = (site) => ({
+  text: writeSetupRequest(site),
   link: {
     label: "Open Claude with this message",
-    href: writeSessionLink(writeSetupRequest(origin)),
+    href: writeSessionLink(writeSetupRequest(site)),
   },
 });
 
@@ -83,9 +84,9 @@ const TRIGGER_STEPS = [
   "Select **Save** on the setup page.",
 ];
 
-/** @type {Record<Exclude<SetupStep, "done">, (origin: string) => StepGuide>} */
+/** @type {Record<Exclude<SetupStep, "done">, (site: Site) => StepGuide>} */
 const GUIDES = {
-  connect_chat: (origin) => ({
+  connect_chat: ({ origin }) => ({
     number: 2,
     title: "Connect your Claude",
     instructions: [
@@ -94,7 +95,7 @@ const GUIDES = {
     ],
     ...guideConnector("Inter-Account Agents", `${origin}/mcp`),
   }),
-  connect_background: (origin) => ({
+  connect_background: ({ origin }) => ({
     number: 3,
     title: "Connect your background Claude",
     instructions: [
@@ -103,7 +104,7 @@ const GUIDES = {
     ],
     ...guideConnector("Inter-Account Agents background", `${origin}/background/mcp`),
   }),
-  save_task: (origin) => ({
+  save_task: (site) => ({
     number: 4,
     title: "Make the background task",
     instructions: [
@@ -113,7 +114,7 @@ const GUIDES = {
       "Select **Open Claude with this message**, and send it. Use a new session, not one inside a project. Claude makes the task, and says when it's there.",
       ...TRIGGER_STEPS,
     ],
-    request: guideSetupRequest(origin),
+    request: guideSetupRequest(site),
     link: TASKS_LINK,
     form: "save_task",
   }),
@@ -151,7 +152,7 @@ const GUIDES = {
     link: TASKS_LINK,
     form: "save_task",
   }),
-  fix_task: (origin) => ({
+  fix_task: (site) => ({
     number: 5,
     title: "Fix the background task",
     instructions: ["The task started, but its Claude never reported back."],
@@ -163,7 +164,7 @@ const GUIDES = {
     ifStuck: [
       `To check the task yourself, open the task at ${TASKS_PAGE}. It needs one connector, Inter-Account Agents background, still connected. Its prompt must be exactly the one in the guide. Its latest run shows what went wrong.`,
     ],
-    request: guideSetupRequest(origin),
+    request: guideSetupRequest(site),
     link: TASKS_LINK,
     form: "test_task",
   }),
@@ -171,10 +172,10 @@ const GUIDES = {
 
 /**
  * @param {SetupStep} step
- * @param {string} origin
+ * @param {Site} site
  * @returns {StepGuide | null} Null once setup is done.
  */
-export const describeSetupStep = (step, origin) => (step === "done" ? null : GUIDES[step](origin));
+export const describeSetupStep = (step, site) => (step === "done" ? null : GUIDES[step](site));
 
 /**
  * Whether a step ends somewhere other than on the setup page. The rest have a form there, and

@@ -18,6 +18,8 @@ import {
   writeSetupPage,
   writeWelcomePage,
 } from "./pages/pages.js";
+import { logProblem } from "./problem-log.js";
+import { readBody } from "./request-body.js";
 import { answerPublicFile, answerHtml, answerJson, answerText, redirectTo } from "./responses.js";
 import { isWaitingElsewhere } from "./setup-steps.js";
 import {
@@ -29,6 +31,7 @@ import {
 } from "./sign-in.js";
 
 const MAX_FORM_BYTES = 64 * 1024;
+const TOO_LARGE = "Send at most 64 KB.";
 
 /**
  * @typedef {import("./env.js").Env} Env
@@ -46,21 +49,37 @@ const MAX_FORM_BYTES = 64 * 1024;
 export async function answerRequest(request, env, surroundings) {
   const refusal = refusePlainHttp(request);
   if (refusal !== null) return refusal;
-  const { pathname } = new URL(request.url);
-  if (pathname === "/health") return answerHealth(request, env);
-  if (pathname === "/oauth/token" || pathname.startsWith("/.well-known/")) {
-    return answerDiscoveryOrToken(request, env, surroundings.executionContext);
-  }
-  for (const name of /** @type {const} */ (["chat", "background"])) {
-    if (pathname === DOORS[name].path) {
-      return answerDoor(name, request, env, surroundings.executionContext);
-    }
+  try {
+    const answer = await answerApp(request, env, surroundings.executionContext);
+    if (answer !== null) return answer;
+  } catch (error) {
+    logProblem("Answering an app failed", error);
+    return answerText("The server hit a problem it didn't expect. Try again in a minute.", 500);
   }
   try {
     return await answerWebsite(request, env, surroundings);
   } catch (error) {
     return answerProblem(error);
   }
+}
+
+/**
+ * Answers the addresses that apps use, or gives null for one of the website's.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {any} executionContext
+ */
+async function answerApp(request, env, executionContext) {
+  const { pathname } = new URL(request.url);
+  if (pathname === "/health") return answerHealth(request, env);
+  if (pathname === "/oauth/token") return answerToken(request, env, executionContext);
+  if (pathname.startsWith("/.well-known/")) {
+    return answerDiscovery(request, env, executionContext);
+  }
+  const name = /** @type {const} */ (["chat", "background"]).find(
+    (door) => pathname === DOORS[door].path,
+  );
+  return name === undefined ? null : answerDoor(name, request, env, executionContext);
 }
 
 /** Where each problem is put right, when that isn't the front page. @type {Record<string, { label: string, href: string }>} */
@@ -99,7 +118,7 @@ function answerProblem(error) {
     const status = code === "not_found" ? 404 : 400;
     return answerHtml(writeProblemPage("That didn't work", { message, next, link }), { status });
   }
-  console.error(error);
+  logProblem("Answering a page failed", error);
   const page = writeProblemPage("Something broke", {
     message: "The server hit a problem it didn't expect. It isn't something you did.",
     next: "Try again in a minute. If it keeps happening, tell the person who runs this server.",
@@ -172,13 +191,26 @@ const readTimeZone = (request) =>
   /** @type {{ cf?: { timezone?: string } }} */ (request).cf?.timezone ?? "UTC";
 
 /**
+ * Gives an app its token. Anyone can call this, and the sign-in library reads a body of any size.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {any} executionContext
+ */
+async function answerToken(request, env, executionContext) {
+  if (request.method !== "POST") return answerOAuth(request, env, executionContext);
+  const body = await readBody(request, MAX_FORM_BYTES);
+  if (body === null) return answerText(TOO_LARGE, 413);
+  return answerOAuth(new Request(request, { body }), env, executionContext);
+}
+
+/**
  * Each door publishes how to sign in to it; everything else about signing in is the authorization
  * server's.
  * @param {Request} request
  * @param {Env} env
  * @param {any} executionContext
  */
-function answerDiscoveryOrToken(request, env, executionContext) {
+function answerDiscovery(request, env, executionContext) {
   const { pathname } = new URL(request.url);
   for (const name of /** @type {const} */ (["chat", "background"])) {
     if (pathname === `/.well-known/oauth-protected-resource${DOORS[name].path}`) {
@@ -193,6 +225,16 @@ const DOCUMENTS = new Map([
   ["/privacy", "docs/privacy.md"],
   ["/security", "docs/security.md"],
 ]);
+
+/**
+ * @param {Request} request
+ * @param {Env} env
+ * @returns {import("./setup-steps.js").Site}
+ */
+const describeSite = (request, env) => ({
+  origin: new URL(request.url).origin,
+  release: env.VERSION.tag,
+});
 
 /**
  * @param {Request} request
@@ -271,10 +313,13 @@ async function answerSetup(request, env, person) {
   const overview = await askStore(env, { personId: person.id, via: "page" }, "readOverview");
   const isChecking = isWaitingElsewhere(overview.setupStep) && searchParams.get("check") !== "off";
   const writeTime = makeTimeWriter(readTimeZone(request));
-  return answerHtml(writeSetupPage(overview, { origin, writeTime, isChecking }), {
-    script: `${origin}${COPY_SCRIPT_PATH}`,
-    ...(isChecking && { refresh: { seconds: SETUP_CHECK_SECONDS } }),
-  });
+  return answerHtml(
+    writeSetupPage(overview, { site: describeSite(request, env), writeTime, isChecking }),
+    {
+      script: `${origin}${COPY_SCRIPT_PATH}`,
+      ...(isChecking && { refresh: { seconds: SETUP_CHECK_SECONDS } }),
+    },
+  );
 }
 
 /**
@@ -285,6 +330,7 @@ async function answerSetup(request, env, person) {
 async function writeMemberPage(request, env, person) {
   const { pathname, origin } = new URL(request.url);
   const actor = { personId: person.id, via: /** @type {const} */ ("page") };
+  const site = describeSite(request, env);
   const writeTime = makeTimeWriter(readTimeZone(request));
   const [, section, id, ...rest] = pathname.split("/");
   if (rest.length > 0) return null;
@@ -308,13 +354,13 @@ async function writeMemberPage(request, env, person) {
   if (section === "people") {
     const people = await askStore(env, actor, "listEveryone");
     const { isServerPaused, lifeDays } = await askStore(env, actor, "readOverview");
-    return writePeoplePage(people, person, { isServerPaused, lifeDays, origin });
+    return writePeoplePage(people, person, { isServerPaused, lifeDays, site });
   }
   if (section === "settings") {
     return writeSettingsPage(await askStore(env, actor, "readOverview"), origin);
   }
   return section === ""
-    ? writeHomePage(await askStore(env, actor, "readOverview"), origin, writeTime)
+    ? writeHomePage(await askStore(env, actor, "readOverview"), site, writeTime)
     : null;
 }
 
@@ -363,12 +409,13 @@ async function readForm(request) {
       "Reload the page and try again.",
     );
   }
-  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_FORM_BYTES) {
+  const body = await readBody(request, MAX_FORM_BYTES);
+  if (body === null) {
     throw new RuleError(
       "bad_form",
       "That form is too large.",
       "Shorten the text and send it again.",
     );
   }
-  return request.formData();
+  return new URLSearchParams(body);
 }

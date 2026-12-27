@@ -23,7 +23,10 @@ export default [
   {
     files: ["worker/**/*.js"],
     languageOptions: { globals: { ...globals.serviceworker } },
+    // Friends can read the live logs, so only worker/src/problem-log.js writes to them.
+    rules: { "no-console": "error" },
   },
+  { files: ["worker/src/problem-log.js"], rules: { "no-console": "off" } },
   {
     files: ["worker/src/pages/copy-button/*.js"],
     languageOptions: { sourceType: "script", globals: { ...globals.browser } },

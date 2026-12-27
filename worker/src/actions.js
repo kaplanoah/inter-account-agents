@@ -171,13 +171,13 @@ const ACTIONS = {
  * Does what a signed-in person's button asks, and gives what to show next. Null means there is no
  * such button.
  * @param {string} name
- * @param {FormData} form
+ * @param {URLSearchParams} form
  * @param {{ env: import("./env.js").Env, origin: string, person: import("./core/people.js").Person, fetcher: typeof fetch }} request
  */
 export async function runAction(name, form, { env, origin, person, fetcher }) {
   const readField = (/** @type {string} */ field) => {
     const value = form.get(field);
-    if (typeof value !== "string") {
+    if (value === null) {
       throw new RuleError(
         "missing_field",
         `The ${field} is missing.`,

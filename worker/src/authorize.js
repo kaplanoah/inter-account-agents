@@ -5,7 +5,11 @@ import { askStore, openStore } from "./env.js";
 import { writeAllowedPage, writeConsentPage, writeProblemPage } from "./pages/pages.js";
 import { answerHtml } from "./responses.js";
 
-/** Where Claude's apps ask for access to be sent. Nothing else can be let in, even by mistake. */
+/**
+ * Where Claude's own websites ask for access to be sent. Claude Code runs on the person's computer
+ * and has it sent there, so an app on that computer is let through to the question too. No other
+ * website is, even by mistake.
+ */
 const CLAUDE_ORIGINS = ["https://claude.ai", "https://claude.com"];
 
 const START_AGAIN =
@@ -29,7 +33,7 @@ export function showConsent(request, env, person) {
     if (doorName === null || !isAllowedClient(client)) {
       throw new RuleError(
         "unknown_app",
-        "Only Claude can be connected to this server.",
+        "Only Claude, or an app on your own computer such as Claude Code, can be connected to this server.",
         "Add this server as a custom connector in Claude, and connect from there.",
       );
     }
@@ -51,7 +55,7 @@ function isAllowedClient({ redirectUri, redirectIsLoopback }) {
 
 /**
  * @param {Request} request
- * @param {FormData} form
+ * @param {URLSearchParams} form
  * @param {Env} env
  * @param {import("./core/people.js").Person} person
  */

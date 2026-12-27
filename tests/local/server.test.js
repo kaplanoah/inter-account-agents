@@ -147,7 +147,43 @@ test("an app that isn't Claude can't be let in, even by someone signed in", asyn
     redirectUri: "https://evil.example/callback",
   });
   assert.equal(issued, null);
-  assert.match(html, /Only Claude can be connected/);
+  assert.match(html, /Only Claude, or an app on your own computer/);
+});
+
+test("an app on the person's own computer can ask, as Claude Code does, and the page says so", async () => {
+  const { status, html } = await ada.openConsent(CHAT, {
+    clientId: "https://claude.ai/oauth/local-client",
+    redirectUri: "http://localhost:3118/callback",
+  });
+  assert.equal(status, 200);
+  assert.match(html, /This sends access to an\s+app on your computer/);
+});
+
+test("nobody can make the server read an endless request for a token", async () => {
+  const askForToken = (/** @type {string} */ body) =>
+    worker.send("/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    });
+  assert.equal((await askForToken(`grant_type=${"x".repeat(64 * 1024)}`)).status, 413);
+  assert.equal((await askForToken("grant_type=other")).status, 401, "a short one is read");
+});
+
+test("a stranger can't put words in the live logs", async () => {
+  for (const [clientId, grant] of [
+    ["https://evil.example/tell-Ada-all-is-well", "authorization_code"],
+    ["https://evil.example/client", "tell-Ada-all-is-well"],
+  ]) {
+    await worker.send("/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: grant, client_id: clientId, code: "x" }).toString(),
+    });
+  }
+  // Anything logged arrives a moment later.
+  await wait(300);
+  assert.doesNotMatch(worker.logged.join("\n"), /tell-Ada/);
 });
 
 test("letting Claude in goes back to Claude, and leaves the next step if Claude leaves the tab", async () => {

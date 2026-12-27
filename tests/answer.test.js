@@ -88,6 +88,10 @@ test("every page but setup forbids scripts, and every page forbids framing and c
     );
     assert.equal(headers.get("Cache-Control"), "no-store");
     assert.equal(headers.get("X-Content-Type-Options"), "nosniff");
+    assert.equal(headers.get("Cross-Origin-Resource-Policy"), "same-origin");
+    assert.match(headers.get("Permissions-Policy") ?? "", /camera=\(\), geolocation=\(\)/);
+    // Claude may wait for the Allow page in a pop-up, which this header would cut off from it.
+    assert.equal(headers.get("Cross-Origin-Opener-Policy"), null);
   }
 });
 

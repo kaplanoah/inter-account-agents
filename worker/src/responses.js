@@ -3,10 +3,15 @@
  * no page can frame an answer, and an answer can't load or run anything. Other websites never learn
  * an address here. `no-referrer` would do that too, but it makes browsers hide where a form came
  * from, which `answerForm` checks.
+ *
+ * Cross-Origin-Opener-Policy is left out on purpose. Claude may open `/authorize` in a pop-up and
+ * wait for it to come back, and that header would cut the pop-up off from Claude's page for good.
  */
 const SAFE_HEADERS = {
   "Cache-Control": "no-store",
   "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  "Permissions-Policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
   "Referrer-Policy": "same-origin",
   "Strict-Transport-Security": "max-age=31536000",
   "X-Content-Type-Options": "nosniff",
@@ -32,6 +37,9 @@ export function answerJson(body, status = 200) {
   return Response.json(body, { status, headers: SAFE_HEADERS });
 }
 
+// Lets an app that lists this server, such as Claude, show its icon.
+const SHOWN_ANYWHERE = { "Cross-Origin-Resource-Policy": "cross-origin" };
+
 /** @type {Record<string, Record<string, string>>} */
 const PUBLIC_FILE_HEADERS = {
   woff2: {
@@ -41,14 +49,19 @@ const PUBLIC_FILE_HEADERS = {
   // Not kept, so that a page never runs an older version of it.
   js: { "Content-Type": "text/javascript; charset=utf-8" },
   svg: {
+    ...SHOWN_ANYWHERE,
     "Content-Type": "image/svg+xml",
     "Cache-Control": "public, max-age=86400",
     // The icon's own style turns it light in dark mode.
     "Content-Security-Policy":
       "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
   },
-  ico: { "Content-Type": "image/x-icon", "Cache-Control": "public, max-age=86400" },
-  png: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" },
+  ico: {
+    ...SHOWN_ANYWHERE,
+    "Content-Type": "image/x-icon",
+    "Cache-Control": "public, max-age=86400",
+  },
+  png: { ...SHOWN_ANYWHERE, "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" },
 };
 
 /**

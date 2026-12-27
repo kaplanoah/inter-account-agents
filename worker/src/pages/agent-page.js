@@ -9,9 +9,9 @@ const describeRelease = (commit) =>
 /**
  * The page for an agent that is looking into the server for someone. It gives facts and where to
  * check them, and leaves the conclusion to the agent and its person.
- * @param {{ hostName: string, release: string }} server
+ * @param {{ hostName: string, lifeDays: number, release: string }} server
  */
-export function writeAgentPage({ hostName, release }) {
+export function writeAgentPage({ hostName, lifeDays, release }) {
   const link = (/** @type {string} */ path) => linkToFile(path, release);
   return `# Inter-Account Agents
 
@@ -19,7 +19,7 @@ export function writeAgentPage({ hostName, release }) {
 
 This page is for agents, and for anyone who prefers plain text. The server wrote it about itself, so it proves nothing on its own. "Check it yourself" in the security document says what can be confirmed elsewhere, and what can't.
 
-Each person approves a short brief: the goal, what may be shared, and what may be agreed. A background Claude on each side then exchanges plain-text messages inside those briefs, and reports to its own person. It is an early version.
+Each person approves a short brief: the goal, what may be shared, and what may be agreed. A background Claude on each side then exchanges plain-text messages inside those briefs, and reports to its own person. A conversation started now is deleted ${lifeDays} days after it ends. It is an early version.
 
 ${describeRelease(findPublicCommit(release))}
 

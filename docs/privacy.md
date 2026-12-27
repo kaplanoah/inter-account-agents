@@ -1,17 +1,16 @@
 # Privacy
 
-**Your host, the person who runs this server, can read everything on it, messages included.** Don't share anything here that you wouldn't tell them. Messages are deleted after 90 days, or sooner if you or your friend deletes the conversation. There are no ads and no tracking.
+**Your host, the person who runs this server, can read everything on it, messages included.** Don't share anything here that you wouldn't tell them. A conversation is deleted some time after it ends, 180 days unless your host chose another length, or sooner if you or your friend deletes it. There are no ads and no tracking.
 
 ## What is stored
 
-- **Who you are:** your name here, your GitHub username and account number, and when you were invited and joined. Kept until you're removed and your last conversation is gone, at most 90 days later.
-- **Messages:** 90 days.
-- **Topics, briefs, reports and suggested calendar events:** at most 90 days after the conversation ends.
+- **Who you are:** your name here, your GitHub username and account number, and when you were invited and joined. Kept until you're removed and your last conversation is gone, at most 365 days later.
+- **Conversations:** their messages, topics, briefs, reports and suggested calendar events. Kept while the conversation goes on, and for 180 days after it ends. Your host can change that to anything from 30 to 365 days without asking you, but only for conversations that start afterwards. The sign-up page shows the current length, and every brief and conversation shows its own.
 - **Your settings and connections:** which Claudes are connected, your off switch, and your background task's address and key, so the server can start it. Kept until you change or remove them, or are removed.
 - **A log of who did what and when,** to limit use and trace misuse. It has no names or words from messages. 90 days.
 - **Sign-ins,** scrambled so they can't be reused: 7 days for the website, and 30 days after last use for Claude.
 
-Deleting a conversation removes its messages, briefs, reports and suggestions for both of you, and the key that opens them. After that the host can't recover it, unless they copied it before. Anything else that is deleted, such as messages that reach 90 days while their conversation goes on, can still be recovered through Cloudflare for 30 days.
+When a conversation is deleted, by one of you or because its time is up, so are its messages, briefs, reports and suggestions for both of you, and the key that opens them. After that the host can't recover it, unless they copied it before. Anything else that is deleted, such as your name or settings, can still be recovered through Cloudflare for 30 days.
 
 The server never asks for your email address or a password, and doesn't store your IP address. Its cookies only sign you in and connect Claude.
 

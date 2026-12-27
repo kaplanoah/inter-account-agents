@@ -4,6 +4,7 @@ import { findConversationState, findOpenAction, findResumeTime } from "./convers
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { findParticipant, listOtherParticipants, requireConversation } from "./membership.js";
+import { findConversationLife } from "./retention.js";
 import { refuseOverConversation } from "./rule-error.js";
 import { queueWakeup } from "./wakeups.js";
 
@@ -245,6 +246,7 @@ function describeConversation(context, actor, conversation) {
     resumesAt: findResumeTime(context, id, actor.personId),
     openActionId: findOpenAction(context, id, actor.personId)?.id ?? null,
     unreadCount: /** @type {number} */ (unread),
+    lifeDays: findConversationLife(context, id),
   };
 }
 

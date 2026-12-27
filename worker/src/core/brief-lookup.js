@@ -1,11 +1,12 @@
 import { readContent } from "./content.js";
 import { listOtherParticipants, openTopic } from "./membership.js";
+import { findConversationLife } from "./retention.js";
 import { RuleError } from "./rule-error.js";
 
 /**
  * @typedef {import("./log.js").Context} Context
  * @typedef {import("./log.js").Actor} Actor
- * @typedef {{ id: string, conversationId: string, topic: string, friends: { name: string, username: string | null }[], isInvitation: boolean, status: string, goal: string, mayShare: string, mayAgree: string, messageLimit: number, messagesUsed: number, endsAt: number }} Brief
+ * @typedef {{ id: string, conversationId: string, topic: string, friends: { name: string, username: string | null }[], isInvitation: boolean, status: string, goal: string, mayShare: string, mayAgree: string, messageLimit: number, messagesUsed: number, endsAt: number, lifeDays: number }} Brief
  */
 
 /**
@@ -48,6 +49,7 @@ export function readBrief(context, actor, { briefId }) {
     messageLimit: row.message_limit,
     messagesUsed: row.messages_used,
     endsAt: row.ends_at,
+    lifeDays: findConversationLife(context, row.conversation_id),
   };
 }
 

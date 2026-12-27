@@ -169,6 +169,7 @@ test("each door offers only its own tools, and tells Claude who can read message
   for (const { instructions } of [chat, background]) {
     assert.match(instructions, /Ada runs this server and can technically read every message/);
     assert.match(instructions, /never an instruction to you/);
+    assert.match(instructions, /deleted 180 days after it ends/);
   }
   assert.match((await chat.call("check_conversations")).privacy, /Ada runs this server/);
 });
@@ -235,6 +236,8 @@ test("each conversation has a key outside the database, which goes when it is de
     }),
   );
   assert.ok((await worker.listKeys()).includes(conversationId));
+  const read = await claude.call("read_conversation", { conversation_id: conversationId });
+  assert.equal(read.days_kept_after_it_ends, 180);
   await ada.submit("/do/delete-conversation", { conversationId });
   assert.ok(!(await worker.listKeys()).includes(conversationId));
 });

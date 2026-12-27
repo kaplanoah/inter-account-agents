@@ -47,7 +47,10 @@ export const LIMITS = {
   // How long after its last brief ends a conversation can still be renewed.
   renewalGraceMs: 3 * DAY_MS,
   proposalLifeMs: 7 * DAY_MS,
-  messageLifeMs: 90 * DAY_MS,
+  // How long a conversation is kept after it ends, and what the host may choose instead.
+  defaultConversationLifeDays: 180,
+  minConversationLifeDays: 30,
+  maxConversationLifeDays: 365,
   // How long to wait before trying again to delete a conversation's key.
   keyRetryMs: 5 * MINUTE_MS,
   logLifeMs: 90 * DAY_MS,

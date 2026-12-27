@@ -10,6 +10,7 @@ import {
 import { endWebSession, findWebSession, startWebSession } from "../worker/src/core/web-sessions.js";
 import { runOperation } from "../worker/src/operations.js";
 import { createFakeKeyNamespace } from "./fake-key-namespace.js";
+import { readLifeDays } from "../worker/src/core/retention.js";
 import { createTestServer } from "./test-server.js";
 
 export const { answerRequest } = await import("../worker/src/answer.js");
@@ -45,6 +46,7 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
     findWebSession: async (token) => findWebSession(context, token),
     endWebSession: async (token) => endWebSession(context, token),
     readHostName: async () => readHostName(context),
+    readLifeDays: async () => readLifeDays(context),
   };
   /** @type {import("../worker/src/env.js").Env} */
   const env = {

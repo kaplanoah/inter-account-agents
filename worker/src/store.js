@@ -7,6 +7,7 @@ import {
   readHostName,
   saveUsername,
 } from "./core/people.js";
+import { readLifeDays } from "./core/retention.js";
 import { createTables } from "./core/schema.js";
 import { claimWakeups, failWakeup, finishWakeup, postponeWakeup } from "./core/wakeups.js";
 import { endWebSession, findWebSession, startWebSession } from "./core/web-sessions.js";
@@ -212,5 +213,9 @@ export class ServerStore extends DurableObject {
 
   readHostName() {
     return readHostName(this.#open());
+  }
+
+  readLifeDays() {
+    return readLifeDays(this.#open());
   }
 }

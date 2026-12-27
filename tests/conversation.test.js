@@ -289,22 +289,6 @@ test("deleting a conversation removes its words everywhere but keeps that it hap
   assert.ok(server.listActions().includes("delete_conversation"));
 });
 
-test("messages are deleted after 90 days, and an ended conversation with them", () => {
-  const { server, ada, sam } = createPair();
-  const conversationId = server.openConversation(ada, sam);
-  server.run(ada, "chat", "sendMessage", { conversationId, text: "Hello" });
-  server.run(ada, "chat", "stopConversation", { conversationId });
-  server.run(sam, "chat", "stopConversation", { conversationId });
-  server.passTime(90 * DAY_MS - 1);
-  tidyUp(server.context);
-  assert.equal(server.sql.exec("SELECT * FROM messages").toArray().length, 1);
-  server.passTime(1);
-  tidyUp(server.context);
-  for (const table of ["messages", "briefs", "participants", "conversations"]) {
-    assert.deepEqual(server.sql.exec(`SELECT * FROM ${table}`).toArray(), [], table);
-  }
-});
-
 test("the log says who did what and how, and never holds any words", () => {
   const { server, ada, sam } = createPair();
   const conversationId = server.openConversation(ada, sam);

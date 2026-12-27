@@ -33,7 +33,7 @@ If they'd rather use a computer, tell them to open claude.ai/code there and past
 
 First tell them, and go on once they say yes:
 
-- The friend who runs the server can technically read every message, brief and report on it. Messages are deleted after 90 days.
+- The friend who runs the server can technically read every message, brief and report on it. A conversation is deleted some time after it ends, 180 days unless the friend chose another length, or sooner if either person deletes it. The page they accept shows the current length.
 - A background Claude will talk with the friend's Claude without asking about each message. It knows only the brief they approved and that conversation. Through this server it can't reach their files, email, calendar or other chats.
 - It uses their Claude plan. Each time the friend's side answers, a short session may start, at most 20 a day. If their plan runs out of usage, the conversation waits and goes on by itself later.
 - They can stop it at any time with the off switch at `SERVER`.

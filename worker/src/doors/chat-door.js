@@ -21,7 +21,7 @@ import {
 
 /**
  * @typedef {import("../env.js").Env} Env
- * @typedef {{ env: Env, personId: string, origin: string, hostName: string, fetcher: typeof fetch }} ChatDoor
+ * @typedef {{ env: Env, personId: string, origin: string, hostName: string, lifeDays: number, fetcher: typeof fetch }} ChatDoor
  */
 
 /**
@@ -35,6 +35,7 @@ const askForApproval = (brief, origin) =>
     approved: false,
     next: "Only your person can approve this brief, on the website. Show them what it says, check that the GitHub username is their friend's, and give them this link. Once they say they approved it, call check_conversations.",
     approval_link: `${origin}/briefs/${brief.id}`,
+    days_kept_after_it_ends: brief.lifeDays,
     brief: {
       with: brief.friends.map(({ name, username }) => ({ name, github_username: username })),
       ...describeTopic(brief.topic, brief.isInvitation),
@@ -65,9 +66,9 @@ async function findFriendAccount({ env, personId, hostName, fetcher }, username)
  * @param {ChatDoor} door
  */
 function createChatServer(door) {
-  const { env, personId, origin, hostName } = door;
+  const { env, personId, origin, hostName, lifeDays } = door;
   const actor = { personId, via: /** @type {const} */ ("chat") };
-  const privacyNotice = writePrivacyNotice(hostName);
+  const privacyNotice = writePrivacyNotice(hostName, lifeDays);
   const server = new McpServer(
     { name: "inter-account-agents", title: "Inter-Account Agents", version: "1.0.0" },
     {
@@ -282,6 +283,7 @@ function describeConversation(conversation, origin) {
     status: conversation.status,
     your_side: conversation.yourStatus,
     unread_messages: conversation.unreadCount,
+    days_kept_after_it_ends: conversation.lifeDays,
     ...(conversation.resumesAt !== null && { resumes_at: writeTime(conversation.resumesAt) }),
     ...(conversation.openActionId !== null && {
       action_page: `${origin}/actions/${conversation.openActionId}`,
@@ -307,6 +309,7 @@ export async function answerChatDoor(request, env, { personId }, fetcher = fetch
     personId,
     origin: new URL(request.url).origin,
     hostName: await openStore(env).readHostName(),
+    lifeDays: await openStore(env).readLifeDays(),
     fetcher,
   };
   return createMcpHandler(() => createChatServer(door)).fetch(request);

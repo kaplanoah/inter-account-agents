@@ -15,17 +15,22 @@ import { html, writeAction, writePage } from "./html.js";
  * @typedef {(time: number) => string} WriteTime
  */
 
-/** @param {string} hostName */
-const writePrivacyText = (hostName) =>
+/** @param {{ hostName: string, lifeDays: number }} server */
+const writePrivacyText = ({ hostName, lifeDays }) =>
   html`<p>
       <strong>${hostName} runs this server and can read everything on it</strong>, including your
       messages, briefs and reports. It is encrypted on the way and where it's stored, which keeps
       others out, but not ${hostName}. The friend you talk with can keep what you send.
     </p>
     <p>
-      Leave out passwords, financial and medical details, and confidential work. Messages are
-      deleted after 90 days, or when you or your friend deletes the conversation. A deleted
-      conversation can't be recovered from the server.
+      Leave out passwords, financial and medical details, and confidential work. A conversation
+      started now is deleted ${lifeDays} days after it ends, or when you or your friend deletes it.
+      A deleted conversation can't be recovered from the server.
+    </p>
+    <p>
+      ${hostName} can change that to between ${LIMITS.minConversationLifeDays} and
+      ${LIMITS.maxConversationLifeDays} days without asking, but only for conversations that start
+      afterwards. Every brief and conversation shows its own.
     </p>`;
 
 /** @param {string} hostName */
@@ -71,15 +76,15 @@ export const writeWelcomePage = ({ hostName, release }) =>
 
 /**
  * @param {string} name
- * @param {string} hostName
+ * @param {{ hostName: string, lifeDays: number }} server
  * @param {string} returnTo
  */
-export const writeJoinPage = (name, hostName, returnTo) =>
+export const writeJoinPage = (name, server, returnTo) =>
   writePage(
     `Before you join, ${name}`,
     html`<section>
       <h2>Who can see your messages</h2>
-      ${writePrivacyText(hostName)}
+      ${writePrivacyText(server)}
       <p>
         Your background Claude talks with your friend's Claude on its own, inside a brief you
         approve first. It could be tricked into sharing anything in that brief, so put in only what
@@ -88,6 +93,13 @@ export const writeJoinPage = (name, hostName, returnTo) =>
       ${PRIVACY_LINKS} ${writeAction("accept-privacy", { returnTo }, "I understand, let me in")}
     </section>`,
   );
+
+/** @param {number} lifeDays */
+const writeLife = (lifeDays) =>
+  html`<p class="muted">
+    The conversation is deleted ${lifeDays} days after it ends, or sooner if either of you deletes
+    it.
+  </p>`;
 
 /**
  * Says what went wrong, what to do about it, and gives a button that goes there.
@@ -410,6 +422,7 @@ export function writeBriefPage(brief, person, writeTime) {
                 If you approve, your Claude talks with theirs on its own until this ends. It can't
                 change the brief.
               </p>
+              ${writeLife(brief.lifeDays)}
               <div class="actions">
                 ${writeAction("approve-brief", { briefId: brief.id }, "Approve")}
                 ${writeAction("decline-brief", { briefId: brief.id }, "Decline", "quiet")}
@@ -521,11 +534,13 @@ export function writeConversationPage(conversation, person, writeTime) {
     openActionId,
     brief,
     messages,
+    lifeDays,
   } = conversation;
   const isOver = status === "ended" || yourStatus === "done";
   return writePage(
     topic,
     html`<p class="muted">With ${friendNames.join(", ")} - ${STATUS_WORDS[status]}</p>
+      ${writeLife(lifeDays)}
       <section class="notice">
         <p><strong>Next:</strong> ${CONVERSATION_STEPS[state].person}</p>
         ${resumesAt !== null && html`<p>It is tried again at ${writeTime(resumesAt)}.</p>`}
@@ -693,9 +708,9 @@ export const writeInvitePage = ({ username, name }, host) =>
 /**
  * @param {(Person & { username: string | null })[]} people
  * @param {Person} host
- * @param {{ isServerPaused: boolean, origin: string }} server
+ * @param {{ isServerPaused: boolean, lifeDays: number, origin: string }} server
  */
-export function writePeoplePage(people, host, { isServerPaused, origin }) {
+export function writePeoplePage(people, host, { isServerPaused, lifeDays, origin }) {
   return writePage(
     "People",
     html`<section>
@@ -736,6 +751,28 @@ export function writePeoplePage(people, host, { isServerPaused, origin }) {
               </li>`,
           )}
         </ul>
+      </section>
+      <section>
+        <h2>How long conversations are kept</h2>
+        <p>
+          A change applies to conversations that start after it. The others keep the length they
+          started with.
+        </p>
+        <form method="post" action="/do/set-conversation-life">
+          <label>
+            Days after a conversation ends, ${LIMITS.minConversationLifeDays} to
+            ${LIMITS.maxConversationLifeDays}
+            <input
+              name="days"
+              type="number"
+              min="${LIMITS.minConversationLifeDays}"
+              max="${LIMITS.maxConversationLifeDays}"
+              value="${lifeDays}"
+              required
+            />
+          </label>
+          <button>Save</button>
+        </form>
       </section>
       <section>
         <h2>Off switch for everyone</h2>

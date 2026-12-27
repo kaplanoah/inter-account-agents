@@ -7,6 +7,7 @@ import { openIfEveryoneApproved } from "./conversations.js";
 import { requireConversation } from "./membership.js";
 import { requireFriend } from "./people.js";
 import { checkPlainText, checkWholeNumber } from "./plain-text.js";
+import { saveConversationLife } from "./retention.js";
 import { RuleError, refuseOverConversation } from "./rule-error.js";
 import { forgetUnusedKey } from "./unused-keys.js";
 
@@ -141,6 +142,7 @@ function draftConversation(context, actor, draft) {
     actor.personId,
     now,
   );
+  saveConversationLife(context, id);
   for (const personId of [actor.personId, friendId]) {
     sql.exec(
       "INSERT INTO participants (conversation_id, person_id, status) VALUES (?, ?, 'invited')",

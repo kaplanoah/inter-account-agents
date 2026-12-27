@@ -144,6 +144,10 @@ const ACTIONS = {
     await askStore(env, actor, "setServerPaused", { isPaused: false });
     return "/people";
   },
+  "set-conversation-life": async ({ env, actor, readField }) => {
+    await askStore(env, actor, "setLifeDays", { days: Number(readField("days")) });
+    return "/people";
+  },
   "find-person": async (request) => {
     const { username } = await findFriendAccount(request);
     return { page: writeInvitePage({ username, name: request.readField("name") }, request.person) };

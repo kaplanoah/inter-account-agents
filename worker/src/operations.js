@@ -6,7 +6,13 @@ import {
   readAction,
   startAction,
 } from "./core/agreed-actions.js";
-import { approveBrief, declineBrief, listProposedBriefs, proposeBrief } from "./core/briefs.js";
+import {
+  approveBrief,
+  countNewConversation,
+  declineBrief,
+  listProposedBriefs,
+  proposeBrief,
+} from "./core/briefs.js";
 import { readBrief } from "./core/brief-lookup.js";
 import {
   deleteConversation,
@@ -76,6 +82,7 @@ function readOverview(context, actor) {
 const OPERATIONS = {
   readOverview: { via: ["chat", "page"], run: readOverview },
   countFriendLookup: { via: ["chat"], run: countFriendLookup },
+  countNewConversation: { via: ["chat"], run: countNewConversation },
   proposeBrief: { via: ["chat"], run: proposeBrief },
   readBrief: { via: ["chat", "page"], run: readBrief },
   approveBrief: { via: ["page"], run: approveBrief },
@@ -122,6 +129,15 @@ const OPERATIONS = {
  * @typedef {typeof OPERATIONS} Operations
  * @typedef {keyof Operations} OperationName
  */
+
+/**
+ * What stops things or removes them. It reads nobody's words, so it never waits for a key.
+ * @type {OperationName[]}
+ */
+const KEYLESS = ["pause", "setServerPaused", "deleteConversation", "removePerson"];
+
+/** @param {OperationName} name */
+export const needsKeys = (name) => !KEYLESS.includes(name);
 
 /**
  * @template {OperationName} Name

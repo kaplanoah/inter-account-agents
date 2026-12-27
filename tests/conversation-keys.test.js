@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ConversationKeys } from "../worker/src/conversation-keys.js";
 import { findNextDueTime } from "../worker/src/core/housekeeping.js";
-import { LIMITS } from "../worker/src/core/limits.js";
+import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
 import { deleteUnusedKeys, loadKeys, prepareConversation } from "../worker/src/key-upkeep.js";
+import { needsKeys } from "../worker/src/operations.js";
 import { createFakeKeyNamespace } from "./fake-key-namespace.js";
 import { createTestServer } from "./test-server.js";
 
@@ -101,6 +102,49 @@ test("the key of a conversation that was refused goes again", async () => {
   server.passTime(LIMITS.keyRetryMs);
   await deleteUnusedKeys(server.context, keys);
   assert.equal(namespace.stored.size, 0);
+});
+
+test("only a conversation that may start is counted, before its key is made", () => {
+  const { server, sam } = createKeyedServer();
+  const draft = { friendId: sam, topic: "Dinner", goal: "Pick a time." };
+  const refusals = /** @type {const} */ ([
+    ["unknown_friend", { ...draft, friendId: "nobody" }],
+    ["too_long", { ...draft, topic: "x".repeat(LIMITS.topicLength + 1) }],
+    ["too_long", { ...draft, goal: "x".repeat(LIMITS.briefPartLength + 1) }],
+    ["bad_number", { ...draft, days: LIMITS.maxBriefDays + 1 }],
+  ]);
+  for (const [code, input] of refusals) {
+    assert.equal(server.refuse(server.ada, "chat", "countNewConversation", input), code);
+  }
+  assert.ok(!server.listActions().includes("start_conversation"));
+  for (let count = 0; count < LIMITS.newConversationsPerPersonPerDay; count++) {
+    server.run(server.ada, "chat", "countNewConversation", draft);
+  }
+  assert.equal(
+    server.refuse(server.ada, "chat", "countNewConversation", draft),
+    "too_many_new_conversations",
+  );
+  server.passTime(DAY_MS);
+  server.run(server.ada, "chat", "countNewConversation", draft);
+});
+
+test("nobody gets a key past the limit on open conversations", () => {
+  const { server, sam } = createKeyedServer();
+  for (let count = 0; count < LIMITS.maxOpenConversationsPerPerson; count++) {
+    server.run(server.ada, "chat", "proposeBrief", { friendId: sam, topic: "T", goal: "G" });
+  }
+  const draft = { friendId: sam, topic: "T", goal: "G" };
+  assert.equal(
+    server.refuse(server.ada, "chat", "countNewConversation", draft),
+    "too_many_conversations",
+  );
+});
+
+test("stopping and deleting never wait for a key", () => {
+  for (const name of /** @type {const} */ (["pause", "setServerPaused", "deleteConversation"])) {
+    assert.equal(needsKeys(name), false, name);
+  }
+  assert.equal(needsKeys("readConversation"), true);
 });
 
 test("no conversation starts if its key can't be stored", async () => {

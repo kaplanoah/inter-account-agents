@@ -239,6 +239,18 @@ test("each conversation has a key outside the database, which goes when it is de
   assert.ok(!(await worker.listKeys()).includes(conversationId));
 });
 
+test("a refused proposal stores no key", async () => {
+  const claude = await connectClaude(worker.send, CHAT, tokens.adaChat);
+  const keys = await worker.listKeys();
+  const refused = await claude.call("propose_brief", {
+    friend_id: "nobody",
+    topic: "Hello",
+    goal: "Talk.",
+  });
+  assert.equal(refused.refused, "unknown_friend");
+  assert.deepEqual(await worker.listKeys(), keys);
+});
+
 test("an app that says yes to everything can't approve a brief for its person", async () => {
   let formCount = 0;
   const claude = await connectClaude(worker.send, CHAT, tokens.adaChat, {

@@ -14,7 +14,7 @@ import { ConversationKeys } from "./conversation-keys.js";
 import { sendWakeup } from "./delivery.js";
 import { makeGitHubSignInId } from "./github-sign-in.js";
 import { deleteUnusedKeys, loadKeys, prepareConversation } from "./key-upkeep.js";
-import { runOperation } from "./operations.js";
+import { needsKeys, runOperation } from "./operations.js";
 
 // Shorter than the minute after which Claude gives up on a tool call.
 const WAIT_MS = 40_000;
@@ -91,9 +91,11 @@ export class ServerStore extends DurableObject {
    * @param {any} input
    */
   async runOperation(actor, name, input) {
-    await this.#loadKeys();
+    if (needsKeys(name)) await this.#loadKeys();
     let newConversationId;
     if (name === "proposeBrief" && input.conversationId === undefined) {
+      const count = runOperation(this.#open(), actor, "countNewConversation", input);
+      if (!count.isAllowed) return count;
       try {
         newConversationId = await prepareConversation(this.#open(), this.#keys);
       } catch (error) {

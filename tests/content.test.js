@@ -1,15 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ConversationKeys } from "../worker/src/conversation-keys.js";
-import {
-  CONTENT_COLUMNS,
-  UNREADABLE_TEXT,
-  encryptContent,
-  readContent,
-} from "../worker/src/core/content.js";
+import { CONTENT_COLUMNS, UNREADABLE_TEXT, encryptContent } from "../worker/src/core/content.js";
 import { ENCRYPTED_MARK } from "../worker/src/core/encryption.js";
-import { encryptOldContent } from "../worker/src/key-upkeep.js";
-import { createFakeKeyNamespace } from "./fake-key-namespace.js";
 import { createTestServer, finishSetup } from "./test-server.js";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -57,25 +49,6 @@ const listStoredTexts = ({ sql }) =>
       .map(({ text }) => ({ column: `${table}.${column}`, text })),
   );
 
-/**
- * Puts every text back the way the version before encryption stored it.
- * @param {ReturnType<typeof createTestServer>} server
- */
-function makeReadable({ context, sql }) {
-  for (const { table, column, conversation, owner } of CONTENT_COLUMNS) {
-    const rows = sql
-      .exec(
-        `SELECT rowid AS row, ${conversation} AS conversation_id, ${owner} AS owner_id,
-           ${column} AS text FROM ${table} WHERE ${column} <> ''`,
-      )
-      .toArray();
-    for (const { row, conversation_id: conversationId, owner_id: ownerId, text } of rows) {
-      const words = readContent(context, { conversationId, column, ownerId }, text);
-      sql.exec(`UPDATE ${table} SET ${column} = ? WHERE rowid = ?`, words, row);
-    }
-  }
-}
-
 test("everything people and their Claudes write is stored encrypted", () => {
   const { server } = createFullConversation();
   const stored = listStoredTexts(server);
@@ -83,76 +56,14 @@ test("everything people and their Claudes write is stored encrypted", () => {
   for (const { column, text } of stored) assert.ok(text.startsWith(ENCRYPTED_MARK), column);
 });
 
-test("what an older version stored readable is encrypted, and reads the same", async () => {
-  const { server, conversationId, read } = createFullConversation();
-  read(); // The first look marks everything as read.
-  const before = read();
-  assert.match(JSON.stringify(before), /Is Thursday free.*Dinner with Sam/);
-  makeReadable(server);
-  assert.deepEqual(read(), before);
-  const namespace = createFakeKeyNamespace();
-  const keys = new ConversationKeys(namespace, "x".repeat(32));
-  server.context.findKey = keys.find;
-  await encryptOldContent(server.context, keys);
-  assert.ok(namespace.stored.has(`conversation-key:${conversationId}`));
-  const stored = listStoredTexts(server);
-  for (const { column, text } of stored) assert.ok(text.startsWith(ENCRYPTED_MARK), column);
-  assert.deepEqual(read(), before);
-  await encryptOldContent(server.context, keys);
-  assert.deepEqual(listStoredTexts(server), stored, "nothing is encrypted twice");
-});
-
-test("a conversation whose key is missing never gets a new one", async () => {
-  const { server } = createFullConversation();
-  const namespace = createFakeKeyNamespace();
-  const keys = new ConversationKeys(namespace, "x".repeat(32));
-  server.context.findKey = keys.find;
-  const stored = listStoredTexts(server);
-  await encryptOldContent(server.context, keys);
-  assert.equal(namespace.stored.size, 0);
-  assert.deepEqual(listStoredTexts(server), stored);
-});
-
-test("a failure halfway never leads to a key being replaced", async () => {
-  const server = createTestServer();
-  const { ada } = server;
-  const sam = server.invite("Sam", "github:2");
-  for (const personId of [ada, sam]) finishSetup(server, personId);
-  const ids = [server.openConversation(ada, sam), server.openConversation(ada, sam)];
-  makeReadable(server);
-  const namespace = createFakeKeyNamespace();
-  const keys = new ConversationKeys(namespace, "x".repeat(32));
-  server.context.findKey = keys.find;
-  const put = namespace.put;
-  let writes = 0;
-  namespace.put = (name, value) =>
-    ++writes === 2 ? Promise.reject(new Error("KV is away")) : put(name, value);
-  await assert.rejects(encryptOldContent(server.context, keys), /KV is away/);
-  const [started] = ids.filter((id) => keys.find(id) !== null);
-  const stored = namespace.stored.get(`conversation-key:${started}`);
-  assert.ok(stored);
-  const topics = server.sql.exec("SELECT topic FROM conversations WHERE id = ?", started).toArray();
-  assert.ok(topics[0].topic.startsWith(ENCRYPTED_MARK), "encrypted before the next key is made");
-
-  // The server starts again, and KV doesn't show the key yet.
-  const restarted = new ConversationKeys(namespace, "x".repeat(32));
-  server.context.findKey = restarted.find;
-  await encryptOldContent(server.context, restarted);
-  assert.equal(namespace.stored.get(`conversation-key:${started}`), stored);
-  assert.equal(namespace.stored.size, 2);
-});
-
-test("one encrypted text is enough to never make a conversation a new key", async () => {
-  const server = createTestServer();
-  const { ada } = server;
-  const conversationId = server.openConversation(ada, server.invite("Sam", "github:2"));
-  makeReadable(server);
-  server.run(ada, "chat", "sendMessage", { conversationId, text: "One more thing" });
-  const namespace = createFakeKeyNamespace();
-  const keys = new ConversationKeys(namespace, "x".repeat(32));
-  server.context.findKey = keys.find;
-  await encryptOldContent(server.context, keys);
-  assert.equal(namespace.stored.size, 0);
+test("text put in the database without encryption is never shown", () => {
+  const { server, read } = createFullConversation();
+  for (const { table, column } of CONTENT_COLUMNS) {
+    server.sql.exec(`UPDATE ${table} SET ${column} = 'planted' WHERE ${column} <> ''`);
+  }
+  const shown = JSON.stringify(read());
+  assert.doesNotMatch(shown, /planted/);
+  assert.ok(shown.includes(UNREADABLE_TEXT));
 });
 
 test("nobody starts an action they can't read", () => {

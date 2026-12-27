@@ -64,7 +64,6 @@ This part is for anyone reading the code, and for their Claude.
 
 - **Live logs.** For the day or two that it works, a friend's check token can also watch the server's live logs, because Cloudflare can't leave those out of the role that shows code. The logs hold no words from messages, and the server saves only errors.
 - **The background task's key.** Encryption protects it in a stolen copy of the database, not from the host. To end the host's use of it, remove the background Claude in Settings, and delete the task's API trigger in Claude.
-- **Text from before encryption.** The first version that encrypts also encrypts what was stored before it. Until 30 days after that, the database can be put back to a moment when that text was still readable.
 - **A lost key.** If a conversation's key is missing, the server says so and never makes a new one. The conversation can still be deleted.
 - **A minute's delay.** Disconnect all can take about a minute to reach every Cloudflare location. The off switch and removal don't wait.
 - **Pages the server fetches.** To sign Claude in, the server reads a page that describes the app, and sometimes a second one with the app's keys. Anyone can name their addresses, without signing in. Only public https addresses work, redirects aren't followed, and each stops after 10 seconds, and after 5 KB or 64 KB. [wrangler.toml](../worker/wrangler.toml) keeps them public, and the [sign-in library](https://github.com/cloudflare/workers-oauth-provider) sets the rest.

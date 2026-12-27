@@ -39,7 +39,7 @@ The server never asks for your email address or a password, and doesn't store yo
 
 - **Delete a conversation:** open it on the website and select **Delete for everyone**. It goes for both of you, with the key that opens it, so the host can't recover it unless they copied it before. Copies in a Claude account, a calendar, or your friend's hands stay.
 - **Leave:** delete your conversations, then ask your host to remove you. Your access, settings, and keys go at once, and your name within about a day. Delete the background task in Claude yourself.
-- **Backups:** Cloudflare can bring back other deleted data, such as your name or settings, for 30 days. The same goes for anything written before the server began encrypting.
+- **Backups:** Cloudflare can bring back other deleted data, such as your name or settings, for 30 days.
 
 ## Check it yourself
 

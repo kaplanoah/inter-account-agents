@@ -66,14 +66,15 @@ export function encryptContent(context, place, text) {
 }
 
 /**
- * The text that was stored, or `UNREADABLE_TEXT`. One without the mark was written by a version of
- * the server from before encryption.
+ * The text that was stored, or `UNREADABLE_TEXT`. One without the mark didn't come from this server,
+ * which encrypts everything but an empty text.
  * @param {Context} context
  * @param {Place} place
  * @param {string} stored
  */
 export function readContent({ findKey }, place, stored) {
-  if (!isEncrypted(stored)) return stored;
+  if (stored === "") return "";
+  if (!isEncrypted(stored)) return UNREADABLE_TEXT;
   const key = findKey(place.conversationId);
   const text = key === null ? null : decryptText(stored, key, listPlace(place));
   return text ?? UNREADABLE_TEXT;

@@ -110,10 +110,9 @@ test("both doors refuse anyone without their own token, and say how to sign in",
   for (const door of [CHAT, BACKGROUND]) {
     const response = await worker.send(door, { method: "POST", body: "{}" });
     assert.equal(response.status, 401);
-    assert.match(
-      response.headers.get("WWW-Authenticate") ?? "",
-      new RegExp(`resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource${door}"`),
-    );
+    const challenge = response.headers.get("WWW-Authenticate") ?? "";
+    const metadataAddress = `${ORIGIN}/.well-known/oauth-protected-resource${door}`;
+    assert.ok(challenge.includes(`resource_metadata="${metadataAddress}"`), challenge);
     const metadata = /** @type {any} */ (
       await (await worker.send(`/.well-known/oauth-protected-resource${door}`)).json()
     );

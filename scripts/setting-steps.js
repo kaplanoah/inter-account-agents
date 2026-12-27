@@ -48,6 +48,20 @@ const switchStep = (name, path, isOn) => ({
 
 /**
  * @param {string} path
+ * @param {string} file
+ * @returns {Step}
+ */
+const workflowStep = (path, file) => ({
+  name: `Workflow ${file}`,
+  check: async (api) =>
+    (await api("GET", `${path}/${file}`))?.state === "active" ? [] : ["off, should be on"],
+  apply: async (api) => {
+    await api("PUT", `${path}/${file}/enable`);
+  },
+});
+
+/**
+ * @param {string} path
  * @returns {Step}
  */
 const productionBranchStep = (path) => {
@@ -157,6 +171,7 @@ export function listSteps(repo) {
       `${actions}/fork-pr-contributor-approval`,
       wanted.forkApproval,
     ),
+    ...wanted.workflows.map((file) => workflowStep(`${root}/actions/workflows`, file)),
     plainStep("Production environment", production, wanted.productionEnvironment),
     productionBranchStep(`${production}/deployment-branch-policies`),
     ...wanted.labels.map((label) => labelStep(`${root}/labels`, label)),

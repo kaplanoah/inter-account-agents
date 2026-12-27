@@ -6,19 +6,21 @@ const TOKENS_PAGE = "https://dash.cloudflare.com/?to=/:account/api-tokens";
 
 /**
  * Everything this does outside itself, so tests can stand in for it. `github` runs GitHub's command
- * line tool with some input, and gives its output.
- * @typedef {import("./server-setup.js").CloudflareTools & { openPage: (address: string) => void, github: (args: string[], input?: string) => string }} Tools
+ * line tool with some input, and gives its output. `repository` is the one this copy came from, and
+ * `linkedRepository` the address where the website says its code is.
+ * @typedef {import("./server-setup.js").CloudflareTools & { openPage: (address: string) => void, github: (args: string[], input?: string) => string, repository: string, linkedRepository: string }} Tools
  */
 
 /**
- * The repository, once it's sure this person may change it and only `main` can use the secrets.
+ * The repository, once it's sure this person may change it, the website links to it, and only `main`
+ * can use the secrets.
  * @param {Tools} tools
  * @returns {string}
  */
-function findRepository({ github }) {
+function findRepository({ github, repository, linkedRepository }) {
   let answer;
   try {
-    answer = github(["repo", "view", "--json", "nameWithOwner,viewerPermission"]);
+    answer = github(["repo", "view", repository, "--json", "nameWithOwner,viewerPermission"]);
   } catch (error) {
     throw new Error(
       `${error instanceof Error ? error.message : error}\nThis needs GitHub's command line tool, signed in. Install it from https://cli.github.com, then run: gh auth login`,
@@ -29,6 +31,14 @@ function findRepository({ github }) {
   if (permission !== "ADMIN") {
     throw new Error(
       `Only an owner of ${name} can do this. To run your own version, fork it and run this in your fork's copy.`,
+    );
+  }
+  // Changes merged here get commits that no other repository has, so links there would break, and
+  // friends couldn't check the server.
+  const address = `https://github.com/${name}`;
+  if (linkedRepository.toLowerCase() !== address.toLowerCase()) {
+    throw new Error(
+      `Your server's pages would link to ${linkedRepository}, not to your code. In worker/src/repository.js, set REPOSITORY to "${address}", and get that change into main.`,
     );
   }
   let branches = [];

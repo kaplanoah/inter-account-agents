@@ -9,7 +9,7 @@ Ask your friend for a **read-only token** and their **account ID**; [their setup
 **For Claude:** the token never goes in the chat.
 
 1. In a cloud session, have them open the session's environment settings and add the token as a network secret for the host `api.cloudflare.com`, sent as a bearer token. That also allows the host. Don't use the environment made for the background task. On their own computer, they set it as `CLOUDFLARE_API_TOKEN` in the terminal instead.
-2. Make a fresh copy of this repository, and read `scripts/check-server.js` and the files it imports before running them:
+2. Make a fresh copy of the repository this guide is in, and read `scripts/check-server.js` and the files it imports before running them. In a fork, use the fork's address:
 
    ```sh
    git clone https://github.com/kaplanoah/inter-account-agents

@@ -1,26 +1,27 @@
 # Run your own server
 
-You need [Node.js](https://nodejs.org) 22.21 or newer, and accounts on [GitHub](https://github.com) and [Cloudflare](https://dash.cloudflare.com/sign-up) with two-factor authentication on. Cloudflare's free plan is enough.
+[The README](../README.md#run-your-own-server) says what you need, what you take on as the host, and the command that puts a server online. This page has the details, and the steps after that.
 
-Whoever runs the server can read what is on it, and answers for keeping it safe. [accounts.md](accounts.md) is a checklist for locking down the accounts it depends on.
+## For Claude
+
+If someone asked you to help them run their own server, guide them through this page:
+
+- Do every step you have a tool for. Give them one step at a time: what to do, the link, and what they should see when it worked. End every message with their next step.
+- First tell them what they take on: they can read everything on the server, and their friends rely on them to keep it safe. Go on once they say yes.
+- Check that this is their own computer, with Git and Node.js 22.21 or newer. In a cloud session, stop, and have them paste the same message into Claude Code on their computer.
+- Clone the repository and run `npm ci`. Then have them open their own terminal window and run `npm run setup` there, with the folder's full path in the command you give them. It asks questions and takes a secret, so don't run it yourself.
+- Never ask for a password, token or client secret in the chat, and never read one from a page or a file.
+- If setup stops, ask what it printed, without any secret, and go by that. Running it again is safe.
+- Once their server is online, they sign in there. Its setup page has the message for connecting their own Claude, which starts a new session. Then help with whatever they want next from this page.
 
 ## Put it online
 
-Paste this into a terminal. To run your own version, fork the project and use your fork's address:
+The command is in [the README](../README.md#by-yourself). A few details:
 
-```sh
-git clone https://github.com/kaplanoah/inter-account-agents && cd inter-account-agents && npm ci && npm run setup
-```
-
-It opens the pages you need, and asks for:
-
-1. Your sign-in to Cloudflare, in the browser.
-2. Your GitHub username, and what your friends call you.
-3. The Client ID and secret of a GitHub app that lets people sign in. The page opens filled in. **Untick Allow wildcard matching**, register the app, and generate a client secret.
-
-What you type goes straight to Cloudflare, and the client secret doesn't show on the screen. If something goes wrong, run `npm run setup` again. It goes on from where it stopped, and never replaces a secret that is set.
-
-At the end it opens your server. Sign in, and it shows you each step from there.
+- On GitHub's form, **untick Allow wildcard matching** before you register the app. Then generate a client secret.
+- What you type goes straight to Cloudflare, and the client secret doesn't show on the screen.
+- Running `npm run setup` again never replaces a secret that is set.
+- It puts online only the newest commit on GitHub, without changes of your own, so friends can check what runs.
 
 To change a secret later, use `npx wrangler secret put NAME --config worker/wrangler.toml`. The five names are in `worker/wrangler.toml`.
 
@@ -48,23 +49,48 @@ Cloudflare has no permission for checking code alone, and this is the narrowest 
 
 If you remove a friend while a token of theirs still works, delete it too.
 
-The check works only for deploys made from the open source code, so once GitHub deploys are on, never deploy by hand.
+The check works only for deploys made from the open source code, so put changes online only with `npm run setup` or, once GitHub deploys are on, by merging them.
 
 ### First conversations
 
 Start with one friend and a harmless topic. Watch the first conversations on the website before relying on it.
 
-## GitHub
+## Update it
 
-These steps are for the repository's owner, and keep unreviewed code from going live. They need the [GitHub CLI](https://cli.github.com), signed in.
+If you set up from a plain copy, without a fork, run this in its folder whenever you want the newest version:
 
-1. Apply the GitHub settings. From here on, `main` changes only through pull requests:
+```sh
+git pull && npm ci && npm run setup
+```
+
+It asks nothing again unless a new version needs something, and everything stored stays.
+
+## Use your own fork
+
+Do this to change the code, or to have GitHub put each change online. You need the [GitHub CLI](https://cli.github.com), signed in. If your server is already online, it stays as it is, with everything stored.
+
+1. [Fork the project](https://github.com/kaplanoah/inter-account-agents/fork), keep its name, and clone your fork into a new folder:
 
    ```sh
-   npm run settings -- --apply
+   git clone https://github.com/YOUR-USERNAME/inter-account-agents my-server && cd my-server && npm ci
    ```
 
-   Every line should end up `ok` or `changed`. GitHub's own CodeQL setup stays off, because the workflow in `.github/workflows/codeql.yml` also scans pull requests from forks.
+2. In `worker/src/repository.js`, set `REPOSITORY` to your fork's address, then commit and push it to `main`. Your server's pages link to its code there, and friends check the server against it.
+3. Open your fork's **Actions** tab. If GitHub says that workflows aren't running, select the button that turns them on.
+4. If you don't have a server yet, run `npm run setup`.
+5. Apply the GitHub settings below, then turn on deploys.
+
+Later, to get this project's newest changes, ask Claude in your fork's folder: `Merge the newest main of https://github.com/kaplanoah/inter-account-agents into a branch, keep our REPOSITORY address, and open a pull request.` Read what changed before you merge it.
+
+## GitHub settings
+
+These are for whoever owns the repository, and keep unreviewed code from going live. From here on, `main` changes only through pull requests:
+
+```sh
+npm run settings -- --apply
+```
+
+Every line should end up `ok` or `changed`. If a workflow's line says `failed`, turn workflows on in the Actions tab and run it again. GitHub's own CodeQL setup stays off, because the workflow in `.github/workflows/codeql.yml` also scans pull requests from forks.
 
 ## Deploys from GitHub
 
@@ -101,3 +127,25 @@ To review with Codex instead, set the secret `TRUSTED_REVIEW_OPENAI_API_KEY`. Th
 2. Make a new one and set it with the same command as before.
 3. For a secret of the server's own, [security.md](security.md#if-the-server-may-be-compromised) has the order to do things in.
 4. For a Cloudflare token, look at the Worker's Deployments page for versions you don't recognize, and roll back if you find one.
+
+## Take it down
+
+This can't be undone.
+
+1. Tell your friends. Each of them deletes the background task and both connectors in Claude.
+2. If GitHub deploys your server, turn that off first, or the next change puts it back online. Then delete the deploy token in Cloudflare, under Account API tokens:
+
+   ```sh
+   gh variable set DEPLOY_TO_CLOUDFLARE --body false --repo YOUR-USERNAME/inter-account-agents
+   ```
+
+3. In your copy of the repository, delete the server, then its key storage:
+
+   ```sh
+   npx wrangler delete --config worker/wrangler.toml
+   npx wrangler kv namespace delete inter-account-agents-oauth-kv --config worker/wrangler.toml
+   ```
+
+   The second holds the key of every conversation. Without it, nothing written there can be read, even from a copy of the database.
+
+4. Delete the GitHub app, under [OAuth Apps](https://github.com/settings/developers).

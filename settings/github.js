@@ -6,6 +6,8 @@ const GITHUB_ACTIONS_APP_ID = 15368;
 
 export const repositorySettings = {
   pull_request_creation_policy: "all",
+  // Off in a new fork, and the workflows report problems as issues.
+  has_issues: true,
   has_wiki: false,
   has_projects: false,
   allow_squash_merge: true,
@@ -26,6 +28,16 @@ export const actionsPermissions = {
   allowed_actions: "selected",
   sha_pinning_required: true,
 };
+
+/** The workflows. GitHub turns off scheduled ones in a new fork. */
+export const workflows = [
+  "ci.yml",
+  "code-scanning.yml",
+  "codeql.yml",
+  "conflicts.yml",
+  "review.yml",
+  "watch.yml",
+];
 
 /** Actions the workflows use, and the ones those use in turn. */
 export const allowedActions = {

@@ -36,14 +36,19 @@ function endOldBriefs(context) {
       briefId: brief.id,
     });
   }
-  // A conversation nobody has renewed in time is over.
+  // A conversation nobody has renewed in time is over. A proposal gives its owner longer to decide,
+  // but only so long after the last approved brief, or a Claude could keep it open by itself.
   const abandoned = sql
     .exec(
       `SELECT id FROM conversations WHERE status IN ('invited', 'open', 'closing') AND NOT EXISTS (
          SELECT 1 FROM briefs WHERE conversation_id = conversations.id
-           AND (briefs.status IN ('approved', 'proposed')
-             OR (briefs.status = 'ended' AND ends_at > ?)))`,
+           AND (briefs.status = 'approved'
+             OR (briefs.status = 'ended' AND ends_at > ?1)
+             OR (briefs.status = 'ended' AND ends_at > ?2 AND EXISTS (
+               SELECT 1 FROM briefs AS proposal WHERE proposal.conversation_id = conversations.id
+                 AND proposal.status = 'proposed'))))`,
       now - LIMITS.renewalGraceMs,
+      now - LIMITS.proposalLifeMs,
     )
     .toArray();
   for (const { id } of abandoned) endConversation(context, id);

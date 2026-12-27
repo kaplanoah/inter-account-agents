@@ -69,6 +69,21 @@ test("no message goes while its conversation is open, however old it is", () => 
   );
 });
 
+test("a Claude can't keep a conversation open with proposals nobody approves", () => {
+  const { server, ada, start, passDays } = createPair();
+  const conversationId = start();
+  const propose = () =>
+    server.run(ada, "chat", "proposeBrief", { conversationId, goal: "Go on.", days: 30 });
+  passDays(LIMITS.defaultBriefDays + 2);
+  propose();
+  passDays(4);
+  const readStatus = () => server.run(ada, "page", "readConversation", { conversationId }).status;
+  assert.equal(readStatus(), "open", "its owner has a week to decide");
+  propose();
+  passDays(1);
+  assert.equal(readStatus(), "ended");
+});
+
 test("a new length covers only conversations that start after it", () => {
   const { server, ada, sam, start, end, listIds, passDays } = createPair();
   const before = start();

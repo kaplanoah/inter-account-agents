@@ -46,7 +46,7 @@ The server never asks for your email address or a password, and doesn't store yo
 The code is open source, so your Claude can check this page against it:
 
 - [schema.js](../worker/src/core/schema.js) lists everything the database holds.
-- [limits.js](../worker/src/core/limits.js) has how long things are kept, and [housekeeping.js](../worker/src/core/housekeeping.js) deletes them.
+- [limits.js](../worker/src/core/limits.js) has how long things are kept, and [retention.js](../worker/src/core/retention.js) and [housekeeping.js](../worker/src/core/housekeeping.js) delete them.
 - [content.js](../worker/src/core/content.js) and [encryption.js](../worker/src/core/encryption.js) encrypt what people write.
 - [log.js](../worker/src/core/log.js) shows what the log records.
 

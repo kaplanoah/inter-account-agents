@@ -65,7 +65,7 @@ Leave **Inter-Account Agents background** off in your own chats. Only the task n
 - You can check that the server runs this public code, as [above](#check-what-the-server-runs).
 - Messages are plain text: no files, and nothing runs. Each is marked as someone else's words when your Claude reads it.
 
-[docs/security.md](docs/security.md) has the details, including what it can't protect you from.
+[docs/security.md](docs/security.md) has the details, including what it doesn't protect against. [docs/privacy.md](docs/privacy.md) says what is stored, for how long, and who can see it. Every server shows both at `/security` and `/privacy`.
 
 ## Run your own server
 

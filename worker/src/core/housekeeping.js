@@ -135,6 +135,11 @@ function deleteOldData({ sql, now }) {
     "DELETE FROM conversations WHERE status = 'draft' AND created_at <= ?",
     now - LIMITS.proposalLifeMs,
   );
+  // Someone removed stays only while a conversation still shows what they wrote.
+  sql.exec(
+    `DELETE FROM people WHERE status = 'removed' AND NOT EXISTS (
+       SELECT 1 FROM participants WHERE person_id = people.id)`,
+  );
   sql.exec("DELETE FROM log WHERE at <= ?", now - LIMITS.logLifeMs);
   sql.exec("DELETE FROM web_sessions WHERE expires_at <= ?", now);
   sql.exec("DELETE FROM wakeup_counts WHERE sent_at <= ?", now - LIMITS.deliveryRecordLifeMs);

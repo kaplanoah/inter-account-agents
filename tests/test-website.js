@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import "./workers-module.js";
 import { SESSION_COOKIE } from "../worker/src/cookies.js";
 import {
@@ -13,6 +14,12 @@ import { createTestServer } from "./test-server.js";
 export const { answerRequest } = await import("../worker/src/answer.js");
 
 const ORIGIN = "https://inter-account-agents.example.com";
+
+/** The real documents, which the Worker carries in its bundle. */
+export const DOCUMENTS = {
+  privacy: readFileSync("docs/privacy.md", "utf8"),
+  security: readFileSync("docs/security.md", "utf8"),
+};
 
 /** @typedef {{ personId: string, token: string }} Browser */
 
@@ -68,7 +75,7 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
         },
       }),
       env,
-      { now: context.now, fetcher, executionContext: {} },
+      { now: context.now, fetcher, executionContext: {}, documents: DOCUMENTS },
     );
 
   /** @param {string} personId @returns {Browser} */

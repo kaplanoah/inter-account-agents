@@ -80,6 +80,19 @@ const saveTask = (name) => ({
   key: `${name}-key`,
 });
 
+test("the bundle carries the privacy and security documents, open to a stranger", async () => {
+  const stranger = worker.openBrowser();
+  for (const [path, words] of [
+    ["/privacy", "How long it is kept"],
+    ["/security", "Check it yourself"],
+    ["/llms.txt", "How long it is kept"],
+  ]) {
+    const response = await stranger.visit(path);
+    assert.equal(response.status, 200);
+    assert.ok((await response.text()).includes(words), path);
+  }
+});
+
 test("a stranger who signs in with GitHub gets nothing", async () => {
   const stranger = worker.openBrowser();
   const response = await stranger.signIn("stranger");

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { tidyUp } from "../worker/src/core/housekeeping.js";
 import { LIMITS } from "../worker/src/core/limits.js";
 import {
   acceptPrivacy,
@@ -79,6 +80,27 @@ test("someone removed can be invited again, and must accept the notice again", (
     username: "sam",
   });
   assert.equal(server.refuse(sam, "chat", "readOverview"), "not_a_member");
+});
+
+test("someone removed is forgotten once their last conversation is gone", () => {
+  const server = createTestServer();
+  const sam = server.invite("Sam", "github:2");
+  const eve = server.invite("Eve", "github:3");
+  server.openConversation(server.ada, sam);
+  for (const personId of [sam, eve]) {
+    server.run(server.ada, "page", "removePerson", { personId });
+  }
+  const listNames = () =>
+    server.run(server.ada, "page", "listEveryone").map(({ name, username }) => [name, username]);
+  tidyUp(server.context);
+  assert.deepEqual(listNames(), [
+    ["Ada", null],
+    ["Sam", "Sam"],
+  ]);
+  server.passTime(LIMITS.messageLifeMs);
+  tidyUp(server.context);
+  assert.deepEqual(listNames(), [["Ada", null]]);
+  assert.deepEqual(server.sql.exec("SELECT * FROM usernames").toArray(), []);
 });
 
 test("two people can't share a name, which could pass one off as the other", () => {

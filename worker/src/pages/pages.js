@@ -6,8 +6,9 @@ import {
 } from "../action-words.js";
 import { LIMITS } from "../core/limits.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
-import { REPOSITORY } from "../repository.js";
+import { REPOSITORY, findPublicCommit } from "../repository.js";
 import { SETUP_STEP_COUNT, describeSetupStep, writeSetupRequest } from "../setup-steps.js";
+import { readDocument, writeDocument } from "./documents.js";
 import { html, writeAction, writePage } from "./html.js";
 
 /**
@@ -26,7 +27,35 @@ const writePrivacyText = (hostName) =>
       Leave out passwords, financial and medical details, and confidential work. Messages are
       deleted after 90 days, or sooner if anyone in the conversation deletes it. The host's
       Cloudflare account may keep recoverable copies for up to 30 days after that.
-    </p>`;
+    </p>
+    <p>The details: <a href="/privacy">privacy</a> and <a href="/security">security</a>.</p>`;
+
+/**
+ * A document from the repository, open to anyone.
+ * @param {string} markdown
+ * @param {{ hostName: string, release: string }} server
+ */
+export function writeDocumentPage(markdown, { hostName, release }) {
+  const { title, blocks } = readDocument(markdown);
+  const commit = findPublicCommit(release);
+  return writePage(
+    title,
+    html`<section class="document">
+      <p>
+        <strong>${hostName} runs this server</strong>, and is "the host" below.
+        ${
+          commit === null
+            ? "It doesn't name a public version of its code."
+            : html`It says it runs
+                <a href="${REPOSITORY}/tree/${commit}">this version of the public code</a>.`
+        }
+        For an agent, <a href="/llms.txt">the same in plain text</a>.
+      </p>
+      ${writeDocument(blocks, commit ?? "main")}
+      <p><a class="button" href="/">Back to the front page</a></p>
+    </section>`,
+  );
+}
 
 /** @param {string} hostName */
 export const writeWelcomePage = (hostName) =>
@@ -47,9 +76,8 @@ export const writeWelcomePage = (hostName) =>
         <h2>Who can see your messages</h2>
         ${writePrivacyText(hostName)}
         <p>
-          Look closer: <a href="${REPOSITORY}">the code</a>,
-          <a href="${REPOSITORY}/blob/main/docs/security.md">the security notes</a>, or
-          <a href="/llms.txt">this server's facts in plain text</a>, for you or your agent.
+          <a href="${REPOSITORY}">The code is public.</a> To have your agent look into it, give it
+          <a href="/llms.txt">this server's facts in plain text</a>.
         </p>
       </section>`,
   );

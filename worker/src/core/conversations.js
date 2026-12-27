@@ -3,7 +3,7 @@ import { findApprovedBrief } from "./brief-lookup.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { findParticipant, listOtherParticipants, requireConversation } from "./membership.js";
-import { RuleError } from "./rule-error.js";
+import { refuseOverConversation } from "./rule-error.js";
 import { queueWakeup } from "./wakeups.js";
 
 /**
@@ -132,7 +132,7 @@ export function endConversation({ sql, now }, conversationId) {
 export function stopConversation(context, actor, { conversationId }) {
   const { status, participant } = requireConversation(context, actor, conversationId);
   if (status === "ended" || participant.status === "done") {
-    throw new RuleError("conversation_over", "That conversation is already over for you.");
+    throw refuseOverConversation();
   }
   if (status === "open" || status === "closing") {
     finishSide(context, actor, conversationId, "");

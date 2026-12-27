@@ -33,7 +33,7 @@ import { RuleError } from "./core/rule-error.js";
 /**
  * What a waiting session hears: something new, or that nothing came.
  * @typedef {ReturnType<typeof import("./core/turns.js").readNewMessages> | { messages: [], canWaitAgain: boolean }} News
- * @typedef {{ isAllowed: true, value: News } | { isAllowed: false, code: string, message: string }} WaitAnswer
+ * @typedef {{ isAllowed: true, value: News } | { isAllowed: false, code: string, message: string, next: string }} WaitAnswer
  */
 
 /** @param {Env} env */
@@ -54,9 +54,9 @@ export async function askStore(env, actor, name, ...input) {
 
 /**
  * @template Value
- * @param {{ isAllowed: true, value: Value } | { isAllowed: false, code: string, message: string }} answer
+ * @param {{ isAllowed: true, value: Value } | { isAllowed: false, code: string, message: string, next: string }} answer
  */
 export function readAnswer(answer) {
-  if (!answer.isAllowed) throw new RuleError(answer.code, answer.message);
+  if (!answer.isAllowed) throw new RuleError(answer.code, answer.message, answer.next);
   return answer.value;
 }

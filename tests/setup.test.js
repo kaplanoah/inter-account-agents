@@ -1,0 +1,238 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { tidyUp } from "../worker/src/core/housekeeping.js";
+import { LIMITS } from "../worker/src/core/limits.js";
+import { failWakeup, claimWakeups } from "../worker/src/core/wakeups.js";
+import { suggestAfterOverview, suggestAfterReading } from "../worker/src/doors/next-steps.js";
+import { describeSetupStep } from "../worker/src/setup-steps.js";
+import { createTestServer } from "./test-server.js";
+import { createTestWebsite } from "./test-website.js";
+
+const { suggestAfterRefusal } = await import("../worker/src/doors/background-door.js");
+
+const ORIGIN = "https://inter-account-agents.example.com";
+const TASK = {
+  fireUrl: "https://api.anthropic.com/v1/claude_code/routines/trig_1/fire",
+  key: "example-token-value",
+};
+
+/** @param {ReturnType<typeof createTestServer>} server @param {string} personId */
+const readStep = (server, personId) => server.run(personId, "page", "readOverview").setupStep;
+
+/** @param {ReturnType<typeof createTestServer>} server @param {string} personId */
+function connectBoth(server, personId) {
+  server.run(personId, "page", "saveConnection", { door: "chat" });
+  server.run(personId, "page", "saveConnection", { door: "background" });
+}
+
+/** A website whose pretend Claude takes wake-ups, or answers as the test says. */
+function createWebsiteWithClaude(status = 200) {
+  /** @type {string[]} */
+  const codes = [];
+  const website = createTestWebsite(
+    /** @type {typeof fetch} */ (
+      async (_address, options) => {
+        const { text } = JSON.parse(String(options?.body));
+        codes.push(text.slice("Turn code: ".length));
+        return new Response("{}", { status });
+      }
+    ),
+  );
+  connectBoth(website.server, website.ada.personId);
+  return { ...website, codes };
+}
+
+test("setup goes one step at a time, from what the server has seen", () => {
+  const server = createTestServer();
+  const { ada } = server;
+  assert.equal(readStep(server, ada), "connect_chat");
+  server.run(ada, "page", "saveConnection", { door: "chat" });
+  assert.equal(readStep(server, ada), "connect_background");
+  server.run(ada, "page", "saveConnection", { door: "background" });
+  assert.equal(readStep(server, ada), "save_task");
+  server.run(ada, "page", "saveWakeSettings", { fireUrl: "https://x.test", sealedKey: "k" });
+  assert.equal(readStep(server, ada), "test_task");
+  const { turnCode } = server.run(ada, "page", "startTaskTest");
+  assert.equal(readStep(server, ada), "wait_for_test");
+  assert.equal(server.run(ada, "background", "answerTaskTest", { code: turnCode }), true);
+  assert.equal(readStep(server, ada), "done");
+  server.run(ada, "page", "forgetConnections");
+  assert.equal(readStep(server, ada), "connect_chat");
+});
+
+test("saving the task tests it, and its answer finishes setup", async () => {
+  const { server, submit, browse, ada, codes } = createWebsiteWithClaude();
+  const saved = await submit(ada, "/do/save-wake-settings", TASK);
+  assert.equal(saved.headers.get("Location"), "/setup");
+  assert.match(await (await browse(ada, "/setup")).text(), /Testing the background task/);
+  server.run(ada.personId, "background", "answerTaskTest", { code: codes[0] });
+  assert.match(await (await browse(ada, "/setup")).text(), /You&#39;re set up|You're set up/);
+});
+
+test("a task that can't start says why, and what to do", async () => {
+  for (const [status, step] of /** @type {const} */ ([
+    [401, "fix_token"],
+    [404, "fix_token"],
+    [429, "retry_test"],
+    [503, "retry_test"],
+  ])) {
+    const { server, submit, ada } = createWebsiteWithClaude(status);
+    await submit(ada, "/do/save-wake-settings", TASK);
+    assert.equal(readStep(server, ada.personId), step, String(status));
+  }
+});
+
+test("a task that starts and never answers leads to a fix, and a late answer still counts", () => {
+  const server = createTestServer();
+  const { ada } = server;
+  connectBoth(server, ada);
+  server.run(ada, "page", "saveWakeSettings", { fireUrl: "https://x.test", sealedKey: "k" });
+  const { turnCode } = server.run(ada, "page", "startTaskTest");
+  server.passTime(LIMITS.taskTestMs);
+  assert.equal(readStep(server, ada), "fix_task");
+  assert.equal(server.run(ada, "background", "answerTaskTest", { code: turnCode }), true);
+  assert.equal(readStep(server, ada), "done");
+});
+
+test("a test code works only for its owner, once, in time, and opens no conversation", () => {
+  const server = createTestServer();
+  const { ada } = server;
+  const sam = server.invite("Sam", "github:2");
+  server.run(ada, "page", "saveWakeSettings", { fireUrl: "https://x.test", sealedKey: "k" });
+  const { turnCode: code } = server.run(ada, "page", "startTaskTest");
+  assert.equal(server.run(sam, "background", "answerTaskTest", { code }), false);
+  assert.equal(server.run(ada, "background", "answerTaskTest", { code: "guess" }), false);
+  assert.equal(server.refuse(ada, "background", "openTurn", { code }), "turn_over");
+  assert.doesNotMatch(
+    JSON.stringify(server.sql.exec("SELECT * FROM task_status").toArray()),
+    new RegExp(code),
+  );
+  server.passTime(LIMITS.turnStartMs);
+  assert.equal(server.run(ada, "background", "answerTaskTest", { code }), false);
+});
+
+test("tests count toward the daily limit, and only the website can start one", () => {
+  const server = createTestServer();
+  const { ada } = server;
+  assert.equal(server.refuse(ada, "page", "startTaskTest"), "no_task");
+  server.run(ada, "page", "saveWakeSettings", { fireUrl: "https://x.test", sealedKey: "k" });
+  assert.equal(server.refuse(ada, "chat", "startTaskTest"), "not_allowed");
+  for (let count = 0; count < LIMITS.wakeupsPerPersonPerDay; count += 1) {
+    server.run(ada, "page", "startTaskTest");
+  }
+  assert.equal(server.refuse(ada, "page", "startTaskTest"), "daily_limit");
+});
+
+test("a background Claude that stops working later brings the setup step back", () => {
+  const start = () => {
+    const server = createTestServer();
+    const { ada } = server;
+    const sam = server.invite("Sam", "github:2");
+    connectBoth(server, ada);
+    server.connectBackground(ada);
+    server.openConversation(ada, sam);
+    return { server, ada };
+  };
+  const refused = start();
+  const [wakeup] = claimWakeups(refused.server.context);
+  failWakeup(refused.server.context, wakeup.id);
+  assert.equal(readStep(refused.server, refused.ada), "fix_token");
+
+  const silent = start();
+  silent.server.wake();
+  silent.server.passTime(LIMITS.turnStartMs);
+  tidyUp(silent.server.context);
+  assert.equal(readStep(silent.server, silent.ada), "fix_task");
+
+  const working = start();
+  const [{ code }] = working.server.wake();
+  working.server.run(working.ada, "background", "openTurn", { code });
+  assert.equal(readStep(working.server, working.ada), "done");
+});
+
+test("every setup step says what to do, and links only to Claude or this server", () => {
+  for (const step of /** @type {const} */ ([
+    "connect_chat",
+    "connect_background",
+    "save_task",
+    "test_task",
+    "wait_for_test",
+    "retry_test",
+    "fix_token",
+    "fix_task",
+  ])) {
+    const guide = describeSetupStep(step, ORIGIN);
+    assert.ok(guide !== null && guide.instructions.length > 0, step);
+    assert.ok(guide.link !== undefined || guide.form !== undefined, `${step} has no way on`);
+    const { origin } = new URL(guide.link?.href ?? "/setup", ORIGIN);
+    assert.ok([ORIGIN, "https://claude.ai"].includes(origin), step);
+  }
+  const link = new URL(describeSetupStep("connect_background", ORIGIN)?.link?.href ?? "");
+  assert.equal(link.searchParams.get("connectorUrl"), `${ORIGIN}/background/mcp`);
+});
+
+test("every problem page says what to do next, and has a button that goes there", async () => {
+  const { browse, submit, ada } = createWebsiteWithClaude();
+  const responses = [
+    await browse(ada, "/missing"),
+    await browse(ada, "/briefs/unknown"),
+    await browse(ada, "/conversations/unknown"),
+    await browse(null, "/sign-in/callback?code=x&state=y"),
+    await submit(ada, "/do/unknown", {}),
+    await submit(ada, "/do/pause", {}, { origin: null }),
+    await submit(ada, "/do/save-wake-settings", { ...TASK, fireUrl: "https://evil.example" }),
+    await submit(ada, "/do/save-wake-settings", { fireUrl: TASK.fireUrl }),
+    await submit(ada, "/do/invite-person", { username: "not a name", name: "Eve" }),
+  ];
+  for (const response of responses) {
+    assert.ok(response.status >= 400);
+    const page = await response.text();
+    assert.match(page, /<strong>Next:<\/strong> \w/);
+    assert.match(page, /<a class="button" href="\/[\w-]*">/);
+  }
+});
+
+test("something unexpected still gives a page with a way on, and no details", async (context) => {
+  const log = context.mock.method(console, "error", () => {});
+  const { browse, server, ada } = createTestWebsite();
+  server.sql.exec("DROP TABLE conversations");
+  const response = await browse(ada, "/");
+  assert.equal(response.status, 500);
+  const page = await response.text();
+  assert.match(page, /<strong>Next:<\/strong> Try again/);
+  assert.doesNotMatch(page, /no such table/);
+  assert.equal(log.mock.callCount(), 1);
+});
+
+test("Claude hears the most pressing next step first", () => {
+  const server = createTestServer();
+  const { ada } = server;
+  const suggest = (/** @type {string} */ personId) =>
+    suggestAfterOverview(server.run(personId, "chat", "readOverview"), ORIGIN);
+  assert.match(suggest(ada), /Setup isn't finished/);
+  for (const personId of [ada, server.invite("Sam", "github:2")]) {
+    connectBoth(server, personId);
+    server.run(personId, "page", "saveWakeSettings", { fireUrl: "https://x.test", sealedKey: "k" });
+    const { turnCode } = server.run(personId, "page", "startTaskTest");
+    server.run(personId, "background", "answerTaskTest", { code: turnCode });
+  }
+  const sam = server.run(ada, "chat", "readOverview").people[0].id;
+  assert.match(suggest(ada), /first conversation/);
+  const brief = server.run(ada, "chat", "proposeBrief", { friendId: sam, topic: "A", goal: "B" });
+  assert.match(suggest(ada), /waiting for approval/);
+  server.run(ada, "form", "approveBrief", { briefId: brief.id });
+  assert.match(suggest(sam), /There is an invitation/);
+  const { conversationId } = brief;
+  const invitation = server.run(sam, "chat", "readConversation", { conversationId });
+  assert.match(suggestAfterReading(invitation), /whether they want this/);
+  server.run(ada, "page", "pause");
+  assert.match(suggest(ada), /off switch is on/);
+});
+
+test("a background Claude either fixes a refusal, stops, or leaves it to its person", () => {
+  const suggest = (/** @type {string} */ code) =>
+    suggestAfterRefusal(/** @type {any} */ ({ code, next: "Shorten it." }));
+  assert.equal(suggest("too_long"), "Shorten it.");
+  assert.match(suggest("turn_over"), /^Stop here/);
+  assert.match(suggest("message_limit"), /finish_turn with outcome needs_owner.*Shorten it\./);
+});

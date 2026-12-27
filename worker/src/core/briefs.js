@@ -7,7 +7,7 @@ import { openIfEveryoneApproved } from "./conversations.js";
 import { listOtherParticipants, requireConversation } from "./membership.js";
 import { findPerson } from "./people.js";
 import { checkPlainText, checkWholeNumber } from "./plain-text.js";
-import { RuleError } from "./rule-error.js";
+import { RuleError, refuseOverConversation } from "./rule-error.js";
 
 /**
  * @typedef {import("./log.js").Context} Context
@@ -29,7 +29,8 @@ function checkOpenConversations({ sql }, personId) {
   if (count >= LIMITS.maxOpenConversationsPerPerson) {
     throw new RuleError(
       "too_many_conversations",
-      `You already have ${count} unfinished conversations. End one before starting another.`,
+      `You already have ${count} unfinished conversations.`,
+      "End one before starting another.",
     );
   }
 }
@@ -44,7 +45,8 @@ function draftConversation(context, actor, { friendId, topic }) {
   if (friend?.status !== "active" || friend.id === actor.personId) {
     throw new RuleError(
       "unknown_friend",
-      "There is no friend with that id. List people to see who is here.",
+      "There is no friend with that id.",
+      "Call check_conversations for the friends who are here. Someone who was invited shows up once they join.",
     );
   }
   checkOpenConversations(context, actor.personId);
@@ -82,7 +84,7 @@ export function proposeBrief(context, actor, draft) {
   } else {
     const { status } = requireConversation(context, actor, conversationId);
     if (status === "closing" || status === "ended") {
-      throw new RuleError("conversation_over", "That conversation is over. Start a new one.");
+      throw refuseOverConversation();
     }
   }
   sql.exec(
@@ -139,7 +141,11 @@ export function proposeBrief(context, actor, draft) {
 function requireProposedBrief(context, actor, briefId) {
   const brief = readBrief(context, actor, { briefId });
   if (brief.status !== "proposed") {
-    throw new RuleError("already_decided", "That brief has already been decided.");
+    throw new RuleError(
+      "already_decided",
+      "That brief has already been decided.",
+      "Look at the conversation to see where it stands, or draft a new brief.",
+    );
   }
   return brief;
 }
@@ -155,11 +161,15 @@ export function approveBrief(context, actor, { briefId }) {
   const brief = requireProposedBrief(context, actor, briefId);
   const { conversationId } = brief;
   if (brief.endsAt <= now) {
-    throw new RuleError("brief_ended", "That brief's end date has passed. Write a new one.");
+    throw new RuleError(
+      "brief_ended",
+      "That brief's end date has passed.",
+      "Ask Claude to draft a new one.",
+    );
   }
   const { status } = requireConversation(context, actor, conversationId);
   if (status === "closing" || status === "ended") {
-    throw new RuleError("conversation_over", "That conversation is over. Start a new one.");
+    throw refuseOverConversation();
   }
   sql.exec(
     `UPDATE briefs SET status = 'replaced'

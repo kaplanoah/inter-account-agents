@@ -65,7 +65,8 @@ export async function finishGitHubSignIn(env, { url, sealedAttempt, now }, fetch
   ) {
     throw new RuleError(
       "sign_in_failed",
-      "That sign-in didn't finish or took too long. Try again.",
+      "That sign-in didn't finish or took too long.",
+      "Sign in again, in the same browser from start to end.",
     );
   }
   const { access_token: token } = await readGitHubJson(
@@ -101,7 +102,11 @@ export async function finishGitHubSignIn(env, { url, sealedAttempt, now }, fetch
  */
 export async function findGitHubSignInId(env, username, fetcher) {
   if (!USERNAME.test(username)) {
-    throw new RuleError("bad_username", "That isn't a GitHub username.");
+    throw new RuleError(
+      "bad_username",
+      "That isn't a GitHub username.",
+      "Use the name at the end of their GitHub profile's address, after github.com/.",
+    );
   }
   const app = Buffer.from(`${env.GITHUB_CLIENT_ID}:${env.GITHUB_CLIENT_SECRET}`).toString("base64");
   const response = await fetcher(`https://api.github.com/users/${username}`, {
@@ -109,11 +114,20 @@ export async function findGitHubSignInId(env, username, fetcher) {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (response.status === 404) {
-    throw new RuleError("unknown_username", `GitHub has no user called ${username}.`);
+    throw new RuleError(
+      "unknown_username",
+      `GitHub has no user called ${username}.`,
+      "Check the spelling with them, then invite them again.",
+    );
   }
   const user = await readGitHubJson(Promise.resolve(response));
-  if (user.type !== "User")
-    throw new RuleError("not_a_user", "That GitHub account isn't a person's.");
+  if (user.type !== "User") {
+    throw new RuleError(
+      "not_a_user",
+      "That GitHub account isn't a person's.",
+      "Ask your friend for their own GitHub username.",
+    );
+  }
   return readSignInId(user);
 }
 
@@ -135,5 +149,9 @@ async function readGitHubJson(answer) {
 }
 
 function makeGitHubError() {
-  return new RuleError("github_failed", "GitHub didn't answer as expected. Try again in a minute.");
+  return new RuleError(
+    "github_failed",
+    "GitHub didn't answer as expected.",
+    "Try again in a minute. If it keeps failing, tell the person who runs this server.",
+  );
 }

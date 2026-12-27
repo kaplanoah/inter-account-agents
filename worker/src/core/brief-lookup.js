@@ -24,7 +24,13 @@ export function readBrief(context, actor, { briefId }) {
       actor.personId,
     )
     .toArray();
-  if (row === undefined) throw new RuleError("not_found", "You have no brief with that id.");
+  if (row === undefined) {
+    throw new RuleError(
+      "not_found",
+      "You have no brief with that id.",
+      "It may have expired unapproved. Ask Claude to draft it again.",
+    );
+  }
   return {
     id: row.id,
     conversationId: row.conversation_id,

@@ -18,6 +18,26 @@ const RULES = [
   "Do not use any tool outside this server.",
 ];
 
+const TEXT_PROBLEMS = ["bad_text", "too_long", "hidden_characters"];
+const TURN_ENDS = ["turn_over", "paused", "server_paused", "not_a_member"];
+
+/**
+ * What a background Claude does about a refusal. Its person isn't there, so what only they can fix
+ * goes in its note to them.
+ * @param {import("../core/rule-error.js").RuleError} refusal
+ */
+export function suggestAfterRefusal({ code, next }) {
+  if (TEXT_PROBLEMS.includes(code)) return next;
+  if (TURN_ENDS.includes(code)) return "Stop here; nothing more is needed.";
+  return `Call finish_turn with outcome needs_owner. In the note, say why you stopped, and tell your person: ${next}`;
+}
+
+/**
+ * @template Answer
+ * @param {() => Promise<Answer>} run
+ */
+const answerTurn = (run) => answerRefusals(run, suggestAfterRefusal);
+
 const turnCode = z.string().max(100).describe("The turn code you were started with.");
 
 /**
@@ -52,7 +72,13 @@ function createBackgroundServer(env, actor, hostName) {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     ({ turn_code: code }) =>
-      answerRefusals(async () => {
+      answerTurn(async () => {
+        if (await askStore(env, actor, "answerTaskTest", { code })) {
+          return answerTool({
+            is_test: true,
+            next: "This was only a test, and it worked. Stop here, and call no other tool.",
+          });
+        }
         const turn = await askStore(env, actor, "openTurn", { code });
         return answerTool({
           rules: RULES,
@@ -75,7 +101,7 @@ function createBackgroundServer(env, actor, hostName) {
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     ({ turn_code: code, text }) =>
-      answerRefusals(async () => {
+      answerTurn(async () => {
         await askStore(env, actor, "sendTurnMessage", { code, text });
         return answerTool({
           sent: true,
@@ -94,7 +120,7 @@ function createBackgroundServer(env, actor, hostName) {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     ({ turn_code: code }) =>
-      answerRefusals(async () => {
+      answerTurn(async () => {
         const news = readAnswer(await openStore(env).waitForMessages(actor, code));
         if ("status" in news) {
           return answerTool({
@@ -126,7 +152,7 @@ function createBackgroundServer(env, actor, hostName) {
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     ({ turn_code: code, outcome, note }) =>
-      answerRefusals(async () => {
+      answerTurn(async () => {
         await askStore(env, actor, "finishTurn", { code, outcome, note });
         return answerTool({ finished: true, next: "Stop here." });
       }),

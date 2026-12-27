@@ -8,9 +8,9 @@ const ALERT_TEXTS = {
   finished: "A conversation finished. Ask Claude to check Inter-Account Agents.",
   limit: "A conversation reached a limit and stopped. Ask Claude to check Inter-Account Agents.",
   wake_failed:
-    "Your background Claude could not be started. Check its settings on Inter-Account Agents.",
+    "Your background Claude could not be started. Open the Inter-Account Agents website to see how to fix it.",
   no_answer:
-    "Your background Claude started but did not answer. Ask Claude to check Inter-Account Agents.",
+    "Your background Claude started but did not answer. Open the Inter-Account Agents website to see how to fix it.",
 };
 
 const FIRE_URL =
@@ -32,7 +32,7 @@ export const isFireUrl = (url) => FIRE_URL.test(url);
 /**
  * Starts one background session. It is told only its turn code; everything else it has to fetch
  * through the server, which checks it again.
- * @param {import("./core/wakeups.js").ClaimedWakeup} wakeup
+ * @param {Omit<import("./core/wakeups.js").ClaimedWakeup, "id">} wakeup
  * @param {string} serverSecret
  * @param {typeof fetch} fetcher
  * @returns {Promise<WakeResult>}

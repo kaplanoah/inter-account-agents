@@ -52,7 +52,10 @@ export function describeBrief(brief) {
   };
 }
 
-/** @param {unknown} value */
+/**
+ * Every answer says what to do next, so no Claude is left guessing.
+ * @param {{ next: string } & Record<string, unknown>} value
+ */
 export const answerTool = (value) => ({
   content: [{ type: /** @type {const} */ ("text"), text: JSON.stringify(value, null, 2) }],
 });
@@ -61,12 +64,20 @@ export const answerTool = (value) => ({
  * Runs a tool, giving Claude any refusal in words it can act on.
  * @template Answer
  * @param {() => Promise<Answer>} run
+ * @param {(refusal: RuleError) => string} [suggestNext]
  */
-export async function answerRefusals(run) {
+export async function answerRefusals(run, suggestNext = ({ next }) => next) {
   try {
     return await run();
   } catch (error) {
     if (!(error instanceof RuleError)) throw error;
-    return { ...answerTool({ refused: error.code, why: error.message }), isError: true };
+    return {
+      ...answerTool({
+        refused: error.code,
+        why: error.message,
+        next: suggestNext(error),
+      }),
+      isError: true,
+    };
   }
 }

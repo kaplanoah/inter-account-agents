@@ -19,6 +19,8 @@ import {
   requireActivePerson,
 } from "./core/people.js";
 import { RuleError } from "./core/rule-error.js";
+import { findSetupStep, forgetConnections, saveConnection } from "./core/setup.js";
+import { answerTaskTest, failTaskTest, startTaskTest } from "./core/task-tests.js";
 import {
   countEmptyWait,
   finishTurn,
@@ -56,6 +58,7 @@ function readOverview(context, actor) {
     proposedBriefs: listProposedBriefs(context, actor),
     conversations: listConversations(context, actor),
     isServerPaused: isServerPaused(context),
+    setupStep: findSetupStep(context, person.id),
     hasBackgroundClaude: hasWakeSettings(context, person.id),
     alertChannel: /** @type {string | null} */ (alerts?.channel ?? null),
   };
@@ -87,12 +90,17 @@ const OPERATIONS = {
       setPaused(context, actor, { isPaused: false }),
   },
   setServerPaused: { via: ["page"], run: setServerPaused },
+  saveConnection: { via: ["page"], run: saveConnection },
+  forgetConnections: { via: ["page"], run: forgetConnections },
   saveWakeSettings: { via: ["page"], run: saveWakeSettings },
   forgetWakeSettings: { via: ["page"], run: forgetWakeSettings },
+  startTaskTest: { via: ["page"], run: startTaskTest },
+  failTaskTest: { via: ["page"], run: failTaskTest },
   saveAlertChannel: { via: ["page"], run: saveAlertChannel },
   listEveryone: { via: ["page"], run: listEveryone },
   invitePerson: { via: ["page"], run: invitePerson },
   removePerson: { via: ["page"], run: removePerson },
+  answerTaskTest: { via: ["background"], run: answerTaskTest },
   openTurn: { via: ["background"], run: openTurn },
   sendTurnMessage: { via: ["background"], run: sendTurnMessage },
   readNewMessages: { via: ["background"], run: readNewMessages },
@@ -112,7 +120,7 @@ const OPERATIONS = {
 
 /**
  * @template {OperationName} Name
- * @typedef {{ isAllowed: true, value: ReturnType<Operations[Name]["run"]> } | { isAllowed: false, code: string, message: string }} OperationAnswer
+ * @typedef {{ isAllowed: true, value: ReturnType<Operations[Name]["run"]> } | { isAllowed: false, code: string, message: string, next: string }} OperationAnswer
  */
 
 /**
@@ -129,7 +137,11 @@ export function runOperation(context, actor, name, ...input) {
   try {
     const { via, run } = OPERATIONS[name];
     if (!(/** @type {Via[]} */ (via).includes(actor.via))) {
-      throw new RuleError("not_allowed", "That can't be done from here.");
+      throw new RuleError(
+        "not_allowed",
+        "That can't be done from here.",
+        "The person has to do this on the server's website.",
+      );
     }
     const value = context.transact(() => {
       requireActivePerson(context, actor.personId);
@@ -139,6 +151,6 @@ export function runOperation(context, actor, name, ...input) {
   } catch (error) {
     if (!(error instanceof RuleError)) throw error;
     recordInLog(context, actor, `refused_${name}_${error.code}`);
-    return { isAllowed: false, code: error.code, message: error.message };
+    return { isAllowed: false, code: error.code, message: error.message, next: error.next };
   }
 }

@@ -66,7 +66,7 @@ test("someone invited must accept who can read their messages before anything el
   assert.equal(refused.status, 400);
   const joined = await submit(sam, "/do/accept-privacy", { returnTo: "/settings" });
   assert.equal(joined.headers.get("Location"), "/settings");
-  assert.match(await (await browse(sam, "/settings")).text(), /Connect your Claude/);
+  assert.match(await (await browse(sam, "/")).text(), /step 2 of 5[\s\S]*Connect your Claude/);
 });
 
 test("a form from another website does nothing", async () => {

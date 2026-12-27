@@ -9,6 +9,7 @@ import { findPerson, isServerPaused } from "./people.js";
 import { checkPlainText } from "./plain-text.js";
 import { RuleError } from "./rule-error.js";
 import { hashSecret } from "./secrets.js";
+import { saveTaskStatus } from "./task-status.js";
 
 /**
  * A turn is one wake-up of a background Claude: it opens one conversation, for one person, for a
@@ -25,7 +26,7 @@ import { hashSecret } from "./secrets.js";
 function requireTurn(context, actor, code) {
   const { sql, now } = context;
   if (isServerPaused(context) || findPerson(context, actor.personId)?.isPaused) {
-    throw new RuleError("paused", "The off switch is on. Stop here.");
+    throw new RuleError("paused", "The off switch is on.", "Stop here.");
   }
   const [turn] = sql
     .exec(
@@ -38,7 +39,7 @@ function requireTurn(context, actor, code) {
   const brief =
     turn === undefined ? null : findApprovedBrief(context, turn.conversation_id, actor.personId);
   if (turn === undefined || brief === null || brief.endsAt <= now) {
-    throw new RuleError("turn_over", "This turn is over. Stop here; nothing more is needed.");
+    throw new RuleError("turn_over", "This turn is over.", "Stop here; nothing more is needed.");
   }
   sql.exec("UPDATE turns SET last_seen_at = ? WHERE code_hash = ?", now, turn.code_hash);
   return {
@@ -87,6 +88,7 @@ export function openTurn(context, actor, { code }) {
       actor.personId,
       conversationId,
     );
+    saveTaskStatus(context, actor.personId, "works");
     recordInLog(context, actor, "open_turn", { conversationId, briefId: brief.id });
   }
   const { status } = requireConversation(context, actor, conversationId);

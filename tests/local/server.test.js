@@ -237,14 +237,28 @@ test("an app without forms gets a link, which works only for its own person", as
   }
 });
 
-test("two background Claudes finish a conversation on their own", async () => {
-  for (const [browser, name] of /** @type {const} */ ([
-    [ada, "ada"],
-    [sam, "sam"],
+test("setup follows each person through to a background Claude that works", async () => {
+  for (const [browser, name, chatToken, backgroundToken] of /** @type {const} */ ([
+    [ada, "ada", tokens.adaChat, tokens.adaBackground],
+    [sam, "sam", tokens.samChat, tokens.samBackground],
   ])) {
-    await browser.submit("/do/save-wake-settings", saveTask(name));
-    await browser.submit("/do/start-alerts", {});
+    const chat = await connectClaude(worker.send, CHAT, chatToken);
+    const before = await chat.call("check_conversations");
+    assert.match(before.setup.step, /^4 of 5/);
+    assert.match(before.next, /Setup isn't finished/);
+    const saved = await browser.submit("/do/save-wake-settings", saveTask(name));
+    assert.equal(saved.headers.get("Location"), "/setup");
+    const code = await takeWakeup(`${name}-key`);
+    const task = await connectClaude(worker.send, BACKGROUND, backgroundToken);
+    const answer = await task.call("open_turn", { turn_code: code });
+    assert.equal(answer.is_test, true);
+    assert.equal((await chat.call("check_conversations")).setup, null);
+    assert.match(await (await browser.visit("/setup")).text(), /You're set up/);
   }
+});
+
+test("two background Claudes finish a conversation on their own", async () => {
+  for (const browser of [ada, sam]) await browser.submit("/do/start-alerts", {});
   const answerForm = approve;
   const adaClaude = await connectClaude(worker.send, CHAT, tokens.adaChat, { answerForm });
   const samClaude = await connectClaude(worker.send, CHAT, tokens.samChat, { answerForm });

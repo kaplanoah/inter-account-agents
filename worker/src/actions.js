@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { RuleError } from "./core/rule-error.js";
-import { isFireUrl } from "./delivery.js";
+import { isFireUrl, sendWakeup } from "./delivery.js";
 import { revokeEveryGrant } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
 import { findGitHubSignInId } from "./github-sign-in.js";
@@ -18,6 +18,20 @@ const MAX_KEY_LENGTH = 500;
  * @property {(name: string) => string} readField
  * @property {typeof fetch} fetcher
  */
+
+/**
+ * Starts the background task once, to show its owner whether it works.
+ * @param {ActionRequest} request
+ */
+async function testTask({ env, actor, fetcher }) {
+  const wakeup = await askStore(env, actor, "startTaskTest");
+  const result = await sendWakeup(wakeup, env.SERVER_SECRET, fetcher);
+  if (result !== "sent") {
+    const status = result === "refused" ? "refused" : "unreached";
+    await askStore(env, actor, "failTaskTest", { status });
+  }
+  return "/setup";
+}
 
 /** @type {Record<string, (request: ActionRequest) => Promise<string>>} */
 const ACTIONS = {
@@ -52,17 +66,23 @@ const ACTIONS = {
     await askStore(env, actor, "deleteConversation", { conversationId });
     return "/";
   },
-  "save-wake-settings": async ({ env, actor, readField }) => {
+  "save-wake-settings": async (request) => {
+    const { env, actor, readField } = request;
     const fireUrl = readField("fireUrl").trim();
     const key = readField("key").trim();
     if (!isFireUrl(fireUrl)) {
       throw new RuleError(
         "bad_fire_url",
-        "That isn't a Claude task's Fire URL. It starts with https://api.anthropic.com/v1/claude_code/routines/ and ends with /fire.",
+        "That isn't a Claude task's Fire URL.",
+        "Copy the Fire URL from the task's API trigger again. It starts with https://api.anthropic.com/v1/claude_code/routines/ and ends with /fire.",
       );
     }
     if (!/^[\x21-\x7e]+$/.test(key) || key.length > MAX_KEY_LENGTH) {
-      throw new RuleError("bad_key", "That isn't a task's token. Copy it again from Claude.");
+      throw new RuleError(
+        "bad_key",
+        "That isn't a task's token.",
+        "In the task's API trigger, generate a new token, and paste it with the Fire URL.",
+      );
     }
     const sealedKey = await sealText(key, {
       serverSecret: env.SERVER_SECRET,
@@ -70,11 +90,12 @@ const ACTIONS = {
       owner: actor.personId,
     });
     await askStore(env, actor, "saveWakeSettings", { fireUrl, sealedKey });
-    return "/settings";
+    return testTask(request);
   },
+  "test-task": testTask,
   "forget-wake-settings": async ({ env, actor }) => {
     await askStore(env, actor, "forgetWakeSettings");
-    return "/settings";
+    return "/setup";
   },
   "start-alerts": async ({ env, actor }) => {
     // Anyone who knows an ntfy topic can read it, so the server makes one nobody can guess.
@@ -88,7 +109,8 @@ const ACTIONS = {
   },
   disconnect: async ({ env, origin, actor }) => {
     await revokeEveryGrant(env, origin, actor.personId);
-    return "/settings";
+    await askStore(env, actor, "forgetConnections");
+    return "/setup";
   },
   "pause-server": async ({ env, actor }) => {
     await askStore(env, actor, "setServerPaused", { isPaused: true });
@@ -125,7 +147,13 @@ const ACTIONS = {
 export async function runAction(name, form, { env, origin, person, fetcher }) {
   const readField = (/** @type {string} */ field) => {
     const value = form.get(field);
-    if (typeof value !== "string") throw new RuleError("missing_field", `The ${field} is missing.`);
+    if (typeof value !== "string") {
+      throw new RuleError(
+        "missing_field",
+        `The ${field} is missing.`,
+        "Go back, reload the page, and fill in the form again.",
+      );
+    }
     return value;
   };
   if (name === "accept-privacy") {

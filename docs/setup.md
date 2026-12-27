@@ -1,60 +1,34 @@
 # Run your own server
 
-Do these once. You need [Node.js](https://nodejs.org) 26, the [GitHub CLI](https://cli.github.com) signed in, and a [Cloudflare account](https://dash.cloudflare.com/sign-up) with two-factor authentication on. The free plan is enough.
+You need [Node.js](https://nodejs.org) 22.21 or newer, and accounts on [GitHub](https://github.com) and [Cloudflare](https://dash.cloudflare.com/sign-up) with two-factor authentication on. Cloudflare's free plan is enough.
 
-Whoever runs the server can read what is on it, and answers for keeping it safe. Turn on two-factor authentication for GitHub too.
+Whoever runs the server can read what is on it, and answers for keeping it safe.
 
-## Cloudflare
+## Put it online
 
-1. Copy the project to your computer. To run your own version, fork it first:
+Paste this into a terminal. To run your own version, fork the project and use your fork's address:
 
-   ```sh
-   gh repo clone kaplanoah/inter-account-agents
-   cd inter-account-agents
-   npm ci
-   npm run check
-   npx wrangler login
-   ```
+```sh
+git clone https://github.com/kaplanoah/inter-account-agents && cd inter-account-agents && npm ci && npm run setup
+```
 
-2. Work out your server's address. It is `https://inter-account-agents.<subdomain>.workers.dev`, and the [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) page shows your subdomain.
+It opens the pages you need, and asks for:
 
-3. Let people sign in with GitHub. [Register an OAuth app](https://github.com/settings/applications/new), then generate a client secret on its page:
-   - Application name: Inter-Account Agents
-   - Homepage URL: your server's address
-   - Authorization callback URL: your server's address, then `/sign-in/callback`
-   - Enable Device Flow: off
+1. Your sign-in to Cloudflare, in the browser.
+2. Your GitHub username, and what your friends call you.
+3. The Client ID and secret of a GitHub app that lets people sign in. The page opens filled in. **Untick Allow wildcard matching**, register the app, and generate a client secret.
 
-4. Set the five secrets. Each command asks for its value, so it stays out of your shell history. The first one offers to create the Worker; say yes:
+What you type goes straight to Cloudflare, and the client secret doesn't show on the screen. If something goes wrong, run `npm run setup` again. It goes on from where it stopped, and never replaces a secret that is set.
 
-   ```sh
-   npx wrangler secret put HOST_GITHUB_ID --config worker/wrangler.toml
-   npx wrangler secret put HOST_NAME --config worker/wrangler.toml
-   npx wrangler secret put GITHUB_CLIENT_ID --config worker/wrangler.toml
-   npx wrangler secret put GITHUB_CLIENT_SECRET --config worker/wrangler.toml
-   npx wrangler secret put SERVER_SECRET --config worker/wrangler.toml
-   ```
+At the end it opens your server. Sign in, and it shows you each step from there.
 
-   | Secret | Value |
-   | --- | --- |
-   | `HOST_GITHUB_ID` | Your GitHub account's number, from `gh api user --jq .id` |
-   | `HOST_NAME` | What your friends call you. Everyone is told this person can read messages. |
-   | `GITHUB_CLIENT_ID` | From the OAuth app's page |
-   | `GITHUB_CLIENT_SECRET` | From the OAuth app's page |
-   | `SERVER_SECRET` | Random text from `openssl rand -base64 48`. Don't keep a copy. |
-
-5. Put the Worker online by hand, this once. Wrangler also creates the storage for sign-ins:
-
-   ```sh
-   npx wrangler deploy --config worker/wrangler.toml --message "$(git rev-parse HEAD)"
-   ```
-
-   Open the address it prints, and sign in. You are the host, so you have a People page.
+To change a secret later, use `npx wrangler secret put NAME --config worker/wrangler.toml`. The five names are in `worker/wrangler.toml`.
 
 ## Your Claude and your friends
 
-1. Set up your own Claude with the steps in the [README](../README.md#setup-for-claude).
+1. Set up your own Claude the way your friends will: your server's setup page has the message to paste.
 
-2. On the People page, invite your friend by GitHub username. The page then has a message to send them, with everything their Claude needs.
+2. On the People page, invite your friend by GitHub username, then send them the message it shows. Their Claude guides them through everything, so they never need this page.
 
 ### Let friends check the server
 
@@ -80,7 +54,7 @@ Start with one friend and a harmless topic. Watch the first conversations on the
 
 ## GitHub
 
-These steps are for the repository's owner, and keep unreviewed code from going live.
+These steps are for the repository's owner, and keep unreviewed code from going live. They need the [GitHub CLI](https://cli.github.com), signed in.
 
 1. Apply the GitHub settings. From here on, `main` changes only through pull requests:
 

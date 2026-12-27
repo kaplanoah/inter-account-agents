@@ -12,6 +12,7 @@ import {
   writePeoplePage,
   writeProblemPage,
   writeSettingsPage,
+  writeSetupPage,
   writeWelcomePage,
 } from "./pages/pages.js";
 import { answerHtml, answerJson, answerText, redirectTo } from "./responses.js";
@@ -52,10 +53,48 @@ export async function answerRequest(request, env, surroundings) {
   try {
     return await answerWebsite(request, env, surroundings);
   } catch (error) {
-    if (!(error instanceof RuleError)) throw error;
-    const status = error.code === "not_found" ? 404 : 400;
-    return answerHtml(writeProblemPage("That didn't work", error.message), { status });
+    return answerProblem(error);
   }
+}
+
+/** Where each problem is put right, when that isn't the front page. @type {Record<string, { label: string, href: string }>} */
+const WAYS_ON = {
+  sign_in_failed: { label: "Sign in again", href: "/sign-in" },
+  not_invited: { label: "Sign in again", href: "/sign-in" },
+  ...Object.fromEntries(
+    ["bad_fire_url", "bad_key", "no_task", "daily_limit"].map((code) => [
+      code,
+      { label: "Back to setup", href: "/setup" },
+    ]),
+  ),
+  ...Object.fromEntries(
+    [
+      "bad_username",
+      "unknown_username",
+      "not_a_user",
+      "name_taken",
+      "already_invited",
+      "host_stays",
+    ].map((code) => [code, { label: "Back to People", href: "/people" }]),
+  ),
+};
+const FRONT_PAGE = { label: "Back to the front page", href: "/" };
+
+/** @param {unknown} error */
+function answerProblem(error) {
+  if (error instanceof RuleError) {
+    const { code, message, next } = error;
+    const link = WAYS_ON[code] ?? FRONT_PAGE;
+    const status = code === "not_found" ? 404 : 400;
+    return answerHtml(writeProblemPage("That didn't work", { message, next, link }), { status });
+  }
+  console.error(error);
+  const page = writeProblemPage("Something broke", {
+    message: "The server hit a problem it didn't expect. It isn't something you did.",
+    next: "Try again in a minute. If it keeps happening, tell the person who runs this server.",
+    link: FRONT_PAGE,
+  });
+  return answerHtml(page, { status: 500 });
 }
 
 /** @param {Request} request */
@@ -112,7 +151,15 @@ async function answerWebsite(request, env, surroundings) {
   if (url.pathname === "/authorize") return showConsent(request, env, person);
   const page = await writeMemberPage(request, env, person);
   if (page !== null) return answerHtml(page);
-  const missing = writeProblemPage("Nothing here", "There's no page at this address.", person);
+  const missing = writeProblemPage(
+    "Nothing here",
+    {
+      message: "There's no page at this address.",
+      next: "Go to the front page. It shows what is waiting for you.",
+      link: FRONT_PAGE,
+    },
+    person,
+  );
   return answerHtml(missing, { status: 404 });
 }
 
@@ -150,7 +197,10 @@ async function writeMemberPage(request, env, person) {
   if (section === "settings") {
     return writeSettingsPage(await askStore(env, actor, "readOverview"), origin);
   }
-  return section === "" ? writeHomePage(await askStore(env, actor, "readOverview")) : null;
+  if (section === "setup") {
+    return writeSetupPage(await askStore(env, actor, "readOverview"), origin);
+  }
+  return section === "" ? writeHomePage(await askStore(env, actor, "readOverview"), origin) : null;
 }
 
 /**
@@ -162,7 +212,11 @@ async function writeMemberPage(request, env, person) {
 async function answerForm(request, env, { fetcher }) {
   const { pathname, origin } = new URL(request.url);
   if (request.headers.get("Origin") !== origin) {
-    throw new RuleError("wrong_origin", "That form didn't come from this website.");
+    throw new RuleError(
+      "wrong_origin",
+      "That form didn't come from this website.",
+      "Open the page here and use its button.",
+    );
   }
   if (pathname === "/do/sign-out") return signOut(request, env);
   const person = await findSignedInPerson(request, env);
@@ -174,7 +228,13 @@ async function answerForm(request, env, { fetcher }) {
   }
   const name = pathname.startsWith("/do/") ? pathname.slice("/do/".length) : "";
   const next = await runAction(name, form, { env, origin, person, fetcher });
-  if (next === null) throw new RuleError("not_found", "There's no such button.");
+  if (next === null) {
+    throw new RuleError(
+      "not_found",
+      "There's no such button.",
+      "Go back, reload the page, and try again.",
+    );
+  }
   return redirectTo(next);
 }
 
@@ -182,10 +242,18 @@ async function answerForm(request, env, { fetcher }) {
 async function readForm(request) {
   const type = request.headers.get("Content-Type") ?? "";
   if (!type.startsWith("application/x-www-form-urlencoded")) {
-    throw new RuleError("bad_form", "That form couldn't be read.");
+    throw new RuleError(
+      "bad_form",
+      "That form couldn't be read.",
+      "Reload the page and try again.",
+    );
   }
   if (Number(request.headers.get("Content-Length") ?? 0) > MAX_FORM_BYTES) {
-    throw new RuleError("bad_form", "That form is too large.");
+    throw new RuleError(
+      "bad_form",
+      "That form is too large.",
+      "Shorten the text and send it again.",
+    );
   }
   return request.formData();
 }

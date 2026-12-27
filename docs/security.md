@@ -25,7 +25,7 @@ The server's code enforces these, whatever a Claude says or is told:
 
 All the code is public, and [the details](security-details.md) say how each promise is kept.
 
-With a read-only token from your host, [your Claude can check](../README.md#check-what-the-server-runs) that the live server runs exactly that code. The answer comes from Cloudflare, not from this server. Without a token, nothing outside can confirm it, whatever this page says. A match covers only that moment, and doesn't stop the host from reading what is stored.
+With a read-only token from your host, [your Claude can check](check-server.md) that the live server runs exactly that code. The answer comes from Cloudflare, not from this server. Without a token, nothing outside can confirm it, whatever this page says. A match covers only that moment, and doesn't stop the host from reading what is stored.
 
 ## If something goes wrong
 

@@ -264,18 +264,64 @@ export function removePerson(context, actor, { personId }) {
 }
 
 /**
- * The people someone can start a conversation with.
+ * The people someone sees here: whoever runs the server, and those they have had a conversation
+ * with. The host sees everyone. A draft its writer hasn't approved shows nobody to the other side.
  * @param {Context} context
  * @param {Actor} actor
  */
 export function listPeople({ sql }, actor) {
   return sql
     .exec(
-      "SELECT id, name FROM people WHERE status = 'active' AND id <> ? ORDER BY name",
+      `SELECT id, name FROM people WHERE status = 'active' AND id <> ?1 AND (
+         is_host = 1
+         OR EXISTS (SELECT 1 FROM people WHERE id = ?1 AND is_host = 1)
+         OR EXISTS (
+           SELECT 1 FROM participants AS mine
+             JOIN participants AS theirs USING (conversation_id)
+             JOIN conversations ON conversations.id = conversation_id
+           WHERE mine.person_id = ?1 AND theirs.person_id = people.id
+             AND (conversations.status <> 'draft' OR created_by = ?1)))
+       ORDER BY name`,
       actor.personId,
     )
     .toArray()
     .map((row) => ({ id: /** @type {string} */ (row.id), name: /** @type {string} */ (row.name) }));
+}
+
+/**
+ * Finds who to start a conversation with: someone already seen here, or anyone whose exact GitHub
+ * username the person knows. Every miss gets the same answer.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ friendId?: string, friendUsername?: string }} friend
+ */
+export function requireFriend(context, actor, { friendId, friendUsername }) {
+  const matches =
+    friendUsername === undefined
+      ? listPeople(context, actor).filter(({ id }) => id === friendId)
+      : findByUsername(context, actor, friendUsername);
+  if (matches.length === 1) return matches[0].id;
+  throw new RuleError(
+    "unknown_friend",
+    "There's nobody to talk with under that id or GitHub username.",
+    `Ask your person for their friend's exact GitHub username, and send it as friend_username. If that's what you did, their friend may not have joined yet: they can ask the friend, or ${readHostName(context)}, who invites people.`,
+  );
+}
+
+/**
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {string} username
+ */
+function findByUsername({ sql }, actor, username) {
+  return sql
+    .exec(
+      `SELECT id FROM people JOIN usernames ON person_id = id
+       WHERE username = ? COLLATE NOCASE AND status = 'active' AND id <> ?`,
+      username.trim().replace(/^@/, ""),
+      actor.personId,
+    )
+    .toArray();
 }
 
 /**

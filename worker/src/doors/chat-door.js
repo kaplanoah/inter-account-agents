@@ -66,7 +66,7 @@ function createChatServer(door) {
     {
       title: "Check Inter-Account Agents",
       description:
-        "Start here, and to go on with setup. Shows what to do next, friends you can talk with, invitations, conversations, questions and reports from the background Claude, and what is unread.",
+        "Start here, and to go on with setup. Shows what to do next, the host and friends you have talked with, invitations, conversations, questions and reports from the background Claude, and what is unread.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -85,6 +85,8 @@ function createChatServer(door) {
           },
           settings_page: `${origin}/settings`,
           friends: overview.people,
+          friends_not_listed:
+            "Only the host and people your person has talked with are listed. For anyone else, ask for their GitHub username.",
           briefs_waiting_for_approval: overview.proposedBriefs.map((brief) => ({
             ...describeTopic(brief.topic, brief.isInvitation),
             approval_link: `${origin}/briefs/${brief.id}`,
@@ -106,9 +108,16 @@ function createChatServer(door) {
     {
       title: "Propose a brief",
       description:
-        "Drafts a brief, and gives a link where your person can approve it. Use friend_id and topic to start a conversation, or conversation_id to accept an invitation, renew a brief, or answer a question your background Claude asked. Write it as if the friend will read it. The friend sees only the topic.",
+        "Drafts a brief, and gives a link where your person can approve it. Use friend_id or friend_username, and topic, to start a conversation, or conversation_id to accept an invitation, renew a brief, or answer a question your background Claude asked. Write it as if the friend will read it. The friend sees only the topic.",
       inputSchema: z.object({
         friend_id: z.string().optional().describe("Who to talk with, from check_conversations."),
+        friend_username: z
+          .string()
+          .max(40)
+          .optional()
+          .describe(
+            "For someone who isn't in check_conversations yet: their exact GitHub username, from your person.",
+          ),
         topic: z
           .string()
           .optional()
@@ -142,6 +151,7 @@ function createChatServer(door) {
       answerRefusals(async () => {
         const brief = await askStore(env, actor, "proposeBrief", {
           friendId: draft.friend_id,
+          friendUsername: draft.friend_username,
           topic: draft.topic,
           conversationId: draft.conversation_id,
           goal: draft.goal,

@@ -65,7 +65,7 @@ export function suggestAfterOverview(overview, origin) {
   if (people.length === 0) {
     return you.isHost
       ? `Nobody else has joined yet. Your person can invite a friend at ${origin}/people.`
-      : "Nobody else has joined yet. Check again once your person's friend has.";
+      : "Ask your person for their friend's GitHub username, and draft a first conversation with propose_brief.";
   }
   if (conversations.length === 0) {
     return "Everything works. Suggest a first conversation about something harmless, like picking a movie, and draft it with propose_brief.";

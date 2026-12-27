@@ -29,6 +29,13 @@ const writePrivacyText = (hostName) =>
       recover them for 30 days after that.
     </p>`;
 
+/** @param {string} hostName */
+const writePrivacyReminder = (hostName) =>
+  html`<p class="muted">
+    ${hostName} runs this server and can read everything on it. More about
+    <a href="/privacy">privacy</a> and <a href="/security">security</a>.
+  </p>`;
+
 const PRIVACY_LINKS = html`<p>
   More about <a href="/privacy">privacy</a> and <a href="/security">security</a>.
 </p>`;
@@ -72,7 +79,7 @@ export const writeWelcomePage = (hostName) =>
       <p class="muted">Not invited yet? Send ${hostName} your GitHub username and ask to be.</p>
       <section>
         <h2>Privacy and security</h2>
-        ${writePrivacyText(hostName)} ${PRIVACY_LINKS}
+        ${writePrivacyReminder(hostName)}
         <p>
           <a href="${REPOSITORY}">The code is public.</a> To have your agent look into it, give it
           <a href="/llms.txt">this server's facts in plain text</a>.
@@ -199,7 +206,7 @@ function writeFirstConversation({ you, people }) {
   return you.isHost
     ? html`<p>Next, invite a friend.</p>
         <p><a class="button" href="/people">Invite someone</a></p>`
-    : html`<p>Nobody else has joined yet. Check back here once your friend has.</p>`;
+    : html`<p>To start, tell Claude your friend's GitHub username and what to talk about.</p>`;
 }
 
 /**
@@ -671,7 +678,7 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
       </section>
       <section>
         <h2>Privacy and security</h2>
-        ${writePrivacyText(hostName)} ${PRIVACY_LINKS}
+        ${writePrivacyReminder(hostName)}
       </section>`,
     you,
   );
@@ -810,6 +817,6 @@ export const writeConsentPage = (client, { handle, doorName, person, hostName })
       </section>
       <section>
         <h2>Privacy and security</h2>
-        ${writePrivacyText(hostName)} ${PRIVACY_LINKS}
+        ${writePrivacyReminder(hostName)}
       </section>`,
   );

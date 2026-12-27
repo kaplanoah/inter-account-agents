@@ -11,6 +11,7 @@ import {
 } from "../worker/src/core/people.js";
 import { saveTaskStatus } from "../worker/src/core/task-status.js";
 import { endWebSession, findWebSession, startWebSession } from "../worker/src/core/web-sessions.js";
+import { runOperation } from "../worker/src/operations.js";
 import { createTestServer } from "./test-server.js";
 
 test("a stranger who signs in is nobody here", () => {
@@ -33,6 +34,51 @@ test("an invited person can do nothing until they accept who can see their messa
   assert.deepEqual(server.run(server.ada, "chat", "readOverview").people, [
     { id: sam.id, name: "Sam" },
   ]);
+});
+
+test("people see the host and those they have talked with, and nobody else", () => {
+  const server = createTestServer();
+  const { ada } = server;
+  const sam = server.invite("Sam", "github:2");
+  const eve = server.invite("Eve", "github:3");
+  const listNames = (/** @type {string} */ personId) =>
+    server.run(personId, "chat", "readOverview").people.map(({ name }) => name);
+  assert.deepEqual(listNames(ada), ["Eve", "Sam"]);
+  assert.deepEqual(listNames(sam), ["Ada"]);
+  const draft = { topic: "Dinner", goal: "Agree on a time." };
+  assert.equal(
+    server.refuse(sam, "chat", "proposeBrief", { ...draft, friendId: eve }),
+    "unknown_friend",
+  );
+
+  const brief = server.run(sam, "chat", "proposeBrief", { ...draft, friendUsername: "@EVE" });
+  assert.deepEqual(brief.friendNames, ["Eve"]);
+  assert.deepEqual(listNames(eve), ["Ada"], "a draft shows its writer to nobody");
+  server.run(sam, "page", "approveBrief", { briefId: brief.id });
+  assert.deepEqual(listNames(eve), ["Ada", "Sam"]);
+  assert.deepEqual(listNames(sam), ["Ada", "Eve"]);
+});
+
+test("a username finds only someone else who has joined, and every miss looks the same", () => {
+  const server = createTestServer();
+  const sam = server.invite("Sam", "github:2");
+  const gone = server.invite("Gone", "github:4");
+  server.run(server.ada, "page", "removePerson", { personId: gone });
+  server.run(server.ada, "page", "invitePerson", {
+    name: "Late",
+    signInId: "github:5",
+    username: "late",
+  });
+  const answers = ["nobody", "gone", "late", "sam"].map((friendUsername) => {
+    const answer = runOperation(server.context, { personId: sam, via: "chat" }, "proposeBrief", {
+      friendUsername,
+      topic: "Dinner",
+      goal: "Agree on a time.",
+    });
+    return answer.isAllowed ? "allowed" : answer;
+  });
+  assert.equal(answers[0] === "allowed" ? "" : answers[0].code, "unknown_friend");
+  for (const answer of answers) assert.deepEqual(answer, answers[0]);
 });
 
 test("only the host can invite, remove, list everyone, or switch the server off", () => {

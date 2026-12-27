@@ -263,6 +263,21 @@ test("people find those pages before they sign in and before they join", async (
   }
 });
 
+test("the full privacy notice is only for joining, and other pages have a line with links", async () => {
+  const { browse, ada, inviteOnly } = createTestWebsite();
+  const full = /Leave out passwords/;
+  assert.match(await (await browse(inviteOnly("Sam", "github:2"), "/")).text(), full);
+  for (const [browser, path] of /** @type {const} */ ([
+    [null, "/"],
+    [ada, "/settings"],
+  ])) {
+    const page = await (await browse(browser, path)).text();
+    assert.doesNotMatch(page, full);
+    assert.match(page, /Ada runs this server and can read everything on it/);
+    assert.match(page, /href="\/privacy"[\s\S]*href="\/security"/);
+  }
+});
+
 test("an agent can read both documents in full, with who runs the server and which code", async () => {
   const { env, browse } = createTestWebsite();
   env.VERSION.tag = "0123456789ab";

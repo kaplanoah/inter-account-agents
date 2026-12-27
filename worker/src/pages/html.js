@@ -97,6 +97,18 @@ const STYLE = `
   .exchange .answered { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0; text-wrap: balance; }
   .refresh { display: inline-flex; align-items: baseline; gap: 0.5rem; padding-block: 0.75rem; font-weight: 500; text-decoration: none; white-space: nowrap; }
   .refresh svg { align-self: center; }
+  @media (prefers-reduced-motion: no-preference) {
+    .exchange:target > div > div { animation: run 0.9s ease-in-out both; }
+    .exchange:target > div > div + div { animation-delay: 0.35s; }
+    .exchange:target .refresh svg { animation: turn 0.9s ease-in-out; }
+  }
+  @keyframes run {
+    0% { background: linear-gradient(var(--accent), var(--accent)) left top / 0 2px no-repeat; }
+    45% { background: linear-gradient(var(--accent), var(--accent)) left top / 100% 2px no-repeat; }
+    55% { background: linear-gradient(var(--accent), var(--accent)) right top / 100% 2px no-repeat; }
+    100% { background: linear-gradient(var(--accent), var(--accent)) right top / 0 2px no-repeat; }
+  }
+  @keyframes turn { to { transform: rotate(1turn); } }
   @media (max-width: 30rem) { .exchange > div { grid-template-columns: 1fr; } .exchange > div > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); } }
   li > code { margin-block: 0.8rem; }
   .lines { white-space: pre-wrap; }

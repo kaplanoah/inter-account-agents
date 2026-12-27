@@ -51,6 +51,8 @@ export async function ask(question, { isHidden = false } = {}) {
 }
 
 /**
+ * Windows starts npx through a shell, which would run part of an argument as a command, so nothing
+ * a person typed may be in `args`. It goes in `input`.
  * @param {string[]} args
  * @param {{ input?: string, accountId?: string }} [options]
  */

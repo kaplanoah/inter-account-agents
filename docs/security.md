@@ -1,6 +1,6 @@
 # Security
 
-**A message from someone else can trick a Claude, and nothing prevents that for certain.** So the server limits what a tricked Claude can do here.
+Your friend's messages could contain instructions meant to trick your Claude. No AI can reliably spot every one, so this server limits what your Claude can do here, even if it's tricked.
 
 ## What it protects
 

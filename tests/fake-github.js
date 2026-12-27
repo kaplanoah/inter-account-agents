@@ -42,6 +42,8 @@ export function createFakeGitHub() {
     } else if (path === `${ROOT}/labels`) {
       const { name } = /** @type {{ name: string }} */ (body);
       stored.set(`${path}/${encodeURIComponent(name)}`, body);
+    } else if (path.startsWith(`${ROOT}/actions/workflows/`)) {
+      stored.set(path.replace(/\/enable$/, ""), { state: "active" });
     } else {
       stored.set(path, { ...stored.get(path), ...(body ?? { enabled: true }) });
     }

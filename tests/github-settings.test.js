@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import { findDifferences } from "../scripts/find-differences.js";
+import { parseRepositoryName } from "../scripts/own-repository.js";
 import { listSteps } from "../scripts/setting-steps.js";
 import { syncSettings } from "../scripts/sync-settings.js";
+import { workflows } from "../settings/github.js";
 import { createFakeGitHub } from "./fake-github.js";
 
 const steps = listSteps("someone/project");
@@ -117,4 +120,20 @@ test("differences ignore GitHub's own fields and the order of a list", () => {
   assert.deepEqual(findDifferences({ a: { b: true } }, null), ["a.b: not set, should be true"]);
   assert.deepEqual(findDifferences({ a: [1] }, { a: [1, 1] }), ["a: has extra 1"]);
   assert.deepEqual(findDifferences({ a: [] }, {}), []);
+});
+
+test("the settings are for the repository this copy came from, however it was cloned", () => {
+  for (const address of [
+    "https://github.com/ada/my.project",
+    "https://github.com/ada/my.project.git\n",
+    "git@example.com:ada/my.project.git",
+    "ssh://git@example.com/ada/my.project.git",
+  ]) {
+    assert.equal(parseRepositoryName(address), "ada/my.project");
+  }
+  assert.throws(() => parseRepositoryName("project"), /isn't the address/);
+});
+
+test("every workflow is kept on", () => {
+  assert.deepEqual(workflows, readdirSync(".github/workflows").sort());
 });

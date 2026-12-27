@@ -6,14 +6,21 @@ const ACCOUNT = { id: "7".repeat(32), name: "Ada" };
 const TOKEN = "t".repeat(40);
 const REPOSITORY = "ada/project";
 
-/** @param {{ answers?: string[], permission?: string, branches?: string[] }} [world] */
-function createWorld({ answers = [TOKEN], permission = "ADMIN", branches = ["main"] } = {}) {
+/** @param {{ answers?: string[], permission?: string, branches?: string[], linked?: string }} [world] */
+function createWorld({
+  answers = [TOKEN],
+  permission = "ADMIN",
+  branches = ["main"],
+  linked = REPOSITORY,
+} = {}) {
   /** @type {string[]} */
   const said = [];
   /** @type {{ command: string, input: string | undefined }[]} */
   const changes = [];
   /** @type {import("../scripts/deploys-setup.js").Tools} */
   const tools = {
+    repository: REPOSITORY,
+    linkedRepository: `https://github.com/${linked}`,
     ask: async (question, { isHidden = false } = {}) => {
       assert.ok(isHidden, "the token never shows");
       const answer = answers.shift();
@@ -29,6 +36,7 @@ function createWorld({ answers = [TOKEN], permission = "ADMIN", branches = ["mai
       ),
     github: (args, input) => {
       if (args[0] === "repo") {
+        assert.equal(args[2], REPOSITORY, "gh may guess the project a fork came from");
         return JSON.stringify({ nameWithOwner: REPOSITORY, viewerPermission: permission });
       }
       if (args[0] === "api") {
@@ -86,6 +94,15 @@ test("no token is asked for unless only main could use it", async () => {
     await assert.rejects(setUpDeploys(tools), /npm run settings -- --apply/);
     assert.deepEqual(changes, []);
   }
+});
+
+test("a fork whose website still links to the original is told what to change", async () => {
+  const { tools, changes } = createWorld({ linked: "someone/original", answers: [] });
+  await assert.rejects(
+    setUpDeploys(tools),
+    /repository\.js, set REPOSITORY to "https:\/\/github\.com\/ada\/project"/,
+  );
+  assert.deepEqual(changes, []);
 });
 
 test("someone who doesn't own the repository, or has no gh, is told what to do", async () => {

@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { startWebSession } from "../worker/src/core/web-sessions.js";
+import { REPOSITORY } from "../worker/src/repository.js";
 import { FONTS, answerRequest, createTestWebsite } from "./test-website.js";
 
 const { readReturnPath } = await import("../worker/src/sign-in.js");
@@ -244,11 +245,10 @@ test("the privacy and security pages are the files on GitHub, in the version tha
     assert.equal(response.status, 303);
     return response.headers.get("Location");
   };
-  const repository = "https://github.com/kaplanoah/inter-account-agents";
-  assert.equal(await askWhere("/privacy"), `${repository}/blob/main/docs/privacy.md`);
+  assert.equal(await askWhere("/privacy"), `${REPOSITORY}/blob/main/docs/privacy.md`);
   env.VERSION.tag = "0123456789ab";
-  assert.equal(await askWhere("/privacy"), `${repository}/blob/0123456789ab/docs/privacy.md`);
-  assert.equal(await askWhere("/security"), `${repository}/blob/0123456789ab/docs/security.md`);
+  assert.equal(await askWhere("/privacy"), `${REPOSITORY}/blob/0123456789ab/docs/privacy.md`);
+  assert.equal(await askWhere("/security"), `${REPOSITORY}/blob/0123456789ab/docs/security.md`);
 });
 
 test("people find those pages before they sign in and before they join", async () => {

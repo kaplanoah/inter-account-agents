@@ -56,7 +56,7 @@ test("a stranger sees only the public pages, and is sent to sign in from anywher
   const { browse } = createTestWebsite();
   const front = await browse(null, "/");
   assert.equal(front.status, 200);
-  assert.match(await front.text(), /Ada runs this server and can read everything on it/);
+  assert.match(await front.text(), /href="\/sign-in"/);
   for (const path of ["/settings", "/people", "/conversations/any", "/briefs/any", "/missing"]) {
     const response = await browse(null, path);
     assert.equal(response.status, 303, path);
@@ -260,17 +260,20 @@ test("people find those pages before they sign in and before they join", async (
   }
 });
 
-test("the full privacy notice is only for joining, and other pages have a line with links", async () => {
+test("nobody joins without the full privacy notice, and other pages link to the details", async () => {
   const { browse, ada, inviteOnly } = createTestWebsite();
   const full = /Leave out passwords/;
-  assert.match(await (await browse(inviteOnly("Sam", "github:2"), "/")).text(), full);
+  const hostCanRead = /Ada runs this server and can read everything on it/;
+  const joinPage = await (await browse(inviteOnly("Sam", "github:2"), "/")).text();
+  assert.match(joinPage, hostCanRead);
+  assert.match(joinPage, full);
+  assert.match(await (await browse(ada, "/settings")).text(), hostCanRead);
   for (const [browser, path] of /** @type {const} */ ([
     [null, "/"],
     [ada, "/settings"],
   ])) {
     const page = await (await browse(browser, path)).text();
     assert.doesNotMatch(page, full);
-    assert.match(page, /Ada runs this server and can read everything on it/);
     assert.match(page, /href="\/privacy"[\s\S]*href="\/security"/);
   }
 });

@@ -61,8 +61,10 @@ const STYLE = `
   dl { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: 0.85rem 1.5rem; margin: 0 0 1.25rem; }
   dt { color: var(--muted); font-size: 0.9375rem; line-height: 1.75; }
   dd { margin: 0; white-space: pre-wrap; }
+  ol, ul { padding-left: 1.4rem; }
+  li { margin-block: 0.4rem; }
   ul.plain { margin: 0; padding: 0; list-style: none; }
-  ul.plain li { padding-block: 0.9rem; border-top: 1px solid var(--rule); }
+  ul.plain li { margin: 0; padding-block: 0.9rem; border-top: 1px solid var(--rule); }
   ul.plain li:first-child { padding-top: 0; border-top: 0; }
   ul.plain li > a:first-child { font-weight: 600; }
   .lead { color: var(--muted); font-size: 1.125rem; line-height: 1.5; }
@@ -80,16 +82,16 @@ const STYLE = `
   code { display: block; margin-bottom: 0.9rem; padding: 0.75rem 0.85rem; border-radius: 6px; background: var(--tint); font: 0.875rem/1.55 ui-monospace, monospace; user-select: all; }
   form { margin: 0; }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.25rem; }
-  button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0.6rem 1.5rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: var(--on-accent); font: inherit; line-height: 1.3; font-weight: 600; text-decoration: none; cursor: pointer; }
+  button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0.6rem 1.125rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: var(--on-accent); font: inherit; line-height: 1.3; font-weight: 600; text-decoration: none; cursor: pointer; }
   label + button { margin-top: 1.25rem; }
   form + p { margin-top: 1.5rem; }
   .quiet { background: none; border-color: var(--border); color: var(--accent); }
   .danger { background: none; border-color: var(--danger); color: var(--danger); }
   nav form > button { margin: 0; border: 0; padding: 0; background: none; color: var(--accent); font-weight: 400; }
-  .front { padding-top: clamp(2rem, 14vw, 8.5rem); }
+  .front { padding-top: clamp(1.5rem, 7vw, 4rem); }
   .front h1 { font-size: clamp(2.375rem, 8vw, 3.25rem); }
   .front .lead { margin-bottom: 1.5rem; }
-  .front section { margin-top: clamp(2.5rem, 12vw, 6rem); }
+  .front section:first-of-type { margin-top: clamp(2rem, 7vw, 3.5rem); }
   @media (max-width: 34rem) {
     nav { gap: 0 1rem; font-size: 0.9375rem; }
     dl { grid-template-columns: minmax(0, 1fr); gap: 0; }

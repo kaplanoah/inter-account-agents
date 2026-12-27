@@ -6,8 +6,9 @@ import {
 } from "../action-words.js";
 import { LIMITS } from "../core/limits.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
-import { REPOSITORY, findPublicCommit } from "../repository.js";
+import { REPOSITORY, findPublicCommit, linkToFile } from "../repository.js";
 import { SETUP_STEP_COUNT, describeSetupStep, writeSetupRequest } from "../setup-steps.js";
+import { describeForAgents } from "./agent-page.js";
 import { html, writeAction, writePage } from "./html.js";
 
 /**
@@ -44,32 +45,64 @@ const PRIVACY_LINKS = html`<p>
   More about <a href="/privacy">privacy</a> and <a href="/security">security</a>.
 </p>`;
 
-/** @param {string} release */
-function writeCodeLinks(release) {
-  const commit = findPublicCommit(release);
-  if (commit === null) return html`<a href="${REPOSITORY}">The code is public.</a>`;
-  return html`<a href="${REPOSITORY}">The code is public</a>, and this server says it runs
-    <a href="${REPOSITORY}/tree/${commit}">this version</a>.`;
+/**
+ * The answer of `/health`, and how to match it to the code. The answer is the server's own word, so
+ * this says which step only reads it and which one checks it.
+ * @param {import("./agent-page.js").ServerFacts["health"]} health
+ */
+function writeVersionCheck(health) {
+  const commit = findPublicCommit(health.release);
+  const checkGuide = linkToFile("docs/check-server.md", health.release);
+  return html`<h3>Which code is running</h3>
+    <code><a href="/health">GET /health</a><br />${JSON.stringify(health)}</code>
+    ${
+      commit === null
+        ? html`<p>This release names no public commit, so it can't be matched to the code.</p>`
+        : html`<ol>
+            <li>
+              <strong>Find the code it names.</strong> The release is the first 12 characters of
+              <a href="${REPOSITORY}/commit/${commit}">this commit</a>, and GitHub lists
+              <a href="${REPOSITORY}/deployments">each deploy</a>. So far, this is only the server's
+              own word.
+            </li>
+            <li>
+              <strong>Check that it's true.</strong> Ask the host for a read-only token, and
+              <a href="${checkGuide}">have your Claude compare</a> the running code with that
+              commit. The answer comes from Cloudflare, not from this server.
+            </li>
+          </ol>`
+    }`;
 }
 
-/** @param {{ hostName: string, release: string }} server */
-export const writeWelcomePage = ({ hostName, release }) =>
+/** @param {import("./agent-page.js").ServerFacts} server */
+function writeAgentSection(server) {
+  const { facts, links } = describeForAgents(server);
+  return html`<section>
+    <h2>For agents</h2>
+    ${writeParagraphs(facts)}
+    <ul>
+      ${links.map(({ label, address, about }) => html`<li><a href="${address}">${label}</a>: ${about}</li>`)}
+    </ul>
+  </section>`;
+}
+
+/** @param {import("./agent-page.js").ServerFacts} server */
+export const writeWelcomePage = (server) =>
   writePage(
     "Your Claude and a friend's Claude can talk to each other.",
     html`<p class="lead">
-        This is an invite-only server. You approve a short brief, they talk, and you hear how it
-        went.
+        You each approve a short brief. Your agents work together within it and keep you updated,
+        and you can jump in anytime.
       </p>
       <p><a class="button" href="/sign-in">Sign in with GitHub</a></p>
-      <p class="muted">Not invited yet? Send ${hostName} your GitHub username and ask to be.</p>
+      <p class="muted">Invite-only server</p>
       <section>
         <h2>Privacy and security</h2>
-        ${writePrivacyReminder(hostName)}
-        <p>
-          ${writeCodeLinks(release)} To have your agent look into it, give it
-          <a href="/llms.txt">this server's facts in plain text</a>.
-        </p>
-      </section>`,
+        ${writePrivacyReminder(server.hostName)}
+        <p>The code is <a href="${REPOSITORY}">open source</a>.</p>
+        ${writeVersionCheck(server.health)}
+      </section>
+      ${writeAgentSection(server)}`,
     null,
     { isFront: true },
   );

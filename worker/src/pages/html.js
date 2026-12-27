@@ -51,6 +51,7 @@ const STYLE = `
   h1 { margin: 0 0 1rem; font-size: clamp(2rem, 6vw, 2.5rem); line-height: 1.12; letter-spacing: -0.025em; font-weight: 600; text-wrap: balance; }
   h2 { margin: 0 0 0.75rem; font-size: 1.1875rem; line-height: 1.3; font-weight: 600; }
   h3 { margin: 2.25rem 0 0.5rem; font-size: 1.0625rem; font-weight: 600; }
+  h4 { margin: 1.5rem 0 0.4rem; font-size: 1.0625rem; font-weight: 600; }
   h2 + h3 { margin-top: 1.25rem; }
   p { margin: 0 0 0.9rem; }
   a { color: var(--accent); text-underline-offset: 0.2em; }
@@ -83,7 +84,13 @@ const STYLE = `
   code { display: block; margin-bottom: 0.9rem; padding: 0.75rem 0.85rem; border-radius: 6px; background: var(--tint); font: 0.875rem/1.55 ui-monospace, monospace; user-select: all; }
   code .name { color: var(--name); }
   code .string { color: var(--string); }
-  code .boolean { color: var(--literal); }
+  code .literal { color: var(--literal); }
+  .exchange { margin-bottom: 1.25rem; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; scroll-margin-top: 1rem; }
+  .exchange code { margin: 0; border-radius: 0; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; min-height: 44px; padding-left: 0.85rem; font-size: 0.9375rem; }
+  .bar .muted { padding-right: 0.85rem; }
+  .refresh { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; }
+  .refresh:focus-visible { outline-offset: -3px; }
   li > code { margin-block: 0.6rem; }
   .lines { white-space: pre-wrap; }
   form { margin: 0; }
@@ -97,6 +104,9 @@ const STYLE = `
   .front { padding-top: clamp(1.5rem, 7vw, 4rem); }
   .front h1 { font-size: clamp(2.375rem, 8vw, 3.25rem); }
   .front .lead { margin-bottom: 1.5rem; }
+  .front h2 { font-size: 1.5rem; text-wrap: balance; }
+  .front h3 { margin-top: 2.5rem; font-size: 1.25rem; }
+  .front h2 + h3 { margin-top: 1.5rem; }
   .front section:first-of-type { margin-top: clamp(2rem, 7vw, 3.5rem); }
   @media (max-width: 34rem) {
     nav { gap: 0 1rem; font-size: 0.9375rem; }

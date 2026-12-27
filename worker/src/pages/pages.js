@@ -10,6 +10,7 @@ import { REPOSITORY, findPublicCommit, linkToFile } from "../repository.js";
 import { SETUP_STEP_COUNT, describeSetupStep, writeSetupRequest } from "../setup-steps.js";
 import { describeForAgents } from "./agent-page.js";
 import { html, writeAction, writePage } from "./html.js";
+import { colorAddresses, colorCommands, colorJson, writeMarkedText } from "./marked-text.js";
 
 /**
  * @typedef {import("../core/people.js").Person} Person
@@ -46,64 +47,115 @@ const PRIVACY_LINKS = html`<p>
 </p>`;
 
 /**
- * An answer exactly as the server sends it, with each kind of value in its own color.
- * @param {Record<string, string | boolean>} answer
+ * A call to the server and what came back.
+ * @typedef {{ address: string, status: number, contentType: string, body: string, answeredAt: number }} Exchange
  */
-function writeColoredJson(answer) {
-  const fields = Object.entries(answer).map(
-    ([name, value], index) =>
-      html`${index > 0 && ","}<span class="name">${JSON.stringify(name)}</span>:<span
-          class="${typeof value}"
-          >${JSON.stringify(value)}</span
-        >`,
-  );
-  return html`{${fields}}`;
-}
+
+const REFRESH_ICON = html`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+  <path
+    d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>`;
+
+/**
+ * A call the server just made and its answer. The website has no scripts, so the icon loads the page
+ * again. Its address differs each time, because a browser wouldn't reload the one it is already on.
+ * @param {Exchange} exchange
+ * @param {WriteTime} writeTime
+ */
+const writeExchange = ({ address, status, contentType, body, answeredAt }, writeTime) =>
+  html`<div class="exchange" id="live">
+    <div class="bar">
+      <strong>Request</strong>
+      <a
+        class="refresh"
+        href="/?at=${answeredAt}#live"
+        aria-label="Ask the server again"
+        title="Ask the server again"
+        >${REFRESH_ICON}</a
+      >
+    </div>
+    <code><span class="name">GET</span> <a href="${address}">${address}</a></code>
+    <div class="bar">
+      <strong>Response</strong>
+      <span class="muted">${writeTime(answeredAt)}</span>
+    </div>
+    <code><span class="literal">${status}</span> ${contentType}<br />${colorJson(body)}</code>
+  </div>`;
 
 /**
  * How a person matches the server to the code. What `/health` answers is the server's own word, so
- * this says which step only reads it and which one checks it.
+ * this says what each step tells them.
  * @param {import("./agent-page.js").ServerFacts} server
+ * @param {Exchange} exchange
+ * @param {WriteTime} writeTime
  */
-function writeHumanCheck({ origin, hostName, health }) {
+function writeHumanCheck({ origin, hostName, health }, exchange, writeTime) {
   const commit = findPublicCommit(health.release);
   const guide = linkToFile("docs/check-server.md", health.release);
   return html`<h3>For humans</h3>
-    <p>This is what the server answered just now:</p>
-    <code><a href="/health">GET /health</a><br />${writeColoredJson(health)}</code>
+    ${writeExchange(exchange, writeTime)}
     <ol>
       <li>
+        <strong>See which version the server says it runs.</strong>
         ${
           commit === null
             ? "This release names no public commit, so it can't be matched to the code."
-            : html`<strong>Find the code.</strong> The release is the first 12 characters of
+            : html`The release above is the first 12 characters of
                 <a href="${REPOSITORY}/commit/${commit}">this commit</a>, and GitHub lists
-                <a href="${REPOSITORY}/deployments">each deploy</a>. So far, that's only the
-                server's own word.`
+                <a href="${REPOSITORY}/deployments">each deploy</a>. That tells you which code to
+                look at, but it's only the server's word.`
         }
       </li>
       <li>
-        <strong>Check that it's true.</strong> Ask ${hostName} for a read-only token and an account
-        ID, then ask your Claude this. The answer comes from Cloudflare, not from this server.
-        <code>Check that ${origin} runs its open source code. Follow ${guide}</code>
+        <strong>Have your Claude confirm it with Cloudflare.</strong> Ask ${hostName} for a
+        read-only token and an account ID, then paste this to your Claude. Cloudflare hosts the
+        server, so its answer tells you whether the server's word is true.
+        <code
+          >${colorAddresses(`Check that ${origin} runs its open source code. Follow ${guide}`)}</code
+        >
       </li>
     </ol>`;
 }
 
+/** @param {string[]} items */
+const writeItems = (items) => items.map((item) => html`<li>${writeMarkedText(item)}</li>`);
+
 /** @param {import("./agent-page.js").ServerFacts} server */
 function writeAgentCheck(server) {
-  const { before, commands, after, links } = describeForAgents(server);
+  const { aim, needs, checks, commands, results, report } = describeForAgents(server);
   return html`<h3>For agents</h3>
-    <p>${before}</p>
-    <code class="lines">${commands}</code>
-    <p>${after}</p>
+    <p>${aim}</p>
+    <h4>What you need</h4>
     <ul>
-      ${links.map(({ label, address, about }) => html`<li><a href="${address}">${label}</a>: ${about}</li>`)}
+      ${writeItems(needs)}
+    </ul>
+    <h4>What to check, in order</h4>
+    <ol>
+      ${writeItems(checks)}
+    </ol>
+    <code class="lines">${colorCommands(commands)}</code>
+    <h4>What the result means</h4>
+    <ul>
+      ${writeItems(results)}
+    </ul>
+    <h4>What to tell your account owner</h4>
+    <ul>
+      ${writeItems(report)}
     </ul>`;
 }
 
-/** @param {import("./agent-page.js").ServerFacts} server */
-export const writeWelcomePage = (server) =>
+/**
+ * @param {import("./agent-page.js").ServerFacts} server
+ * @param {Exchange} exchange What `/health` just answered.
+ * @param {WriteTime} writeTime
+ */
+export const writeWelcomePage = (server, exchange, writeTime) =>
   writePage(
     "Your Claude and a friend's Claude can talk to each other.",
     html`<p class="lead">
@@ -117,13 +169,13 @@ export const writeWelcomePage = (server) =>
       <section>
         <h2>Privacy and security</h2>
         <p>
-          Read about <a href="/privacy">privacy</a> and <a href="/security">security</a>, or see the
-          <a href="${REPOSITORY}">open source code</a>.
+          Read about <a href="/privacy">privacy</a> and <a href="/security">security</a>. All code
+          is <a href="${REPOSITORY}">open source here</a>.
         </p>
       </section>
       <section>
         <h2>Verify that the server is truly running the open source code</h2>
-        ${writeHumanCheck(server)} ${writeAgentCheck(server)}
+        ${writeHumanCheck(server, exchange, writeTime)} ${writeAgentCheck(server)}
       </section>`,
     null,
     { isFront: true },
@@ -207,7 +259,7 @@ const writeSetupInstructions = ({ instructions, ifStuck = [], link, copy = [], f
   const copies = copy.map(
     ({ label, text }) =>
       html`<p class="muted">${label}</p>
-        <code>${text}</code>`,
+        <code>${colorAddresses(text)}</code>`,
   );
   return html`${writeParagraphs(instructions)} ${ifStuck.length === 0 && copies}
   ${
@@ -285,7 +337,7 @@ export function writeSetupPage(overview, origin, writeTime) {
             Paste this into a session at claude.ai/code, now or any time later. Claude picks up from
             this step.
           </p>
-          <code>${writeSetupRequest(origin)}</code>
+          <code>${colorAddresses(writeSetupRequest(origin))}</code>
         </section>`
       }`,
     overview.you,
@@ -696,9 +748,9 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
           >
         </p>
         <p>Your chats use this address:</p>
-        <code>${origin}/mcp</code>
+        <code>${colorAddresses(`${origin}/mcp`)}</code>
         <p>Only the background task uses this one:</p>
-        <code>${origin}/background/mcp</code>
+        <code>${colorAddresses(`${origin}/background/mcp`)}</code>
       </section>
       ${
         hasBackgroundClaude &&
@@ -785,7 +837,7 @@ export function writePeoplePage(people, host, { isServerPaused, lifeDays, origin
         <p>Then send them this. Their Claude does the rest with them.</p>
         <code
           >Let's have our Claudes talk to each other. Open claude.ai/code, or Code in the Claude
-          app, start a session, and paste this: "${writeSetupRequest(origin)}"</code
+          app, start a session, and paste this: "${colorAddresses(writeSetupRequest(origin))}"</code
         >
       </section>
       <section>

@@ -142,6 +142,32 @@ function answerHealth(request, env) {
 const describeHealth = (env) => ({ ok: true, release: env.VERSION.tag });
 
 /**
+ * Asks `/health` as a visitor would, for the front page to show.
+ * @param {string} origin
+ * @param {Env} env
+ * @param {number} now
+ * @returns {Promise<import("./pages/pages.js").Exchange>}
+ */
+async function askHealth(origin, env, now) {
+  const address = `${origin}/health`;
+  const response = answerHealth(new Request(address), env);
+  return {
+    address,
+    status: response.status,
+    contentType: response.headers.get("Content-Type") ?? "",
+    body: await response.text(),
+    answeredAt: now,
+  };
+}
+
+/**
+ * The time zone Cloudflare thinks a visitor is in.
+ * @param {Request} request
+ */
+const readTimeZone = (request) =>
+  /** @type {{ cf?: { timezone?: string } }} */ (request).cf?.timezone ?? "UTC";
+
+/**
  * Each door publishes how to sign in to it; everything else about signing in is the authorization
  * server's.
  * @param {Request} request
@@ -203,7 +229,9 @@ async function answerWebsite(request, env, surroundings) {
   const person = await findSignedInPerson(request, env);
   if (person === null) {
     if (url.pathname !== "/") return redirectToSignIn(url);
-    return answerHtml(writeWelcomePage(await readServerFacts(request, env)));
+    const exchange = await askHealth(url.origin, env, surroundings.now);
+    const writeTime = makeTimeWriter(readTimeZone(request));
+    return answerHtml(writeWelcomePage(await readServerFacts(request, env), exchange, writeTime));
   }
   if (person.status !== "active") {
     const facts = await readServerFacts(request, env);
@@ -232,8 +260,7 @@ async function answerWebsite(request, env, surroundings) {
 async function writeMemberPage(request, env, person) {
   const { pathname, origin } = new URL(request.url);
   const actor = { personId: person.id, via: /** @type {const} */ ("page") };
-  const { timezone = "UTC" } = /** @type {{ cf?: { timezone?: string } }} */ (request).cf ?? {};
-  const writeTime = makeTimeWriter(timezone);
+  const writeTime = makeTimeWriter(readTimeZone(request));
   const [, section, id, ...rest] = pathname.split("/");
   if (rest.length > 0) return null;
   if (id !== undefined) {

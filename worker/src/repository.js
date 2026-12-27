@@ -16,3 +16,10 @@ export const findPublicCommit = (release) => (/^[\da-f]{12}$/.test(release) ? re
  */
 export const linkToFile = (path, release) =>
   `${REPOSITORY}/blob/${findPublicCommit(release) ?? "main"}/${path}`;
+
+/**
+ * Where to browse the code of the version a server runs, or as it is now when the server names no
+ * public commit.
+ * @param {string} release
+ */
+export const linkToCode = (release) => `${REPOSITORY}/tree/${findPublicCommit(release) ?? "main"}`;

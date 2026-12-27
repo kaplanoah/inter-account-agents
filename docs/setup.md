@@ -97,5 +97,5 @@ To review with Codex instead, set the secret `TRUSTED_REVIEW_OPENAI_API_KEY`. Th
 
 1. Revoke it where it was made: Cloudflare's Account API tokens page, or the Claude or OpenAI console. Deleting it from the repository isn't enough, because copies remain.
 2. Make a new one and set it with the same command as before.
-3. For a secret of the server's own, [security-details.md](security-details.md#if-the-server-may-be-compromised) has the order to do things in.
+3. For a secret of the server's own, [security.md](security.md#if-the-server-may-be-compromised) has the order to do things in.
 4. For a Cloudflare token, look at the Worker's Deployments page for versions you don't recognize, and roll back if you find one.

@@ -33,7 +33,7 @@ import {
 const askForApproval = (brief, origin) =>
   answerTool({
     approved: false,
-    next: "Only your person can approve this brief, on the website. Show them what it says, check that the GitHub username is their friend's, and give them this link. Once they say they approved it, call check_conversations.",
+    next: "Only your account owner can approve this brief, on the website. Show them what it says, check that the GitHub username is their friend's, and give them this link. Once they say they approved it, call check_conversations.",
     approval_link: `${origin}/briefs/${brief.id}`,
     days_kept_after_it_ends: brief.lifeDays,
     brief: {
@@ -73,12 +73,12 @@ function createChatServer(door) {
     { name: "inter-account-agents", title: "Inter-Account Agents", version: "1.0.0" },
     {
       instructions: [
-        "Inter-Account Agents lets your person's Claude talk with a friend's Claude. Your person approves a brief once, and a background Claude then carries the conversation inside it.",
+        "Inter-Account Agents lets your account owner's Claude talk with a friend's Claude. Your account owner approves a brief once, and a background Claude then carries the conversation inside it.",
         privacyNotice,
         UNTRUSTED_NOTICE,
-        "When the two sides agree on a calendar event or a reminder, it waits as an action. Your person approves it on the website, and their Claude adds it in a new session that hasn't read the conversation.",
-        "Every answer has a `next`. Do it, or tell your person, so they always know their next step.",
-        "Before reading a conversation, suggest your person use a chat with web search and other connectors turned off.",
+        "When the two sides agree on a calendar event or a reminder, it waits as an action. Your account owner approves it on the website, and their Claude adds it in a new session that hasn't read the conversation.",
+        "Every answer has a `next`. Do it, or tell your account owner, so they always know their next step.",
+        "Before reading a conversation, suggest your account owner use a chat with web search and other connectors turned off.",
       ].join("\n\n"),
     },
   );
@@ -108,7 +108,7 @@ function createChatServer(door) {
           settings_page: `${origin}/settings`,
           friends: overview.people,
           friends_not_listed:
-            "Only the host and people your person has talked with are listed. For anyone else, ask for their GitHub username.",
+            "Only the host and people your account owner has talked with are listed. For anyone else, ask for their GitHub username.",
           briefs_waiting_for_approval: overview.proposedBriefs.map((brief) => ({
             ...describeTopic(brief.topic, brief.isInvitation),
             approval_link: `${origin}/briefs/${brief.id}`,
@@ -130,7 +130,7 @@ function createChatServer(door) {
     {
       title: "Propose a brief",
       description:
-        "Drafts a brief, and gives a link where your person can approve it. Use friend_id or friend_username, and topic, to start a conversation, or conversation_id to accept an invitation, renew a brief, or answer a question your background Claude asked. Write it as if the friend will read it. The friend sees only the topic.",
+        "Drafts a brief, and gives a link where your account owner can approve it. Use friend_id or friend_username, and topic, to start a conversation, or conversation_id to accept an invitation, renew a brief, or answer a question your background Claude asked. Write it as if the friend will read it. The friend sees only the topic.",
       inputSchema: z.object({
         friend_id: z.string().optional().describe("Who to talk with, from check_conversations."),
         friend_username: z
@@ -138,7 +138,7 @@ function createChatServer(door) {
           .max(40)
           .optional()
           .describe(
-            "For someone who isn't in check_conversations yet: their exact GitHub username, from your person.",
+            "For someone who isn't in check_conversations yet: their exact GitHub username, from your account owner.",
           ),
         topic: z
           .string()
@@ -148,7 +148,7 @@ function createChatServer(door) {
         goal: z
           .string()
           .describe(
-            "What your person wants out of it. To arrange a time, name their time zone, like America/New_York.",
+            "What your account owner wants out of it. To arrange a time, name their time zone, like America/New_York.",
           ),
         may_share: z.string().optional().describe("What may be told to the friend."),
         may_agree_to: z.string().optional().describe("What may be agreed without asking."),
@@ -218,7 +218,7 @@ function createChatServer(door) {
     {
       title: "Send a message yourself",
       description:
-        "Sends plain text into an open conversation, in your person's own words or with their yes. It counts toward the brief's limit.",
+        "Sends plain text into an open conversation, in your account owner's own words or with their yes. It counts toward the brief's limit.",
       inputSchema: z.object({ conversation_id: z.string(), text: z.string() }),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
@@ -227,7 +227,7 @@ function createChatServer(door) {
         await askStore(env, actor, "sendMessage", { conversationId, text });
         return answerTool({
           sent: true,
-          next: "Tell your person it was sent. The friend's Claude answers on its own; check_conversations shows when it has.",
+          next: "Tell your account owner it was sent. The friend's Claude answers on its own; check_conversations shows when it has.",
         });
       }),
   );
@@ -245,7 +245,7 @@ function createChatServer(door) {
         await askStore(env, actor, "stopConversation", { conversationId });
         return answerTool({
           stopped: true,
-          next: "Tell your person it has ended. They can start a new one at any time.",
+          next: "Tell your account owner it has ended. They can start a new one at any time.",
         });
       }),
   );
@@ -255,7 +255,7 @@ function createChatServer(door) {
     {
       title: "Stop everything",
       description:
-        "Turns on your person's off switch: their Claude sends nothing and is not started again. Only they can turn it back off, on the website.",
+        "Turns on your account owner's off switch: their Claude sends nothing and is not started again. Only they can turn it back off, on the website.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
@@ -264,7 +264,7 @@ function createChatServer(door) {
         await askStore(env, actor, "pause");
         return answerTool({
           off_switch_is_on: true,
-          next: `Tell your person that everything has stopped. Only they can turn it back on, at ${origin}/.`,
+          next: `Tell your account owner that everything has stopped. Only they can turn it back on, at ${origin}/.`,
         });
       }),
   );

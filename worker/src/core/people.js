@@ -340,7 +340,7 @@ export const refuseUnknownFriend = (hostName) =>
   new RuleError(
     "unknown_friend",
     "There's nobody to talk with under that id or GitHub username.",
-    `Ask your person for their friend's exact GitHub username, and send it as friend_username. If that's what you did, their friend may not have joined yet: they can ask the friend, or ${hostName}, who invites people.`,
+    `Ask your account owner for their friend's exact GitHub username, and send it as friend_username. If that's what you did, their friend may not have joined yet: they can ask the friend, or ${hostName}, who invites people.`,
   );
 
 /**

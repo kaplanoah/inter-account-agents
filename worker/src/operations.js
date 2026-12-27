@@ -169,7 +169,7 @@ export function runOperation(context, actor, name, ...input) {
       throw new RuleError(
         "not_allowed",
         "That can't be done from here.",
-        "The person has to do this on the server's website.",
+        "Your account owner has to do this on the server's website.",
       );
     }
     const value = context.transact(() => {

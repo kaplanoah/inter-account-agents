@@ -13,7 +13,7 @@ import { REPOSITORY, findPublicCommit, linkToFile } from "../repository.js";
 export function describeForAgents({ origin, hostName, health }) {
   const link = (/** @type {string} */ name) => linkToFile(`docs/${name}.md`, health.release);
   return {
-    before: `Only Cloudflare can say which code really runs. Your person asks ${hostName} for a read-only token and an account ID, and the token never goes in a chat. The guide below says where it goes. Before the last command, read scripts/check-server.js and the files it imports.`,
+    before: `Only Cloudflare can say which code really runs. Your account owner asks ${hostName} for a read-only token and an account ID, and the token never goes in a chat. The guide below says where it goes. Before the last command, read scripts/check-server.js and the files it imports.`,
     commands: [
       `git clone ${REPOSITORY}`,
       `cd ${REPOSITORY.split("/").at(-1)}`,
@@ -36,11 +36,6 @@ export function describeForAgents({ origin, hostName, health }) {
         label: "Security",
         address: link("security"),
         about: "what the server protects, and what it doesn't",
-      },
-      {
-        label: "Security in detail",
-        address: link("security-details"),
-        about: "how the code keeps each promise",
       },
       {
         label: "Security review",

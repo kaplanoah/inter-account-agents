@@ -321,6 +321,7 @@ export function startAction(context, actor, { actionId }) {
       "Ask them to open the action's page on the server's website and decide there.",
     );
   }
+  requireReadable(context, action.conversationId);
   saveStatus(context, action, "started");
   recordInLog(context, actor, "start_action", { conversationId: action.conversationId });
   return action;

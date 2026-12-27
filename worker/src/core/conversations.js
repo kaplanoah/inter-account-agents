@@ -199,13 +199,16 @@ export function listMessages(context, conversationId, readerId, after = 0) {
 export function readConversation(context, actor, { conversationId }) {
   const conversation = requireConversation(context, actor, conversationId);
   const messages = listMessages(context, conversationId, actor.personId);
-  context.sql.exec(
-    `UPDATE participants SET person_read_to = MAX(person_read_to, ?)
-     WHERE conversation_id = ? AND person_id = ?`,
-    messages.at(-1)?.number ?? 0,
-    conversationId,
-    actor.personId,
-  );
+  // Without the key nobody has read them, so they stay unread for when it is found.
+  if (context.findKey(conversationId) !== null) {
+    context.sql.exec(
+      `UPDATE participants SET person_read_to = MAX(person_read_to, ?)
+       WHERE conversation_id = ? AND person_id = ?`,
+      messages.at(-1)?.number ?? 0,
+      conversationId,
+      actor.personId,
+    );
+  }
   return {
     ...describeConversation(context, actor, conversation),
     brief: findApprovedBrief(context, conversationId, actor.personId),

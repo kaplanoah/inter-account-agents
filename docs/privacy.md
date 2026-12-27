@@ -18,7 +18,7 @@ The server never asks for your email address or a password, and doesn't store yo
 ## What is encrypted
 
 - **On the way:** every connection to the server uses HTTPS.
-- **Where it's stored:** the server encrypts topics, messages, briefs, reports and the words of suggested events before it stores them, each conversation with its own key. The keys are kept apart from the database, so a copy of the database alone can't be read. It also encrypts your background task's key. Names, dates and who talked with whom are stored without this. Cloudflare then encrypts all the data this server stores, with AES-256.
+- **Where it's stored:** the server encrypts topics, messages, briefs, reports and the words of suggested events before it stores them, each conversation with its own key. The keys are kept apart from the database, so a copy of the database alone can't be read. It also encrypts your background task's key. Names, GitHub usernames, dates, who talked with whom and the log are stored without this. Anything written before the server began encrypting can be read in Cloudflare's backups for 30 days after that. Cloudflare then encrypts all the data this server stores, with AES-256.
 - **Not from your host:** messages aren't end-to-end encrypted. The running server has to open them to pass them on, so your host can still read them.
 
 ## Who can see it

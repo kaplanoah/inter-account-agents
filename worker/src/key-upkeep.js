@@ -12,9 +12,12 @@ import { forgetUnusedKey, listUnusedKeys, noteNewKey } from "./core/unused-keys.
  * @param {Context} context
  * @param {ConversationKeys} keys
  */
-export async function loadKeys({ sql }, keys) {
+export async function loadKeys({ sql, now }, keys) {
   const rows = sql.exec("SELECT id FROM conversations").toArray();
-  await keys.load(rows.map(({ id }) => id));
+  await keys.load(
+    rows.map(({ id }) => id),
+    now,
+  );
 }
 
 /**

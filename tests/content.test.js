@@ -113,6 +113,43 @@ test("a conversation whose key is missing never gets a new one", async () => {
   assert.deepEqual(listStoredTexts(server), stored);
 });
 
+test("nobody starts an action they can't read", () => {
+  const { server, ada, conversationId } = createFullConversation();
+  const [{ id: actionId, changedAt }] = server.run(ada, "page", "readOverview").openActions;
+  const key = server.keys.get(conversationId);
+  assert.ok(key);
+  server.keys.delete(conversationId);
+  const approval = { actionId, seenAt: changedAt };
+  assert.equal(server.refuse(ada, "page", "approveAction", approval), "unreadable");
+  server.keys.set(conversationId, key);
+  server.run(ada, "page", "approveAction", approval);
+  server.keys.delete(conversationId);
+  assert.equal(server.refuse(ada, "chat", "startAction", { actionId }), "unreadable");
+  server.keys.set(conversationId, key);
+  server.run(ada, "chat", "startAction", { actionId });
+});
+
+test("a turn that loses its key skips no messages", () => {
+  const server = createTestServer();
+  const { ada } = server;
+  const sam = server.invite("Sam", "github:2");
+  for (const personId of [ada, sam]) finishSetup(server, personId);
+  const conversationId = server.openConversation(ada, sam);
+  const [{ code }] = server.wake();
+  server.run(ada, "background", "openTurn", { code });
+  server.run(sam, "chat", "sendMessage", { conversationId, text: "Friday works" });
+  const key = server.keys.get(conversationId);
+  assert.ok(key);
+  server.keys.delete(conversationId);
+  assert.equal(server.refuse(ada, "background", "readNewMessages", { code }), "unreadable");
+  server.keys.set(conversationId, key);
+  const { messages } = server.run(ada, "background", "readNewMessages", { code });
+  assert.deepEqual(
+    messages.map(({ text }) => text),
+    ["Friday works"],
+  );
+});
+
 test("nobody approves or carries on what they can't read", () => {
   const server = createTestServer();
   const { ada } = server;
@@ -131,7 +168,14 @@ test("nobody approves or carries on what they can't read", () => {
 });
 
 test("without its key a conversation says it can't be read, and can still be deleted", () => {
-  const { server, ada, conversationId } = createFullConversation();
+  const { server, ada, sam, conversationId } = createFullConversation();
+  const key = server.keys.get(conversationId);
+  assert.ok(key);
+  server.keys.delete(conversationId);
+  server.run(sam, "page", "readConversation", { conversationId });
+  server.keys.set(conversationId, key);
+  const [{ unreadCount }] = server.run(sam, "page", "readOverview").conversations;
+  assert.equal(unreadCount, 1, "nobody has read it, so it stays unread");
   server.keys.delete(conversationId);
   const conversation = server.run(ada, "page", "readConversation", { conversationId });
   assert.equal(conversation.topic, UNREADABLE_TEXT);

@@ -121,6 +121,7 @@ export function sendTurnMessage(context, actor, { code, text }) {
  */
 export function readNewMessages(context, actor, { code }) {
   const { conversationId } = requireTurn(context, actor, code);
+  requireReadable(context, conversationId);
   const { status, participant } = requireConversation(context, actor, conversationId);
   const messages = listMessages(
     context,

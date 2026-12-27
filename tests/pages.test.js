@@ -285,3 +285,39 @@ test("the pages use fonts this server gives to anyone, and load nothing from els
     assert.equal(bytes.subarray(0, 4).toString(), "wOF2");
   }
 });
+
+test("every page has the website's icon, which this server gives to anyone", async () => {
+  const { browse, ada } = createTestWebsite();
+  const types = {
+    "/favicon.ico": "image/x-icon",
+    "/icon.svg": "image/svg+xml",
+    "/apple-touch-icon.png": "image/png",
+  };
+  for (const [person, path] of /** @type {const} */ ([
+    [null, "/"],
+    [ada, "/settings"],
+  ])) {
+    const page = await (await browse(person, path)).text();
+    const icons = [...page.matchAll(/<link rel="(?:apple-touch-)?icon" href="([^"]*)"/g)];
+    assert.deepEqual(
+      icons.map(([, address]) => address),
+      Object.keys(types),
+    );
+  }
+  for (const [address, type] of Object.entries(types)) {
+    const icon = await browse(null, address);
+    assert.equal(icon.status, 200);
+    assert.equal(icon.headers.get("Content-Type"), type);
+    assert.equal(icon.headers.get("X-Content-Type-Options"), "nosniff");
+    assert.match(icon.headers.get("Content-Security-Policy") ?? "", /^default-src 'none';/);
+  }
+});
+
+test("the icon turns light in dark mode, and runs and loads nothing", async () => {
+  const { browse } = createTestWebsite();
+  const icon = await (await browse(null, "/icon.svg")).text();
+  assert.match(icon, /@media \(prefers-color-scheme: dark\)/);
+  const tags = [...icon.matchAll(/<([a-z]+)/gi)].map(([, tag]) => tag);
+  assert.deepEqual(tags, ["svg", "style", "path"]);
+  assert.doesNotMatch(icon, /\bon[a-z]+=|href|url\(|@import/i);
+});

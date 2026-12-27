@@ -11,17 +11,18 @@ import { endWebSession, findWebSession, startWebSession } from "../worker/src/co
 import { runOperation } from "../worker/src/operations.js";
 import { createFakeKeyNamespace } from "./fake-key-namespace.js";
 import { readLifeDays } from "../worker/src/core/retention.js";
+import { PUBLIC_FILE_SOURCES } from "./public-files.js";
 import { createTestServer } from "./test-server.js";
 
 export const { answerRequest } = await import("../worker/src/answer.js");
 
 const ORIGIN = "https://inter-account-agents.example.com";
 
-/** The real fonts, which the bundle carries too. */
-export const FONTS = new Map(
-  ["figtree", "commit-mono"].map((name) => [
-    `/${name}.woff2`,
-    new Uint8Array(readFileSync(`worker/src/pages/${name}/${name}.woff2`)),
+/** The real files, which the bundle carries too. */
+export const PUBLIC_FILES = new Map(
+  Object.entries(PUBLIC_FILE_SOURCES).map(([path, source]) => [
+    path,
+    new Uint8Array(readFileSync(source)),
   ]),
 );
 
@@ -80,7 +81,7 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
         },
       }),
       env,
-      { now: context.now, fetcher, executionContext: {}, fonts: FONTS },
+      { now: context.now, fetcher, executionContext: {}, publicFiles: PUBLIC_FILES },
     );
 
   /** @param {string} personId @returns {Browser} */

@@ -35,6 +35,16 @@ function renderValue(value) {
  */
 export const FONT_PATHS = { text: "/figtree.woff2", code: "/commit-mono.woff2" };
 
+/**
+ * The website's icon: for browser tabs, for browsers that can't draw an SVG there, and for a phone's
+ * home screen.
+ */
+export const ICON_PATHS = {
+  tab: "/icon.svg",
+  oldTab: "/favicon.ico",
+  phone: "/apple-touch-icon.png",
+};
+
 const FONT = "Figtree, system-ui, sans-serif";
 const CODE_FONT = '"Commit Mono", ui-monospace, monospace';
 
@@ -163,6 +173,9 @@ export function writePage(title, body, person = null, { above, isFront = false }
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="icon" href="${ICON_PATHS.oldTab}" sizes="32x32" />
+        <link rel="icon" href="${ICON_PATHS.tab}" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="${ICON_PATHS.phone}" />
         <title>${title} - Inter-Account Agents</title>
         <style>
           ${new SafeHtml(STYLE)}

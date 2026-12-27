@@ -32,18 +32,32 @@ export function answerJson(body, status = 200) {
   return Response.json(body, { status, headers: SAFE_HEADERS });
 }
 
+/** @type {Record<string, Record<string, string>>} */
+const PUBLIC_FILE_HEADERS = {
+  woff2: {
+    "Content-Type": "font/woff2",
+    "Cache-Control": "public, max-age=31536000, immutable",
+  },
+  svg: {
+    "Content-Type": "image/svg+xml",
+    "Cache-Control": "public, max-age=86400",
+    // The icon's own style turns it light in dark mode.
+    "Content-Security-Policy":
+      "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+  },
+  ico: { "Content-Type": "image/x-icon", "Cache-Control": "public, max-age=86400" },
+  png: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" },
+};
+
 /**
- * A font the pages use. It is public and the same for everyone, so browsers may keep it.
- * @param {Uint8Array<ArrayBuffer>} font
+ * A font or an icon the pages use. It is public and the same for everyone, so browsers may keep it:
+ * a font for a year, and an icon for a day, because a new icon keeps its address.
+ * @param {string} path
+ * @param {Uint8Array<ArrayBuffer>} bytes
  */
-export function answerFont(font) {
-  return new Response(font, {
-    headers: {
-      ...SAFE_HEADERS,
-      "Content-Type": "font/woff2",
-      "Cache-Control": "public, max-age=31536000, immutable",
-    },
-  });
+export function answerPublicFile(path, bytes) {
+  const extension = path.slice(path.lastIndexOf(".") + 1);
+  return new Response(bytes, { headers: { ...SAFE_HEADERS, ...PUBLIC_FILE_HEADERS[extension] } });
 }
 
 /**
@@ -60,6 +74,8 @@ export function answerHtml(html, { status = 200, cookies = [], formTargets = [] 
       "default-src 'none'",
       "style-src 'unsafe-inline'",
       "font-src 'self'",
+      // Browsers count a tab's icon as an image.
+      "img-src 'self'",
       ["form-action 'self'", ...formTargets].join(" "),
       "frame-ancestors 'none'",
       "base-uri 'none'",

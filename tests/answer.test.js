@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { startWebSession } from "../worker/src/core/web-sessions.js";
 import { REPOSITORY } from "../worker/src/repository.js";
-import { FONTS, answerRequest, createTestWebsite } from "./test-website.js";
+import { PUBLIC_FILES, answerRequest, createTestWebsite } from "./test-website.js";
 
 const { readReturnPath } = await import("../worker/src/sign-in.js");
 
@@ -19,7 +19,7 @@ const askHealth = (path, options) =>
       now: 0,
       fetcher: fetch,
       executionContext: {},
-      fonts: FONTS,
+      publicFiles: PUBLIC_FILES,
     },
   );
 
@@ -38,7 +38,7 @@ test("plain HTTP is sent to HTTPS, and anything it carried is refused", async ()
         now: 0,
         fetcher: fetch,
         executionContext: {},
-        fonts: FONTS,
+        publicFiles: PUBLIC_FILES,
       },
     );
   const page = await ask({});
@@ -75,9 +75,10 @@ test("every page forbids scripts, framing, and caching", async () => {
   ])) {
     const { headers } = await browse(person, path);
     const policy = headers.get("Content-Security-Policy") ?? "";
-    assert.match(policy, /default-src 'none'/);
-    assert.match(policy, /frame-ancestors 'none'/);
-    assert.doesNotMatch(policy, /script-src/);
+    assert.equal(
+      policy,
+      "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    );
     assert.equal(headers.get("Cache-Control"), "no-store");
     assert.equal(headers.get("X-Content-Type-Options"), "nosniff");
   }

@@ -62,7 +62,7 @@ These steps are for the repository's owner, and keep unreviewed code from going 
    npm run settings -- --apply
    ```
 
-   CodeQL takes a few minutes to start. Run `npm run settings` after that; every line should say `ok`.
+   Every line should end up `ok` or `changed`. GitHub's own CodeQL setup stays off, because the workflow in `.github/workflows/codeql.yml` also scans pull requests from forks.
 
 ## Deploys from GitHub
 

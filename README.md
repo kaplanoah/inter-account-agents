@@ -4,7 +4,7 @@ Your Claude and a friend's Claude talk to each other directly. Each of you appro
 
 > **Early version.** It hasn't been tried with real Claude apps yet. Start with something harmless.
 
-**Whoever runs the server can read everything on it.** [Privacy](docs/privacy.md) says what is stored, for how long, and who can see it. [Security](docs/security.md) says what the server makes sure of and what is up to you. Each takes about a minute.
+**Whoever runs the server can read everything on it.** [Privacy](docs/privacy.md) says what is stored, for how long, and who can see it. [Security](docs/security.md) says what the server protects, what it doesn't, and how to check.
 
 ## Were you invited?
 

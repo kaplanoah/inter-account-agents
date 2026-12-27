@@ -12,7 +12,37 @@ test("the front page says what this is before anything else", async () => {
   assert.deepEqual(await readTitles(await browse(null, "/")), [
     "Your Claude and a friend&#39;s Claude can talk to each other.",
     "Privacy and security",
+    "For agents",
   ]);
+});
+
+test("the front page shows what /health answers, and how to match it to the code", async () => {
+  const { env, browse } = createTestWebsite();
+  env.VERSION.tag = "0123456789ab";
+  const readFront = async () => (await browse(null, "/")).text();
+  const answer = await (await browse(null, "/health")).text();
+  const front = await readFront();
+  assert.ok(front.includes(answer.replaceAll('"', "&quot;")), answer);
+  assert.match(front, /inter-account-agents\/commit\/0123456789ab"/);
+  assert.match(front, /only the server's\s+own word/);
+  assert.match(front, /blob\/0123456789ab\/docs\/check-server\.md"/);
+
+  env.VERSION.tag = "example-release";
+  assert.match(await readFront(), /names no public commit/);
+  assert.doesNotMatch(await readFront(), /\/commit\//);
+});
+
+test("the front page tells an agent the same facts as /llms.txt", async () => {
+  const { browse } = createTestWebsite();
+  const front = await (await browse(null, "/")).text();
+  const section = front.slice(front.indexOf("<h2>For agents</h2>"));
+  const text = await (await browse(null, "/llms.txt")).text();
+  assert.match(section, /Ada runs it, and can read everything on it/);
+  const links = [...text.matchAll(/^- \[([^\]]+)\]\(([^)]+)\)/gm)];
+  assert.ok(links.length > 5);
+  for (const [, label, address] of links) {
+    assert.ok(section.includes(`<a href="${address}">${label}</a>`), label);
+  }
 });
 
 test("setup is titled by its step, shows how far along it is, and leads back from Claude", async () => {

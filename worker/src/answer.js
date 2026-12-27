@@ -132,8 +132,14 @@ function answerHealth(request, env) {
   if (!isReading(request)) {
     return answerText("This address only answers GET requests.", 405, { Allow: "GET, HEAD" });
   }
-  return answerJson({ ok: true, release: env.VERSION.tag });
+  return answerJson(describeHealth(env));
 }
+
+/**
+ * What `/health` answers, which the front page shows too.
+ * @param {Env} env
+ */
+const describeHealth = (env) => ({ ok: true, release: env.VERSION.tag });
 
 /**
  * Each door publishes how to sign in to it; everything else about signing in is the authorization
@@ -162,7 +168,7 @@ const DOCUMENTS = new Map([
 const readServerFacts = async (env) => ({
   hostName: await openStore(env).readHostName(),
   lifeDays: await openStore(env).readLifeDays(),
-  release: env.VERSION.tag,
+  health: describeHealth(env),
 });
 
 /**

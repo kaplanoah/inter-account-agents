@@ -181,7 +181,7 @@ test("someone removed is forgotten once their last conversation is gone", () => 
     ["Ada", null],
     ["Sam", "Sam"],
   ]);
-  server.passTime(LIMITS.messageLifeMs);
+  server.passTime(LIMITS.defaultConversationLifeDays * DAY_MS);
   tidyUp(server.context);
   assert.deepEqual(listNames(), [["Ada", null]]);
   assert.deepEqual(server.sql.exec("SELECT * FROM usernames").toArray(), []);

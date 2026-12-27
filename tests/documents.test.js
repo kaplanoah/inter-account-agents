@@ -24,14 +24,20 @@ test("the documents give the limits the code keeps", () => {
   const { privacy, security } = DOCUMENTS;
   const days = (/** @type {number} */ milliseconds) => `${milliseconds / DAY_MS} days`;
   for (const [what, time] of [
-    ["Who you are", days(LIMITS.messageLifeMs)],
-    ["Messages", days(LIMITS.messageLifeMs)],
-    ["Topics, briefs, reports", days(LIMITS.messageLifeMs)],
+    ["Who you are", `at most ${LIMITS.maxConversationLifeDays} days`],
+    ["Conversations", `for ${LIMITS.defaultConversationLifeDays} days after it ends`],
+    [
+      "Conversations",
+      `from ${LIMITS.minConversationLifeDays} to ${LIMITS.maxConversationLifeDays} days`,
+    ],
     ["A log of who did what", days(LIMITS.logLifeMs)],
     ["Sign-ins", `${days(LIMITS.webSessionMs)} for the website`],
   ]) {
     const row = privacy.split("\n").find((line) => line.startsWith(`- **${what}`));
     assert.ok(row?.includes(time), `${what}: ${row}`);
+  }
+  for (const document of [privacy, readFileSync("docs/join.md", "utf8")]) {
+    assert.ok(document.includes(`${LIMITS.defaultConversationLifeDays} days unless`));
   }
   assert.ok(security.includes(`at most ${LIMITS.wakeupsPerPersonPerDay} times a day`));
 });
@@ -45,7 +51,15 @@ test("nothing new is stored without the privacy page being checked", () => {
   assert.deepEqual(
     tables,
     [
-      ...["agreed_actions", "briefs", "connections", "conversations", "log", "messages"],
+      ...[
+        "agreed_actions",
+        "briefs",
+        "connections",
+        "conversation_lives",
+        "conversations",
+        "log",
+        "messages",
+      ],
       ...["participants", "people", "settings", "task_holds", "task_status", "turns"],
       ...["unused_keys", "usernames"],
       ...["wake_settings", "wakeup_counts", "wakeups", "web_sessions"],

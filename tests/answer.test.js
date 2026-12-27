@@ -275,6 +275,38 @@ test("the full privacy notice is only for joining, and other pages have a line w
   }
 });
 
+test("the host sets how long conversations are kept, and everyone is told the length", async () => {
+  const { server, browse, submit, ada, join, inviteOnly } = createTestWebsite();
+  const sam = join("Sam", "github:2");
+  const eve = inviteOnly("Eve", "github:3");
+  const read = async (/** @type {typeof ada | null} */ browser, /** @type {string} */ path) =>
+    (await (await browse(browser, path)).text()).replace(/\s+/g, " ");
+  const draft = { friendId: sam.personId, topic: "Dinner", goal: "Pick a time." };
+  const old = server.run(ada.personId, "chat", "proposeBrief", draft);
+
+  assert.match(
+    await read(eve, "/"),
+    /deleted 180 days after it ends[\s\S]*between 30 and 365 days/,
+  );
+  assert.equal((await submit(sam, "/do/set-conversation-life", { days: "60" })).status, 400);
+  for (const days of ["", "29", "366", "many"]) {
+    assert.equal((await submit(ada, "/do/set-conversation-life", { days })).status, 400, days);
+  }
+  const saved = await submit(ada, "/do/set-conversation-life", { days: "60" });
+  assert.equal(saved.headers.get("Location"), "/people");
+
+  assert.match(await read(ada, "/people"), /name="days"[^>]*value="60"/);
+  assert.match(await read(eve, "/"), /deleted 60 days after it ends/);
+  assert.match(await read(null, "/llms.txt"), /deleted 60 days after it ends/);
+  const recent = server.run(ada.personId, "chat", "proposeBrief", draft);
+  assert.match(await read(ada, `/briefs/${old.id}`), /deleted 180 days after it ends/);
+  assert.match(await read(ada, `/briefs/${recent.id}`), /deleted 60 days after it ends/);
+  assert.match(
+    await read(ada, `/conversations/${recent.conversationId}`),
+    /deleted 60 days after it ends/,
+  );
+});
+
 test("an agent can read who runs the server, which code, and where to check", async () => {
   const { env, browse } = createTestWebsite();
   env.VERSION.tag = "0123456789ab";

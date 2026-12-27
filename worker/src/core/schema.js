@@ -32,6 +32,11 @@ const TABLES = [
     closing_at INTEGER,
     ended_at INTEGER
   )`,
+  // How many days each conversation is kept after it ends, as set when it started.
+  `CREATE TABLE IF NOT EXISTS conversation_lives (
+    conversation_id TEXT PRIMARY KEY REFERENCES conversations (id) ON DELETE CASCADE,
+    days INTEGER NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS participants (
     conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
     person_id TEXT NOT NULL REFERENCES people (id),

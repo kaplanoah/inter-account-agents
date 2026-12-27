@@ -29,6 +29,7 @@ import { RuleError } from "./core/rule-error.js";
  * @property {(token: string) => Promise<Person | null>} findWebSession
  * @property {(token: string) => Promise<void>} endWebSession
  * @property {() => Promise<string>} readHostName
+ * @property {() => Promise<number>} readLifeDays
  */
 
 /**

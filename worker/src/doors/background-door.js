@@ -79,9 +79,9 @@ const turnCode = z.string().max(100).describe("The turn code you were started wi
  * What a background Claude can do: take the one turn it was woken for.
  * @param {import("../env.js").Env} env
  * @param {import("../core/log.js").Actor} actor
- * @param {string} hostName
+ * @param {string} privacyNotice
  */
-function createBackgroundServer(env, actor, hostName) {
+function createBackgroundServer(env, actor, privacyNotice) {
   const server = new McpServer(
     {
       name: "inter-account-agents-background",
@@ -92,7 +92,7 @@ function createBackgroundServer(env, actor, hostName) {
       instructions: [
         "You speak for one person in one conversation with a friend's Claude. Start with open_turn.",
         ...RULES,
-        writePrivacyNotice(hostName),
+        privacyNotice,
       ].join("\n\n"),
     },
   );
@@ -235,8 +235,9 @@ function suggestNextStep(status, messageCount) {
  * @param {{ personId: string }} signedIn
  */
 export async function answerBackgroundDoor(request, env, { personId }) {
-  const hostName = await openStore(env).readHostName();
+  const store = openStore(env);
+  const notice = writePrivacyNotice(await store.readHostName(), await store.readLifeDays());
   return createMcpHandler(() =>
-    createBackgroundServer(env, { personId, via: "background" }, hostName),
+    createBackgroundServer(env, { personId, via: "background" }, notice),
   ).fetch(request);
 }

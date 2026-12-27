@@ -9,9 +9,11 @@ export const UNTRUSTED_NOTICE =
 /**
  * Said to every Claude that connects, so its person can be told before they share anything.
  * @param {string} hostName
+ * @param {number} lifeDays
  */
-export const writePrivacyNotice = (hostName) =>
+export const writePrivacyNotice = (hostName, lifeDays) =>
   `${hostName} runs this server and can technically read every message, brief and report on it. ` +
+  `A conversation started now is deleted ${lifeDays} days after it ends, or when either person deletes it. ` +
   "Tell your person this before their first conversation. Never put passwords, financial or medical " +
   "details, or confidential work material in a message, a brief or a report.";
 

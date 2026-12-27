@@ -2,6 +2,7 @@ import { endConversation } from "./conversations.js";
 import { holdTask } from "./holds.js";
 import { DAY_MS, LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
+import { deleteOldConversations } from "./retention.js";
 import { readTaskStatus, saveTaskStatus } from "./task-status.js";
 import { queueWakeup } from "./wakeups.js";
 
@@ -15,6 +16,7 @@ export function tidyUp(context) {
   endOldBriefs(context);
   endOldTurns(context);
   endOldConversations(context);
+  deleteOldConversations(context);
   deleteOldData(context);
 }
 
@@ -115,18 +117,9 @@ function endOldConversations(context) {
 
 /** @param {Context} context */
 function deleteOldData({ sql, now }) {
-  sql.exec("DELETE FROM messages WHERE sent_at <= ?", now - LIMITS.messageLifeMs);
-  sql.exec(
-    "DELETE FROM conversations WHERE status = 'ended' AND ended_at <= ?",
-    now - LIMITS.messageLifeMs,
-  );
   sql.exec(
     "DELETE FROM briefs WHERE status = 'proposed' AND created_at <= ?",
     now - LIMITS.proposalLifeMs,
-  );
-  sql.exec(
-    "DELETE FROM briefs WHERE status IN ('replaced', 'declined', 'ended') AND created_at <= ?",
-    now - LIMITS.messageLifeMs,
   );
   sql.exec(
     "DELETE FROM conversations WHERE status = 'draft' AND created_at <= ?",

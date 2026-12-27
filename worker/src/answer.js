@@ -161,6 +161,7 @@ const DOCUMENTS = new Map([
 /** @param {Env} env */
 const readServerFacts = async (env) => ({
   hostName: await openStore(env).readHostName(),
+  lifeDays: await openStore(env).readLifeDays(),
   release: env.VERSION.tag,
 });
 
@@ -195,8 +196,8 @@ async function answerWebsite(request, env, surroundings) {
     return answerHtml(writeWelcomePage(await readServerFacts(env)));
   }
   if (person.status !== "active") {
-    const hostName = await openStore(env).readHostName();
-    return answerHtml(writeJoinPage(person.name, hostName, url.pathname + url.search));
+    const facts = await readServerFacts(env);
+    return answerHtml(writeJoinPage(person.name, facts, url.pathname + url.search));
   }
   if (url.pathname === "/authorize") return showConsent(request, env, person);
   const page = await writeMemberPage(request, env, person);
@@ -244,8 +245,8 @@ async function writeMemberPage(request, env, person) {
   }
   if (section === "people") {
     const people = await askStore(env, actor, "listEveryone");
-    const { isServerPaused } = await askStore(env, actor, "readOverview");
-    return writePeoplePage(people, person, { isServerPaused, origin });
+    const { isServerPaused, lifeDays } = await askStore(env, actor, "readOverview");
+    return writePeoplePage(people, person, { isServerPaused, lifeDays, origin });
   }
   if (section === "settings") {
     return writeSettingsPage(await askStore(env, actor, "readOverview"), origin);

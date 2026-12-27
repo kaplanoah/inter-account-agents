@@ -34,6 +34,7 @@ import {
   removePerson,
   requireActivePerson,
 } from "./core/people.js";
+import { readLifeDays, setLifeDays } from "./core/retention.js";
 import { RuleError } from "./core/rule-error.js";
 import { findSetupStep, forgetConnections, saveConnection } from "./core/setup.js";
 import { answerTaskTest, failTaskTest, startTaskTest } from "./core/task-tests.js";
@@ -68,6 +69,7 @@ function readOverview(context, actor) {
     openActions: listOpenActions(context, actor),
     conversations: listConversations(context, actor),
     isServerPaused: isServerPaused(context),
+    lifeDays: readLifeDays(context),
     setupStep: findSetupStep(context, person.id),
     hold: findHold(context, person.id),
     hasBackgroundClaude: hasWakeSettings(context, person.id),
@@ -106,6 +108,7 @@ const OPERATIONS = {
     run: (/** @type {Context} */ context, /** @type {Actor} */ actor) =>
       setPaused(context, actor, { isPaused: false }),
   },
+  setLifeDays: { via: ["page"], run: setLifeDays },
   setServerPaused: { via: ["page"], run: setServerPaused },
   saveConnection: { via: ["page"], run: saveConnection },
   forgetConnections: { via: ["page"], run: forgetConnections },

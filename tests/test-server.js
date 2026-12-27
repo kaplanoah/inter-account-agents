@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 
+import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
 import { acceptPrivacy, ensureHost, findPersonBySignIn } from "../worker/src/core/people.js";
 import { createTables } from "../worker/src/core/schema.js";
 import { claimWakeups, finishWakeup } from "../worker/src/core/wakeups.js";
@@ -83,6 +84,19 @@ export function createTestServer() {
       if (answer.isAllowed) assert.fail(`${name} was allowed`);
       return answer.code;
     },
+    /**
+     * Opens a turn the way a session with locked tools does.
+     * @param {string} personId
+     * @param {string} code
+     */
+    openTurn: (personId, code) => {
+      const turn = server.run(personId, "background", "openTurn", {
+        code,
+        guardAnswer: GUARD_REFUSAL,
+      });
+      assert.ok(turn);
+      return turn;
+    },
     /** @param {string} name @param {string} signInId */
     invite: (name, signInId) => {
       server.run(server.ada, "page", "invitePerson", { name, signInId, username: name });
@@ -156,5 +170,5 @@ export function createTestServer() {
 export function finishSetup(server, personId) {
   server.connectBackground(personId);
   const { turnCode: code } = server.run(personId, "page", "startTaskTest");
-  server.run(personId, "background", "answerTaskTest", { code });
+  server.run(personId, "background", "answerTaskTest", { code, guardAnswer: GUARD_REFUSAL });
 }

@@ -2,6 +2,7 @@ import { proposeAction } from "./agreed-actions.js";
 import { findApprovedBrief } from "./brief-lookup.js";
 import { encryptContent, requireReadable } from "./content.js";
 import { finishSide, hasMessagesBefore, listMessages } from "./conversations.js";
+import { isGuardRefusal } from "./guard.js";
 import { forgetHold } from "./holds.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
@@ -12,7 +13,7 @@ import { findPerson, isServerPaused } from "./people.js";
 import { checkPlainText } from "./plain-text.js";
 import { RuleError } from "./rule-error.js";
 import { hashSecret } from "./secrets.js";
-import { resumeTask } from "./wakeups.js";
+import { holdUnguardedTask, resumeTask } from "./wakeups.js";
 
 /**
  * A turn is one wake-up of a background Claude: it opens one conversation, for one person, for a
@@ -55,6 +56,21 @@ function requireTurn(context, actor, code) {
 }
 
 /**
+ * A turn that is open. Nothing of a conversation is read or sent before its session has shown, by
+ * opening the turn, that its other tools are locked.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {string} code
+ */
+function requireOpenTurn(context, actor, code) {
+  const turn = requireTurn(context, actor, code);
+  if (!turn.isOpened) {
+    throw new RuleError("not_opened", "This turn isn't open yet.", "Call open_turn first.");
+  }
+  return turn;
+}
+
+/**
  * @param {Context} context
  * @param {string} conversationId
  * @param {string} personId
@@ -71,13 +87,19 @@ function markReadByBackground({ sql }, conversationId, personId, messages) {
 }
 
 /**
- * Everything a woken Claude may know: one conversation and its owner's brief for it.
+ * Everything the server tells a woken Claude: one conversation and its owner's brief for it. Null if
+ * its other tools aren't locked, and then its turn is over.
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ code: string }} input
+ * @param {{ code: string, guardAnswer: string }} input
  */
-export function openTurn(context, actor, { code }) {
+export function openTurn(context, actor, { code, guardAnswer }) {
   const { codeHash, conversationId, isOpened, brief } = requireTurn(context, actor, code);
+  if (!isGuardRefusal(guardAnswer)) {
+    holdUnguardedTask(context, actor.personId, conversationId);
+    recordInLog(context, actor, "miss_guard", { conversationId, briefId: brief.id });
+    return null;
+  }
   requireReadable(context, conversationId);
   if (!isOpened) {
     context.sql.exec(
@@ -117,7 +139,7 @@ export function openTurn(context, actor, { code }) {
  * @param {{ code: string, text: string }} input
  */
 export function sendTurnMessage(context, actor, { code, text }) {
-  const { codeHash, conversationId } = requireTurn(context, actor, code);
+  const { codeHash, conversationId } = requireOpenTurn(context, actor, code);
   context.sql.exec("UPDATE turns SET empty_waits = 0 WHERE code_hash = ?", codeHash);
   forgetHold(context, actor.personId);
   return sendMessage(context, actor, { conversationId, text });
@@ -130,7 +152,7 @@ export function sendTurnMessage(context, actor, { code, text }) {
  * @param {{ code: string }} input
  */
 export function readNewMessages(context, actor, { code }) {
-  const { conversationId } = requireTurn(context, actor, code);
+  const { conversationId } = requireOpenTurn(context, actor, code);
   requireReadable(context, conversationId);
   const { status, participant } = requireConversation(context, actor, conversationId);
   const unread = listMessages(context, conversationId, actor.personId, {
@@ -153,7 +175,7 @@ export function readNewMessages(context, actor, { code }) {
  * @param {{ code: string }} input
  */
 export function countEmptyWait(context, actor, { code }) {
-  const { codeHash, emptyWaits } = requireTurn(context, actor, code);
+  const { codeHash, emptyWaits } = requireOpenTurn(context, actor, code);
   const count = emptyWaits + 1;
   context.sql.exec("UPDATE turns SET empty_waits = ? WHERE code_hash = ?", count, codeHash);
   const canWaitAgain = count < LIMITS.maxEmptyWaitsPerTurn;
@@ -186,7 +208,7 @@ function endTurn({ sql, now }, codeHash) {
  * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", note?: string, nextStep?: string, action?: import("./agreed-actions.js").ActionDraft }} input
  */
 export function finishTurn(context, actor, { code, outcome, note, nextStep, action }) {
-  const { codeHash, conversationId, brief } = requireTurn(context, actor, code);
+  const { codeHash, conversationId, brief } = requireOpenTurn(context, actor, code);
   const rule = { maxLength: LIMITS.noteLength, isOptional: outcome === "waiting" };
   const report = {
     note: checkPlainText(note, { name: "note", ...rule }),

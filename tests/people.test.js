@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
 import { holdTask } from "../worker/src/core/holds.js";
 import { tidyUp } from "../worker/src/core/housekeeping.js";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
@@ -124,7 +125,10 @@ test("removing someone cuts them off at once and ends their conversations", () =
 
   server.run(server.ada, "page", "removePerson", { personId: sam });
   assert.equal(server.refuse(sam, "chat", "readOverview"), "not_a_member");
-  assert.equal(server.refuse(sam, "background", "openTurn", { code }), "not_a_member");
+  assert.equal(
+    server.refuse(sam, "background", "openTurn", { code, guardAnswer: GUARD_REFUSAL }),
+    "not_a_member",
+  );
   assert.equal(findWebSession(server.context, session), null);
   assert.equal(findPersonBySignIn(server.context, "github:2"), null);
   assert.deepEqual(server.sql.exec("SELECT * FROM wake_settings").toArray(), []);
@@ -224,7 +228,10 @@ test("a person's own off switch works from a chat, but only a page turns it back
   const conversationId = server.openConversation(sam, server.ada);
   const [{ code }] = server.wake();
   server.run(sam, "chat", "pause");
-  assert.equal(server.refuse(sam, "background", "openTurn", { code }), "paused");
+  assert.equal(
+    server.refuse(sam, "background", "openTurn", { code, guardAnswer: GUARD_REFUSAL }),
+    "paused",
+  );
   const message = { conversationId, text: "Hello" };
   assert.equal(server.refuse(sam, "chat", "sendMessage", message), "paused");
   assert.equal(server.refuse(sam, "chat", "unpause"), "not_allowed");

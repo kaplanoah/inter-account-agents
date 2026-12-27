@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
 import { createTables } from "../worker/src/core/schema.js";
 import { tidyUp } from "../worker/src/core/housekeeping.js";
 import { LIMITS } from "../worker/src/core/limits.js";
 import { failWakeup, claimWakeups } from "../worker/src/core/wakeups.js";
 import { describeSetup, suggestAfterOverview } from "../worker/src/doors/next-steps.js";
 import { REPOSITORY } from "../worker/src/repository.js";
-import { describeSetupStep } from "../worker/src/setup-steps.js";
+import { describeSetupStep, isGuided, writeSetupRequest } from "../worker/src/setup-steps.js";
 import { createTestServer } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
 
@@ -57,7 +59,10 @@ test("setup goes one step at a time, from what the server has seen", () => {
   assert.equal(readStep(server, ada), "test_task");
   const { turnCode } = server.run(ada, "page", "startTaskTest");
   assert.equal(readStep(server, ada), "wait_for_test");
-  assert.equal(server.run(ada, "background", "answerTaskTest", { code: turnCode }), true);
+  assert.equal(
+    server.run(ada, "background", "answerTaskTest", { code: turnCode, guardAnswer: GUARD_REFUSAL }),
+    "works",
+  );
   assert.equal(readStep(server, ada), "done");
   server.run(ada, "page", "forgetConnections");
   assert.equal(readStep(server, ada), "connect_chat");
@@ -68,7 +73,10 @@ test("saving the task tests it, and its answer finishes setup", async () => {
   const saved = await submit(ada, "/do/save-wake-settings", TASK);
   assert.equal(saved.headers.get("Location"), "/setup");
   assert.match(await (await browse(ada, "/setup")).text(), /Testing the background task/);
-  server.run(ada.personId, "background", "answerTaskTest", { code: codes[0] });
+  server.run(ada.personId, "background", "answerTaskTest", {
+    code: codes[0],
+    guardAnswer: GUARD_REFUSAL,
+  });
   assert.match(await (await browse(ada, "/setup")).text(), /You&#39;re set up|You're set up/);
 });
 
@@ -93,7 +101,10 @@ test("a task that starts and never answers leads to a fix, and a late answer sti
   const { turnCode } = server.run(ada, "page", "startTaskTest");
   server.passTime(LIMITS.taskTestMs);
   assert.equal(readStep(server, ada), "fix_task");
-  assert.equal(server.run(ada, "background", "answerTaskTest", { code: turnCode }), true);
+  assert.equal(
+    server.run(ada, "background", "answerTaskTest", { code: turnCode, guardAnswer: GUARD_REFUSAL }),
+    "works",
+  );
   assert.equal(readStep(server, ada), "done");
 });
 
@@ -103,15 +114,27 @@ test("a test code works only for its owner, once, in time, and opens no conversa
   const sam = server.invite("Sam", "github:2");
   server.run(ada, "page", "saveWakeSettings", { fireUrl: "https://x.test", sealedKey: "k" });
   const { turnCode: code } = server.run(ada, "page", "startTaskTest");
-  assert.equal(server.run(sam, "background", "answerTaskTest", { code }), false);
-  assert.equal(server.run(ada, "background", "answerTaskTest", { code: "guess" }), false);
-  assert.equal(server.refuse(ada, "background", "openTurn", { code }), "turn_over");
+  assert.equal(
+    server.run(sam, "background", "answerTaskTest", { code, guardAnswer: GUARD_REFUSAL }),
+    "not_a_test",
+  );
+  assert.equal(
+    server.run(ada, "background", "answerTaskTest", { code: "guess", guardAnswer: GUARD_REFUSAL }),
+    "not_a_test",
+  );
+  assert.equal(
+    server.refuse(ada, "background", "openTurn", { code, guardAnswer: GUARD_REFUSAL }),
+    "turn_over",
+  );
   assert.doesNotMatch(
     JSON.stringify(server.sql.exec("SELECT * FROM task_status").toArray()),
     new RegExp(code),
   );
   server.passTime(LIMITS.turnStartMs);
-  assert.equal(server.run(ada, "background", "answerTaskTest", { code }), false);
+  assert.equal(
+    server.run(ada, "background", "answerTaskTest", { code, guardAnswer: GUARD_REFUSAL }),
+    "not_a_test",
+  );
 });
 
 test("tests count toward the daily limit, and only the website can start one", () => {
@@ -149,11 +172,11 @@ test("a background Claude that stops working later brings the setup step back", 
 
   const working = start();
   const [{ code }] = working.server.wake();
-  working.server.run(working.ada, "background", "openTurn", { code });
+  working.server.openTurn(working.ada, code);
   assert.equal(readStep(working.server, working.ada), "done");
 });
 
-test("every setup step says what to do, and links only to Claude or this server", () => {
+test("every setup step says what to do, and links only to Claude, this server, or its guide", () => {
   for (const step of /** @type {const} */ ([
     "connect_chat",
     "connect_background",
@@ -163,14 +186,18 @@ test("every setup step says what to do, and links only to Claude or this server"
     "retry_test",
     "fix_token",
     "fix_task",
+    "fix_guard",
   ])) {
     const guide = describeSetupStep(step, SITE);
     assert.ok(guide !== null && guide.instructions.length > 0, step);
-    assert.ok(guide.link !== undefined || guide.form !== undefined, `${step} has no way on`);
-    const { origin } = new URL(guide.link?.href ?? "/setup", ORIGIN);
-    assert.ok([ORIGIN, "https://claude.ai"].includes(origin), step);
+    const links = [...(guide.byHand?.links ?? []), guide.claude?.link, guide.here?.link];
+    assert.ok(guide.here !== undefined || isGuided(guide), `${step} has no way on`);
+    for (const link of links.filter((link) => link !== undefined)) {
+      const { origin } = new URL(link.href, ORIGIN);
+      assert.ok([ORIGIN, "https://claude.ai", "https://github.com"].includes(origin), step);
+    }
   }
-  const link = new URL(describeSetupStep("connect_background", SITE)?.link?.href ?? "");
+  const link = new URL(describeSetupStep("connect_background", SITE)?.byHand?.links[0].href ?? "");
   assert.equal(link.searchParams.get("connectorUrl"), `${ORIGIN}/background/mcp`);
 });
 
@@ -226,7 +253,10 @@ test("Claude hears the most pressing next step first", () => {
     connectBoth(server, personId);
     server.run(personId, "page", "saveWakeSettings", { fireUrl: "https://x.test", sealedKey: "k" });
     const { turnCode } = server.run(personId, "page", "startTaskTest");
-    server.run(personId, "background", "answerTaskTest", { code: turnCode });
+    server.run(personId, "background", "answerTaskTest", {
+      code: turnCode,
+      guardAnswer: GUARD_REFUSAL,
+    });
   }
   const sam = server.run(ada, "chat", "readOverview").people[0].id;
   assert.match(suggest(ada), /first conversation/);
@@ -280,9 +310,61 @@ test("the setup page loads again by itself only while the next step happens some
 
 test("making the task starts with a session that has the message filled in", async () => {
   const guide = describeSetupStep("save_task", SITE);
-  const link = guide?.request?.link.href ?? "";
+  const link = guide?.claude?.link.href ?? "";
   assert.ok(link.startsWith("https://claude.ai/code/new?q=Set%20me%20up%20on"), link);
-  assert.equal(new URL(link).searchParams.get("q"), guide?.request?.text);
+  assert.equal(new URL(link).searchParams.get("q"), guide?.claude?.text);
+  assert.match(
+    guide?.claude?.text ?? "",
+    /I've joined, and I'm on step 4: Make the background task\. Please make the task and its environment for me, with the setup script from that guide\.$/,
+  );
+  assert.doesNotMatch(writeSetupRequest(SITE), /I've joined/, "a friend who is invited hasn't");
+});
+
+test("setup leads with Claude, and shows the clicks only to someone who asks for them", async () => {
+  const { server, browse, ada } = createTestWebsite();
+  const read = async (path = "/setup") => (await browse(ada, path)).text();
+  const [guided, byHand] = [await read(), await read("/setup?by=hand")];
+  assert.match(
+    guided,
+    /Open Claude with this message[^]*href="\/setup\?by=hand"\s*>Do it manually/,
+  );
+  assert.doesNotMatch(guided, /Add it to Claude/);
+  assert.match(
+    byHand,
+    /select <strong>Add<\/strong>[^]*Add it to Claude[^]*Let Claude guide you instead/,
+  );
+  assert.match(
+    byHand,
+    /href="\/setup\?by=hand">I've done it/,
+    "the next step shows its clicks too",
+  );
+  assert.match(byHand, /href="\/setup\?by=hand&amp;check=off"\s*>Stop checking/);
+  const stopped = await browse(ada, "/setup?by=hand&check=off");
+  assert.equal(stopped.headers.get("Refresh"), null);
+  assert.match(await stopped.text(), /href="\/setup\?by=hand"\s*>Check again/);
+  for (const door of /** @type {const} */ (["chat", "background"])) {
+    server.run(server.ada, "page", "saveConnection", { door });
+  }
+  for (const path of ["/setup", "/setup?by=hand"]) {
+    assert.match(
+      await read(path),
+      /When the task is ready, connect it here[^]*name="fireUrl"/,
+      path,
+    );
+  }
+});
+
+test("the guide has Claude find out where someone is before it asks, and gives the same link", () => {
+  const guide = readFileSync("docs/join.md", "utf8");
+  const start = guide.slice(guide.indexOf("## Find out where they are"));
+  assert.ok(start.indexOf('search for "Inter-Account Agents"') < start.indexOf("call it"));
+  assert.ok(start.indexOf("call it") < start.indexOf("ask whether they have already joined"));
+  const [address] = /https:\/\/claude\.ai\/customize\/connectors\?[^`]+/.exec(guide) ?? [];
+  const [link] = describeSetupStep("connect_chat", SITE)?.byHand?.links ?? [];
+  assert.deepEqual(
+    [...new URL((address ?? "").replace("SERVER", ORIGIN)).searchParams],
+    [...new URL(link?.href ?? "").searchParams],
+  );
 });
 
 test("the guide Claude is sent to is the one from the version the server runs", async () => {
@@ -294,13 +376,16 @@ test("the guide Claude is sent to is the one from the version the server runs", 
   for (const door of /** @type {const} */ (["chat", "background"])) {
     server.run(server.ada, "page", "saveConnection", { door });
   }
-  for (const path of ["/", "/setup"]) {
+  for (const [path, file] of [
+    ["/setup", "join.md"],
+    ["/setup?by=hand", "background-guard.sh"],
+  ]) {
     const page = await (await browse(ada, path)).text();
-    assert.ok(page.includes(guide), path);
+    assert.ok(page.includes(guide.replace("join.md", file)), path);
     assert.doesNotMatch(page, /blob\/main/, path);
   }
   assert.match(
-    describeSetupStep("fix_task", { ...SITE, release: "local" })?.request?.text ?? "",
+    describeSetupStep("fix_task", { ...SITE, release: "local" })?.claude?.text ?? "",
     /blob\/main\/docs\/join\.md/,
     "a build that names no public commit",
   );

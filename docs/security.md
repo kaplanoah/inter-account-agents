@@ -22,12 +22,13 @@ The server's code enforces these, whatever a Claude says or is told. [Further do
 - **What else your Claude can use.** A chat that reads messages may also have your email and files, so turn off what it doesn't need.
 - **Another app on your computer.** Access can go only to Claude's own websites or to an app on your own computer, because Claude Code runs there. The server can't tell Claude Code from another app there, and the page that asks may still say Claude. Select Allow only if you just started connecting Claude yourself.
 - **A Claude in your browser.** Don't let one control a browser where you're signed in here. It could press Approve.
-- **Extra tools in the background.** Claude's background sessions may have built-in tools besides this server. Which ones hasn't been checked yet.
+- **What your background Claude knows about you.** Claude tells every session its account owner's name and email address, and the names of their skills. Yours is told never to share them unless your brief allows it, but a tricked Claude could.
+- **A background Claude that isn't locked.** Claude's sessions come with other tools, such as web search and a shell. Setup locks them, and [every run is checked](#how-each-promise-is-kept) before it sees a message. That check catches mistakes. It isn't proof, because the server has only that Claude's word for it.
 
 ## Before you join
 
 - Decide whether you trust your host to read what you'd put here. No setting changes that.
-- Set up the background task as [the guide](join.md) says, with no network access and only this server connected. The server can't check that part.
+- Set up the background task as [the guide](join.md) says, in the locked environment and with only this server connected. The server checks the lock at every run, but can't check the rest.
 - Start with something harmless, like dinner plans, and read the first conversations on the website.
 
 ## Check it yourself
@@ -48,6 +49,7 @@ The server's code enforces these, whatever a Claude says or is told. [Further do
 This part is for anyone reading the code, and for their Claude.
 
 - **One conversation at a time.** The background Claude has its own address, `/background/mcp`, whose tokens don't work anywhere else. It also needs a one-time code, tied to one person and one conversation, that ends after 30 minutes. The code in a setup test opens no conversation at all. [oauth.js](../worker/src/doors/oauth.js), [turns.js](../worker/src/core/turns.js)
+- **Other tools are locked.** The background Claude's environment has [a setup script](background-guard.sh) that refuses every tool except this server's four and a phone notification. If the script's guard breaks, it refuses everything. At the start of every run, before any words from a friend, the server asks that Claude to try one harmless tool and to report the refusal word for word. Without the current guard's words it gets no message, and you're told how to fix it. [guard.js](../worker/src/core/guard.js), [background-door.js](../worker/src/doors/background-door.js)
 - **Only you approve.** One table lists what each way of asking may do, and approving is only for the website. It is never asked for in a chat, because whatever answers there holds the same key as the Claude. The pages where you approve run no scripts. The only script here copies text on the setup page. [operations.js](../worker/src/operations.js), [responses.js](../worker/src/responses.js)
 - **Agreements do nothing by themselves.** A suggestion has a title, a place, and a time, each checked. Each yes lets your own Claude fetch it once, within a day, and the off switches stop that too. The website opens a new session for it, with a message that holds only the suggestion's id. The tool tells Claude to refuse in a chat that has read a conversation, but the server can't see whether it has. That Claude has your connectors, and in some modes doesn't ask before using them. [agreed-actions.js](../worker/src/core/agreed-actions.js)
 - **It always stops.** Every limit is in one file. [limits.js](../worker/src/core/limits.js), [off-switch.js](../worker/src/core/off-switch.js)
@@ -56,7 +58,7 @@ This part is for anyone reading the code, and for their Claude.
 - **A deleted conversation stays deleted.** Cloudflare can put the database back to any moment of its last 30 days, but not KV, so the conversation's key is deleted from KV with it. If KV doesn't answer, the server tries again every five minutes. KV can take a minute or so to forget a key everywhere. [key-upkeep.js](../worker/src/key-upkeep.js)
 - **No hidden text.** Invisible characters are refused, except the ones inside an emoji. Pages escape everything people write. What a friend's side or a background Claude wrote reaches a Claude as `untrusted_text`, with a warning beside it. [plain-text.js](../worker/src/core/plain-text.js), [html.js](../worker/src/pages/html.js), [tool-answers.js](../worker/src/doors/tool-answers.js)
 
-**The background task's own limits.** Setup puts it in an environment with no network access, no repository, and one connector. It must be outside any Claude project, because a project's tasks can use every connector you have. That part lives in each person's Claude account, so the server can't check it.
+**The background task's own limits.** Setup puts it in a locked environment with no network access, no repository, and one connector. It must be outside any Claude project, because a project's tasks can use every connector you have. That part lives in each person's Claude account, so apart from the lock, the server can't check it.
 
 **How the live code is checked.** Every commit builds to the same bytes, and only GitHub deploys it, from the open source `main` branch. `npm run check-server` compares those bytes, and what the live server is connected to, with a fresh build. It reads both from Cloudflare, so a modified server can't answer for itself. It also checks that this is the Worker behind the address people use.
 

@@ -1,0 +1,66 @@
+#!/bin/bash
+# The setup script of the background Claude's environment. It lets Claude there use only this
+# server's background tools and the phone notification. If the guard breaks, every tool is refused.
+# The server knows the current version by the words of the refusal, in worker/src/core/guard.js.
+#
+# It locks the machine it runs on. To try it, give it an empty folder to write into instead.
+set -euo pipefail
+root=${1:-}
+folder=/etc/claude-code
+mkdir -p "$root$folder" "$root$HOME/.claude"
+
+cat > "$root$folder/allow-only-conversation.sh" <<'GUARD'
+#!/bin/bash
+tool=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["tool_name"])') || exit 2
+# Claude writes the connector's name with hyphens or with underscores, depending on where it runs.
+case "$tool" in
+  PushNotification | ToolSearch) exit 0 ;;
+  mcp__Inter-Account-Agents-background__open_turn) exit 0 ;;
+  mcp__Inter-Account-Agents-background__send_message) exit 0 ;;
+  mcp__Inter-Account-Agents-background__wait_for_message) exit 0 ;;
+  mcp__Inter-Account-Agents-background__finish_turn) exit 0 ;;
+  mcp__Inter-Account_Agents_background__open_turn) exit 0 ;;
+  mcp__Inter-Account_Agents_background__send_message) exit 0 ;;
+  mcp__Inter-Account_Agents_background__wait_for_message) exit 0 ;;
+  mcp__Inter-Account_Agents_background__finish_turn) exit 0 ;;
+esac
+echo "This Claude may use only the Inter-Account Agents background tools. Guard version 1." >&2
+exit 2
+GUARD
+chmod 755 "$root$folder/allow-only-conversation.sh"
+
+# TaskList is left out on purpose: every run tries it, to see that the guard refuses it.
+cat > "$root$folder/managed-settings.json" <<'SETTINGS'
+{
+  "enableArtifact": false,
+  "permissions": {
+    "deny": [
+      "Agent", "Bash", "CronCreate", "CronDelete", "CronList", "Edit", "EnterWorktree",
+      "ExitWorktree", "Glob", "Grep", "ListAgents", "ListConnectors", "ListPlugins", "ListSkills",
+      "Monitor", "NotebookEdit", "Read", "ReadNotifications", "ReportFindings", "SavePlugin",
+      "ScheduleWakeup", "SearchMcpRegistry", "SearchPlugins", "SearchSkills", "SendMessage",
+      "SendUserFile", "ShowOnboardingRolePicker", "Skill", "SuggestConnectors",
+      "SuggestPluginInstall", "SuggestSkills", "TaskCreate", "TaskGet", "TaskStop", "TaskUpdate",
+      "WebFetch", "WebSearch", "Workflow", "Write", "mcp__claude-artifacts"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/etc/claude-code/allow-only-conversation.sh",
+            "onFailure": "block",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+SETTINGS
+
+# The same settings where Claude Code looks for a person's own, in case it reads only one of the two.
+cp "$root$folder/managed-settings.json" "$root$HOME/.claude/settings.json"

@@ -12,10 +12,11 @@ import {
   SETUP_STEP_COUNT,
   describeSetupStep,
   guideSetupRequest,
+  isGuided,
   writeSetupRequest,
 } from "../setup-steps.js";
 import { describeForAgents } from "./agent-page.js";
-import { writeClaudeLink } from "./claude-link.js";
+import { writeNewTabLink } from "./new-tab-link.js";
 import { COPY_HINT, writeCopyCommand, writeCopyText } from "./copy-text.js";
 import { html, writeAction, writePage } from "./html.js";
 import { colorCommands, colorJson, writeMarkedText } from "./marked-text.js";
@@ -304,10 +305,9 @@ const writeParagraphs = (texts) => texts.map((text) => html`<p>${text}</p>`);
  * A message for Claude, with a button that opens Claude with it filled in.
  * @param {{ text: string, link: { label: string, href: string } }} request
  * @param {"button" | "button quiet"} style
- * @param {unknown} [otherButton]
  */
-const writeClaudeRequest = ({ text, link }, style, otherButton) =>
-  html`<div class="actions">${writeClaudeLink(link.href, link.label, style)} ${otherButton}</div>
+const writeClaudeRequest = ({ text, link }, style) =>
+  html`<div class="actions">${writeNewTabLink(link.href, link.label, style)}</div>
     ${writeCopyText("Or copy this message and paste it into Claude", text)} ${COPY_HINT}`;
 
 /** @param {{ label: string, text: string }[]} copy */
@@ -315,56 +315,101 @@ const writeCopies = (copy) =>
   copy.length > 0 &&
   html`${copy.map(({ label, text }) => writeCopyText(label, text))} ${COPY_HINT}`;
 
+/** @param {string[]} steps */
+const writeSteps = (steps) =>
+  html`<ol>
+    ${steps.map((step) => html`<li>${writeMarkedText(step)}</li>`)}
+  </ol>`;
+
 /**
- * The buttons of a step. One that happens in Claude also has a way to say it's done, for someone who
- * doesn't want to wait until the page looks again.
- * @param {import("../setup-steps.js").StepGuide} guide
+ * The clicks of a step, for someone who does it without Claude's help.
+ * @param {import("../setup-steps.js").ByHand} byHand
+ * @param {unknown} doneButton
  */
-function writeStepButtons({ link, request, form }) {
-  if (link === undefined) return null;
-  if (link.href === "/setup") {
-    return html`<div class="actions"><a class="button" href="/setup">${link.label}</a></div>`;
-  }
-  const isMain = form === undefined && request === undefined;
-  const button = writeClaudeLink(link.href, link.label, isMain ? "button" : "button quiet");
-  if (request !== undefined) return writeClaudeRequest(request, "button", button);
-  return html`<div class="actions">
-    ${button} ${isMain && html`<a class="button quiet" href="/setup">I've done it</a>`}
-  </div>`;
+const writeByHand = ({ steps, links, help = [], copy = [] }, doneButton) =>
+  html`${writeSteps(steps)}
+    <div class="actions">
+      ${links.map(({ label, href }, index) =>
+        writeNewTabLink(href, label, index === 0 ? "button" : "button quiet"),
+      )}
+      ${doneButton}
+    </div>
+    ${help.length > 0 && html`<h3>If you get stuck</h3>`} ${writeParagraphs(help)}
+    ${writeCopies(copy)}`;
+
+/**
+ * The part of a step that only this page can do.
+ * @param {import("../setup-steps.js").Here} here
+ */
+const writeHere = ({ title, text, steps, form, link }) =>
+  html`${title && html`<h2>${title}</h2>`} ${text && html`<p>${text}</p>`}
+  ${steps && writeSteps(steps)} ${form === "save_task" && TASK_FORM}
+  ${form === "test_task" && html`<div class="actions">${writeAction("test-task", {}, "Test it")}</div>`}
+  ${link && html`<p><a class="button" href="${link.href}">${link.label}</a></p>`}`;
+
+/**
+ * The address of the setup page, keeping what someone chose there.
+ * @param {{ isByHand?: boolean, isChecking?: boolean }} choices
+ */
+const writeSetupAddress = ({ isByHand = false, isChecking = true }) => {
+  const choices = [isByHand && "by=hand", !isChecking && "check=off"].filter(Boolean);
+  return choices.length === 0 ? "/setup" : `/setup?${choices.join("&")}`;
+};
+
+/** @param {{ isChecking: boolean, isByHand: boolean }} page */
+const writeCheckingNote = ({ isChecking, isByHand }) =>
+  html`<p class="muted">
+    ${
+      isChecking
+        ? "This page checks every few seconds, and moves on by itself."
+        : "This page has stopped checking whether you've done it."
+    }
+    <a href="${writeSetupAddress({ isByHand, isChecking: !isChecking })}"
+      >${isChecking ? "Stop checking" : "Check again"}</a
+    >
+  </p>`;
+
+/**
+ * A step that Claude can guide someone through, or that they do by hand.
+ * @param {import("../setup-steps.js").GuidedStep} guide
+ * @param {{ isChecking: boolean, isByHand: boolean }} page
+ */
+function writeGuidedStep({ instructions, claude, byHand, here }, { isChecking, isByHand }) {
+  const doneButton =
+    here === undefined &&
+    html`<a class="button quiet" href="${writeSetupAddress({ isByHand })}">I've done it</a>`;
+  // By hand, the clicks above already say where the form's values come from.
+  const form = here && (isByHand ? { title: here.title, form: here.form, link: here.link } : here);
+  return html`<section>
+      ${writeParagraphs(instructions)}
+      ${
+        isByHand
+          ? writeByHand(byHand, doneButton)
+          : html`${writeParagraphs(claude.about)} ${writeClaudeRequest(claude, "button")}`
+      }
+      ${here === undefined && writeCheckingNote({ isChecking, isByHand })}
+    </section>
+    ${form && html`<section>${writeHere(form)}</section>`}
+    <section>
+      ${
+        isByHand
+          ? html`<a class="button quiet" href="/setup">Let Claude guide you instead</a>`
+          : html`<a class="button quiet" href="${writeSetupAddress({ isByHand: true })}"
+              >Do it manually</a
+            >`
+      }
+    </section>`;
 }
 
 /**
- * How to do a step of setup.
- * @param {import("../setup-steps.js").StepGuide} guide
- * @param {unknown} [note] Goes under the buttons.
- */
-const writeSetupInstructions = (guide, note) => {
-  const { instructions, steps = [], ifStuck = [], copy = [], form } = guide;
-  return html`${writeParagraphs(instructions)}
-  ${
-    steps.length > 0 &&
-    html`<ol>
-      ${steps.map((step) => html`<li>${writeMarkedText(step)}</li>`)}
-    </ol>`
-  }
-  ${writeStepButtons(guide)} ${note} ${form === "save_task" && TASK_FORM}
-  ${form === "test_task" && html`<div class="actions">${writeAction("test-task", {}, "Test it")}</div>`}
-  ${
-    ifStuck.length > 0 &&
-    html`<h3>If you get stuck</h3>
-      ${writeParagraphs(ifStuck)} ${writeCopies(copy)}`
-  }`;
-};
-
-/**
- * The one thing to do next in setup.
+ * Where someone is in setup, for the front page. The setup page has the rest.
  * @param {import("../setup-steps.js").StepGuide} guide
  */
 const writeSetupStep = (guide) =>
   html`<section>
     ${writeProgress(guide.number)}
     <h2>${guide.title}</h2>
-    ${writeSetupInstructions(guide)}
+    <p><a class="button" href="/setup">Go on with setup</a></p>
   </section>`;
 
 /**
@@ -386,17 +431,13 @@ function writeFirstConversation({ you, people }) {
     : html`<p>To start, tell Claude your friend's GitHub username and what to talk about.</p>`;
 }
 
-const CHECKING_NOTE = html`<p class="muted">
-  This page checks every few seconds, and moves on by itself.
-  <a href="/setup?check=off">Stop checking</a>
-</p>`;
-
 /**
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
- * @param {{ site: Site, writeTime: WriteTime, isChecking: boolean }} page `isChecking` when the
- *   page loads again by itself.
+ * @param {{ site: Site, writeTime: WriteTime, isChecking: boolean, isByHand: boolean }} page
+ *   `isChecking` when the page loads again by itself, and `isByHand` when someone chose to do it
+ *   without Claude's help.
  */
-export function writeSetupPage(overview, { site, writeTime, isChecking }) {
+export function writeSetupPage(overview, { site, writeTime, isChecking, isByHand }) {
   const guide = describeSetupStep(overview.setupStep, site);
   if (guide === null) {
     return writePage(
@@ -411,15 +452,16 @@ export function writeSetupPage(overview, { site, writeTime, isChecking }) {
   }
   return writePage(
     guide.title,
-    html`<section>${writeSetupInstructions(guide, isChecking && CHECKING_NOTE)}</section>
-      ${
-        guide.request === undefined &&
-        html`<section>
-          <h2>Want help?</h2>
-          <p>Claude can guide you from this step on, now or any time later.</p>
-          ${writeClaudeRequest(guideSetupRequest(site), "button quiet")}
-        </section>`
-      }`,
+    isGuided(guide)
+      ? writeGuidedStep(guide, { isChecking, isByHand })
+      : html`<section>
+            ${writeParagraphs(guide.instructions)} ${guide.here && writeHere(guide.here)}
+            ${isChecking && writeCheckingNote({ isChecking, isByHand })}
+          </section>
+          <section>
+            <h2>Want help?</h2>
+            ${writeClaudeRequest(guideSetupRequest(site, guide, []), "button quiet")}
+          </section>`,
     overview.you,
     { above: writeProgress(guide.number), hasCopyButtons: true },
   );
@@ -442,7 +484,7 @@ function writeHold(hold, writeTime) {
           </p>`
         : html`<p>
               Most likely your Claude plan has run out of usage.
-              ${writeClaudeLink("https://claude.ai/settings/usage", "Check your usage")}. If you
+              ${writeNewTabLink("https://claude.ai/settings/usage", "Check your usage")}. If you
               have some left, test it now.
             </p>
             <div class="actions">${writeAction("test-task", {}, "Test it", "quiet")}</div>`
@@ -682,7 +724,7 @@ function writeActionStep({ id, status, isExpired, changedAt }) {
           : "Your Claude couldn't add it. Connect a calendar to Claude and approve it again, or add it yourself."
       }
     </p>
-    <p>${writeClaudeLink("https://claude.ai/customize/connectors", "Your Claude connectors")}</p>
+    <p>${writeNewTabLink("https://claude.ai/customize/connectors", "Your Claude connectors")}</p>
     <div class="actions">${approveAgain} ${didIt} ${decline}</div>`;
 }
 

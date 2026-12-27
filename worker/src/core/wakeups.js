@@ -2,7 +2,7 @@ import { countWakeup, endHold, findHold, forgetHold, holdTask } from "./holds.js
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { findPerson, isServerPaused } from "./people.js";
-import { forgetTaskStatus, saveTaskStatus } from "./task-status.js";
+import { forgetTaskStatus, saveGuardFailure, saveTaskStatus } from "./task-status.js";
 import { startTurn } from "./turn-codes.js";
 
 /**
@@ -109,7 +109,10 @@ export function claimWakeups(context) {
   const due = sql
     .exec(
       `SELECT wakeups.*, fire_url, sealed_key FROM wakeups JOIN wake_settings USING (person_id)
-       WHERE status = 'waiting' AND due_at <= ? ORDER BY due_at, id`,
+       WHERE status = 'waiting' AND due_at <= ?
+         AND NOT EXISTS (SELECT 1 FROM guard_failures
+           WHERE guard_failures.person_id = wakeups.person_id)
+       ORDER BY due_at, id`,
       now,
     )
     .toArray();
@@ -200,6 +203,24 @@ export const failWakeup = (context, wakeupId) => holdWakeup(context, wakeupId, "
  */
 export const postponeWakeup = (context, wakeupId, retryAfterMs) =>
   holdWakeup(context, wakeupId, "resting", retryAfterMs);
+
+/**
+ * Ends the turn of a session whose other tools aren't locked. The conversation waits, and nothing
+ * starts that task again until its owner's own test shows that they are.
+ * @param {Context} context
+ * @param {string} personId
+ * @param {string} conversationId
+ */
+export function holdUnguardedTask(context, personId, conversationId) {
+  context.sql.exec(
+    "DELETE FROM turns WHERE person_id = ? AND conversation_id = ?",
+    personId,
+    conversationId,
+  );
+  saveGuardFailure(context, personId);
+  holdTask(context, personId, "broken");
+  queueWakeup(context, personId, conversationId, { isForMessagesOnly: false });
+}
 
 /**
  * Records that someone's task works, and lets the turns that were waiting for it start.

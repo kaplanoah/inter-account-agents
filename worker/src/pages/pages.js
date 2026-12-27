@@ -1,4 +1,5 @@
 import { LIMITS } from "../core/limits.js";
+import { CONVERSATION_STEPS } from "../conversation-steps.js";
 import { SETUP_STEP_COUNT, describeSetupStep, writeSetupRequest } from "../setup-steps.js";
 import { html, writeAction, writePage } from "./html.js";
 
@@ -295,19 +296,29 @@ const WRITER_WORDS = { chat: "in a chat", page: "on this website", background: "
  * @param {WriteTime} writeTime
  */
 export function writeConversationPage(conversation, person, writeTime) {
-  const { id, topic, friendNames, status, yourStatus, note, brief, messages } = conversation;
+  const { id, topic, friendNames, status, yourStatus, note, nextStep, state, brief, messages } =
+    conversation;
   const isOver = status === "ended" || yourStatus === "done";
   return writePage(
     topic,
     html`<p class="muted">With ${friendNames.join(", ")} - ${STATUS_WORDS[status]}</p>
+      <section class="notice">
+        <p><strong>Next:</strong> ${CONVERSATION_STEPS[state].person}</p>
+        ${state === "setup_needed" && html`<p><a class="button" href="/setup">Open setup</a></p>`}
+      </section>
       ${
         note !== "" &&
         html`<section>
           <h2>${yourStatus === "needs_owner" ? "Your Claude asks" : "Your Claude's report"}</h2>
           <p class="words">${note}</p>
           ${
-            yourStatus === "needs_owner" &&
-            html`<p class="muted">Answer below, or ask Claude to propose a new brief.</p>`
+            nextStep !== "" &&
+            html`<h2>What your Claude suggests you do</h2>
+              <p class="words">${nextStep}</p>
+              <p class="muted">
+                Your background Claude wrote this after reading your friend's messages. Read it
+                before you act on it or paste it.
+              </p>`
           }
         </section>`
       }

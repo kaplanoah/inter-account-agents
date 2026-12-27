@@ -32,6 +32,7 @@ const TABLES = [
     person_id TEXT NOT NULL REFERENCES people (id),
     status TEXT NOT NULL CHECK (status IN ('invited', 'active', 'needs_owner', 'done')),
     note TEXT NOT NULL DEFAULT '',
+    next_step TEXT NOT NULL DEFAULT '',
     person_read_to INTEGER NOT NULL DEFAULT 0,
     background_read_to INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (conversation_id, person_id)

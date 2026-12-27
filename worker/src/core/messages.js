@@ -120,7 +120,7 @@ export function sendMessage(context, actor, { conversationId, text: rawText }) {
   );
   // Someone answering by hand has answered whatever their Claude was waiting to hear.
   sql.exec(
-    `UPDATE participants SET status = 'active', note = ''
+    `UPDATE participants SET status = 'active', note = '', next_step = ''
      WHERE conversation_id = ? AND person_id = ? AND status = 'needs_owner'`,
     conversationId,
     actor.personId,

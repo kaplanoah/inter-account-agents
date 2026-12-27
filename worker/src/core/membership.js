@@ -23,6 +23,7 @@ export function findParticipant({ sql }, conversationId, personId) {
   return {
     status: /** @type {"invited" | "active" | "needs_owner" | "done"} */ (row.status),
     note: /** @type {string} */ (row.note),
+    nextStep: /** @type {string} */ (row.next_step),
     personReadTo: /** @type {number} */ (row.person_read_to),
     backgroundReadTo: /** @type {number} */ (row.background_read_to),
   };

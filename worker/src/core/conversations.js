@@ -1,5 +1,6 @@
 import { addAlert } from "./alerts.js";
 import { findApprovedBrief } from "./brief-lookup.js";
+import { findConversationState } from "./conversation-state.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { findParticipant, listOtherParticipants, requireConversation } from "./membership.js";
@@ -49,13 +50,15 @@ export function openIfEveryoneApproved(context, conversationId, approverId) {
  * @param {Context} context
  * @param {Actor} actor
  * @param {string} conversationId
- * @param {string} note
+ * @param {{ note: string, nextStep: string }} report
  */
-export function finishSide(context, actor, conversationId, note) {
+export function finishSide(context, actor, conversationId, { note, nextStep }) {
   const { sql, now } = context;
   sql.exec(
-    `UPDATE participants SET status = 'done', note = ? WHERE conversation_id = ? AND person_id = ?`,
+    `UPDATE participants SET status = 'done', note = ?, next_step = ?
+     WHERE conversation_id = ? AND person_id = ?`,
     note,
+    nextStep,
     conversationId,
     actor.personId,
   );
@@ -135,7 +138,7 @@ export function stopConversation(context, actor, { conversationId }) {
     throw refuseOverConversation();
   }
   if (status === "open" || status === "closing") {
-    finishSide(context, actor, conversationId, "");
+    finishSide(context, actor, conversationId, { note: "", nextStep: "" });
   } else {
     endConversation(context, conversationId);
   }
@@ -215,7 +218,8 @@ export function readConversation(context, actor, { conversationId }) {
  * @param {Actor} actor
  * @param {ReturnType<typeof requireConversation>} conversation
  */
-function describeConversation(context, actor, { id, topic, createdBy, status, participant }) {
+function describeConversation(context, actor, conversation) {
+  const { id, topic, createdBy, status, participant } = conversation;
   const [{ unread }] = context.sql
     .exec(
       `SELECT COUNT(*) AS unread FROM messages
@@ -233,6 +237,8 @@ function describeConversation(context, actor, { id, topic, createdBy, status, pa
     friendNames: listOtherParticipants(context, id, actor.personId).map(({ name }) => name),
     yourStatus: participant.status,
     note: participant.note,
+    nextStep: participant.nextStep,
+    state: findConversationState(context, actor.personId, conversation),
     unreadCount: /** @type {number} */ (unread),
   };
 }

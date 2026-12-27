@@ -297,17 +297,22 @@ test("two background Claudes finish a conversation on their own", async () => {
     turn_code: adaCode,
     outcome: "done",
     note: "A comedy, Friday.",
+    next_step: "Ask Claude to add it to your calendar.",
   });
   assert.match((await farewell).next, /other side has finished/);
   await samTask.call("finish_turn", {
     turn_code: samCode,
     outcome: "done",
     note: "Film on Friday.",
+    next_step: "Ask Claude to add it to your calendar.",
   });
 
   const report = await adaClaude.call("read_conversation", { conversation_id: conversationId });
   assert.equal(report.status, "ended");
   assert.equal(report.note_from_your_background_claude.untrusted_text, "A comedy, Friday.");
+  assert.deepEqual(report.next_step_your_background_claude_suggests, {
+    untrusted_text: "Ask Claude to add it to your calendar.",
+  });
   await wait(500);
   assert.deepEqual(worker.fired, [], "nobody was woken twice");
   assert.ok(worker.alerts.some(({ text }) => text.startsWith("A conversation finished.")));

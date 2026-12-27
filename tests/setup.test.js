@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { tidyUp } from "../worker/src/core/housekeeping.js";
 import { LIMITS } from "../worker/src/core/limits.js";
 import { failWakeup, claimWakeups } from "../worker/src/core/wakeups.js";
-import { suggestAfterOverview, suggestAfterReading } from "../worker/src/doors/next-steps.js";
+import { suggestAfterOverview } from "../worker/src/doors/next-steps.js";
 import { describeSetupStep } from "../worker/src/setup-steps.js";
 import { createTestServer } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
@@ -222,9 +222,6 @@ test("Claude hears the most pressing next step first", () => {
   assert.match(suggest(ada), /waiting for approval/);
   server.run(ada, "form", "approveBrief", { briefId: brief.id });
   assert.match(suggest(sam), /There is an invitation/);
-  const { conversationId } = brief;
-  const invitation = server.run(sam, "chat", "readConversation", { conversationId });
-  assert.match(suggestAfterReading(invitation), /whether they want this/);
   server.run(ada, "page", "pause");
   assert.match(suggest(ada), /off switch is on/);
 });

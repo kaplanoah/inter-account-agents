@@ -10,8 +10,9 @@ import {
 import { z } from "zod";
 import { LIMITS } from "../core/limits.js";
 import { askStore, openStore } from "../env.js";
+import { CONVERSATION_STEPS } from "../conversation-steps.js";
 import { deriveSigningKey } from "../server-keys.js";
-import { describeSetup, suggestAfterOverview, suggestAfterReading } from "./next-steps.js";
+import { describeSetup, suggestAfterOverview } from "./next-steps.js";
 import {
   UNTRUSTED_NOTICE,
   answerRefusals,
@@ -253,7 +254,7 @@ function createChatServer(door) {
       answerRefusals(async () => {
         const conversation = await askStore(env, actor, "readConversation", { conversationId });
         return answerTool({
-          next: suggestAfterReading(conversation),
+          next: CONVERSATION_STEPS[conversation.state].claude,
           about_untrusted_text: UNTRUSTED_NOTICE,
           ...describeConversation(conversation),
           your_brief: conversation.brief === null ? null : describeBrief(conversation.brief),
@@ -332,6 +333,9 @@ function describeConversation(conversation) {
     ...(conversation.note === ""
       ? {}
       : { note_from_your_background_claude: { untrusted_text: conversation.note } }),
+    ...(conversation.nextStep === ""
+      ? {}
+      : { next_step_your_background_claude_suggests: { untrusted_text: conversation.nextStep } }),
   };
 }
 

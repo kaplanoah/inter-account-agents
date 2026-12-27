@@ -22,6 +22,7 @@ Setup adds one more: the background task runs in an environment with no network 
 - **The host changing the code between checks.** A check covers the moment it runs.
 - **Friends seeing connection details.** A friend with a check token can watch the server's live logs: IP addresses, rough locations and pages, for everyone on it. They hold no words from messages, and the server saves only errors, but Cloudflare can't leave live logs out of the role that shows code.
 - **What your brief allows.** A fooled background Claude can share anything in its brief, and agree to anything the brief lets it. Write briefs as if your friend will read them.
+- **What a report suggests.** A background Claude writes its report and suggested next step after reading a friend's messages. A fooled one could suggest something harmful, so both reach other Claudes only as `untrusted_text`, and the website says where they came from. Read a suggestion before you act on it or paste it.
 - **Your friend.** They can keep and repeat what they receive.
 - **Your own chats.** When you read messages in a chat, that Claude may also have your email, files or web search. Turn off what you don't need there.
 - **The Claude app.** The server trusts it to show the approval form to a person. An app set to answer forms by itself would approve for its owner.

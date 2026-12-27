@@ -164,26 +164,27 @@ function endTurn({ sql, now }, codeHash) {
  * How a background Claude ends its session: waiting for the friend, asking its owner, or finished.
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", note?: string }} input
+ * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", note?: string, nextStep?: string }} input
  */
-export function finishTurn(context, actor, { code, outcome, note: rawNote }) {
+export function finishTurn(context, actor, { code, outcome, note, nextStep }) {
   const { codeHash, conversationId, brief } = requireTurn(context, actor, code);
-  const note = checkPlainText(rawNote, {
-    name: "note",
-    maxLength: LIMITS.noteLength,
-    isOptional: outcome === "waiting",
-  });
+  const rule = { maxLength: LIMITS.noteLength, isOptional: outcome === "waiting" };
+  const report = {
+    note: checkPlainText(note, { name: "note", ...rule }),
+    nextStep: checkPlainText(nextStep, { name: "next step", ...rule }),
+  };
   recordInLog(context, actor, `finish_turn_${outcome}`, { conversationId, briefId: brief.id });
   if (outcome === "done") {
-    finishSide(context, actor, conversationId, note);
+    finishSide(context, actor, conversationId, report);
     addAlert(context, actor.personId, "finished");
     return;
   }
   if (outcome === "needs_owner") {
     context.sql.exec(
-      `UPDATE participants SET status = 'needs_owner', note = ?
+      `UPDATE participants SET status = 'needs_owner', note = ?, next_step = ?
        WHERE conversation_id = ? AND person_id = ?`,
-      note,
+      report.note,
+      report.nextStep,
       conversationId,
       actor.personId,
     );

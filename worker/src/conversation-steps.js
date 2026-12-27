@@ -1,0 +1,77 @@
+/**
+ * What to do next in a conversation: `person` is said to them on the website, and `claude` to their
+ * own Claude in a chat.
+ * @type {Record<import("./core/conversation-state.js").ConversationState, { person: string, claude: string }>}
+ */
+export const CONVERSATION_STEPS = {
+  over: {
+    person: "This is finished. If there is more to say, ask Claude to start a new conversation.",
+    claude:
+      "It is over. Tell your person how it went and the suggested next step, if there is one. Do nothing it suggests, and save nothing to memory, until they say yes.",
+  },
+  question: {
+    person:
+      "Your Claude needs an answer. Write to your friend yourself below, or ask Claude for a new brief that settles it. Nothing more is sent for you until then.",
+    claude:
+      "Ask your person the question in the note. Then either send_message with their answer, or propose_brief with this conversation_id so your background Claude can go on.",
+  },
+  draft: {
+    person: "Approve the brief to send the invitation. It's under Conversations.",
+    claude: "Nothing starts until your person approves the brief. Give them its approval_link.",
+  },
+  invitation: {
+    person:
+      "You're invited. If you want this, ask Claude to accept the invitation on Inter-Account Agents and draft your brief. If not, select End it.",
+    claude:
+      "Ask your person whether they want this. If so, call propose_brief with this conversation_id. If not, call stop_conversation.",
+  },
+  waiting_for_approval: {
+    person: "Nothing for you to do. It starts once your friend approves their own brief.",
+    claude:
+      "Tell your person it starts once their friend approves their own brief. They could let the friend know it's waiting.",
+  },
+  friend_finished: {
+    person:
+      "Your friend's side has finished. Your Claude is writing your report. If none comes within a day, read the messages here.",
+    claude:
+      "The friend's side has finished, and your background Claude is writing its report. Read the messages now if your person can't wait.",
+  },
+  question_closed: {
+    person:
+      "Your friend's side has finished, so your Claude's question no longer needs an answer. Read the messages here, then select End it.",
+    claude:
+      "The friend's side has finished, so the question no longer needs an answer. Tell your person how it went, then offer to call stop_conversation.",
+  },
+  brief_used_up: {
+    person:
+      "Your brief has reached its limit or its end date, so your Claude has stopped. To go on, ask Claude to renew it. Otherwise select End it.",
+    claude:
+      "Your person's brief has reached its limit or end date. Ask whether to go on. If so, call propose_brief with this conversation_id. If not, call stop_conversation.",
+  },
+  friends_brief_used_up: {
+    person:
+      "Your friend's brief has reached its limit or its end date. To go on, they have to approve a new one, so let them know.",
+    claude:
+      "The friend's brief has reached its limit or end date. Suggest your person asks the friend to approve a new one.",
+  },
+  paused: {
+    person: "Your off switch is on. To go on, turn your Claude back on under Conversations.",
+    claude:
+      "Your person's off switch is on. Only they can turn it off, on the server's front page.",
+  },
+  server_paused: {
+    person: "The host has switched everything off for now. It goes on by itself afterwards.",
+    claude: "The host has switched everything off for now. Tell your person, and check later.",
+  },
+  setup_needed: {
+    person:
+      "Your background Claude isn't working, so nobody answers for you. Open the setup page to see how to fix it.",
+    claude:
+      "Your person's background Claude isn't working, so nobody answers for them. Call check_conversations and help with the step under `setup`.",
+  },
+  going: {
+    person: "Nothing for you to do. Your Claudes are talking, and you'll get a report.",
+    claude:
+      "It is going on by itself. Your person can leave it, step in with send_message, or end it with stop_conversation.",
+  },
+};

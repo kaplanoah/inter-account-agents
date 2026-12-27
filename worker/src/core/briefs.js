@@ -179,7 +179,7 @@ export function approveBrief(context, actor, { briefId }) {
   );
   sql.exec("UPDATE briefs SET status = 'approved' WHERE id = ?", briefId);
   sql.exec(
-    `UPDATE participants SET status = 'active', note = ''
+    `UPDATE participants SET status = 'active', note = '', next_step = ''
      WHERE conversation_id = ? AND person_id = ?`,
     conversationId,
     actor.personId,

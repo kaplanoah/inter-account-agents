@@ -48,58 +48,64 @@ const PRIVACY_LINKS = html`<p>
 
 /**
  * A call to the server and what came back.
- * @typedef {{ address: string, status: number, contentType: string, body: string, answeredAt: number }} Exchange
+ * @typedef {{ address: string, body: string, answeredAt: number }} Exchange
  */
 
-const REFRESH_ICON = html`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+const REFRESH_ICON = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
   <path
     d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"
     fill="none"
     stroke="currentColor"
-    stroke-width="2"
+    stroke-width="1.75"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
 </svg>`;
 
 /**
- * A call the server just made and its answer. The website has no scripts, so the icon loads the page
+ * A call the server just made and its answer. The website has no scripts, so the link loads the page
  * again. Its address differs each time, because a browser wouldn't reload the one it is already on.
+ * @param {string} release
  * @param {Exchange} exchange
  * @param {WriteTime} writeTime
  */
-const writeExchange = ({ address, status, contentType, body, answeredAt }, writeTime) =>
-  html`<div class="exchange" id="live">
-    <div class="bar">
-      <strong>Request</strong>
-      <a
-        class="refresh"
-        href="/?at=${answeredAt}#live"
-        aria-label="Ask the server again"
-        title="Ask the server again"
-        >${REFRESH_ICON}</a
-      >
+function writeExchange(release, { address, body, answeredAt }, writeTime) {
+  const commit = findPublicCommit(release);
+  const version = html`<code>${release}</code>`;
+  return html`<div class="exchange" id="live">
+    <p>
+      Right now, this server says it runs
+      ${commit === null ? version : html`<a href="${REPOSITORY}/commit/${commit}">${version}</a>`}.
+    </p>
+    <div>
+      <div>
+        <span class="muted">Request</span>
+        <code>GET <a href="${address}">${new URL(address).pathname}</a></code>
+      </div>
+      <div>
+        <span class="muted">Response</span>
+        <code class="lines">${colorJson(JSON.stringify(JSON.parse(body), null, 2))}</code>
+      </div>
     </div>
-    <code><span class="name">GET</span> <a href="${address}">${address}</a></code>
-    <div class="bar">
-      <strong>Response</strong>
-      <span class="muted">${writeTime(answeredAt)}</span>
-    </div>
-    <code><span class="literal">${status}</span> ${contentType}<br />${colorJson(body)}</code>
+    <p class="answered muted">
+      Answered ${writeTime(answeredAt)}
+      <a class="refresh" href="/?at=${answeredAt}#live">${REFRESH_ICON} Ask again</a>
+    </p>
   </div>`;
+}
 
 /**
- * Asks Cloudflare for the Worker's live deploy. It is one command, so pasting it whole can't answer
- * its own questions, and it asks for the token so that the shell's history never holds it.
+ * Asks Cloudflare for the Worker's live deploy. The parentheses make it one command, so pasting it
+ * can't answer its own questions, and forget both values when it ends. The token is typed in, and
+ * reaches curl through a pipe, so neither the shell's history nor the list of processes shows it.
  * @param {string} origin A workers.dev address, which starts with the Worker's name.
  */
-const writeDeployRequest = (origin) =>
-  [
-    'printf "Account ID: " && read -r ACCOUNT_ID &&',
-    'printf "Token (stays hidden): " && read -rs TOKEN && echo &&',
-    'curl -sS -H "Authorization: Bearer $TOKEN" \\',
-    `"https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/workers/scripts/${new URL(origin).hostname.split(".")[0]}/deployments?per_page=1"`,
-  ].join("\n");
+const writeDeployRequest = (origin) => `(
+  printf "Account ID: "; read -r ACCOUNT_ID
+  printf "Token (stays hidden): "; read -rs TOKEN; echo
+  echo "Authorization: Bearer $TOKEN" | curl -sS -H @- \\
+"https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/workers/scripts/${new URL(origin).hostname.split(".")[0]}/deployments?per_page=1"
+)`;
 
 /**
  * How a person matches the server to the code. What `/health` answers is the server's own word, so
@@ -110,9 +116,8 @@ const writeDeployRequest = (origin) =>
  */
 function writeHumanCheck({ origin, hostName, health }, exchange, writeTime) {
   const commit = findPublicCommit(health.release);
-  const guide = linkToFile("docs/check-server.md", health.release);
   return html`<h3>For humans</h3>
-    ${writeExchange(exchange, writeTime)}
+    ${writeExchange(health.release, exchange, writeTime)}
     <ol>
       <li>
         <strong>See which version the server says it runs.</strong>
@@ -128,7 +133,8 @@ function writeHumanCheck({ origin, hostName, health }, exchange, writeTime) {
       <li>
         <strong>See which version Cloudflare says was deployed.</strong> Cloudflare hosts the
         server. Ask ${hostName} for an account ID and a read-only token made for this check, then
-        paste this into a terminal on Mac or Linux. It asks for both.
+        paste this into a terminal on Mac or Linux. It asks for both, and forgets them when it's
+        done.
         <code class="lines">${colorCommands(writeDeployRequest(origin))}</code>
         ${
           commit === null
@@ -141,15 +147,8 @@ function writeHumanCheck({ origin, hostName, health }, exchange, writeTime) {
                 and run this again. If it still differs, ask ${hostName} why.`
         }
         If you get an error, check both, or ask ${hostName} for a new token. ${hostName}'s deploys
-        write that label, so it doesn't prove that the code is the same. Step 3 checks that.
-      </li>
-      <li>
-        <strong>Have your Claude compare the code itself.</strong> It builds the open source code
-        and compares it with the code Cloudflare is running. It uses the same token and account ID,
-        but never put the token in a chat. The guide says where it goes.
-        <code
-          >${colorAddresses(`Check that ${origin} runs its open source code. Follow ${guide}`)}</code
-        >
+        write that label, so this shows which version was deployed. Your Claude can compare the code
+        itself, below.
       </li>
     </ol>`;
 }
@@ -165,10 +164,15 @@ const writeAgentStep = ({ task, commands, done }) =>
 /** @param {import("./agent-page.js").ServerFacts} server */
 function writeAgentCheck(server) {
   const { aim, steps, ideas } = describeForAgents(server);
+  const guide = linkToFile("docs/check-server.md", server.health.release);
   return html`<h3>For agents</h3>
+    <p>To have your Claude compare the code itself, paste this to it:</p>
+    <code
+      >${colorAddresses(`Check that ${server.origin} runs its open source code. Follow ${guide}`)}</code
+    >
     <p>
-      <a href="/llms.txt">Read this as plain text</a>, to see exactly what your agent reads. Both
-      have the same instructions.
+      <a href="/llms.txt">Read these steps as plain text</a>, to see exactly what your agent reads.
+      Both have the same instructions.
     </p>
     <p>${aim}</p>
     <ol>

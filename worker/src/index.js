@@ -1,7 +1,14 @@
 import { answerRequest } from "./answer.js";
-import font from "./pages/figtree/figtree.woff2" with { type: "bytes" };
+import codeFont from "./pages/commit-mono/commit-mono.woff2" with { type: "bytes" };
+import textFont from "./pages/figtree/figtree.woff2" with { type: "bytes" };
+import { FONT_PATHS } from "./pages/html.js";
 
 export { ServerStore } from "./store.js";
+
+const FONTS = new Map([
+  [FONT_PATHS.text, textFont],
+  [FONT_PATHS.code, codeFont],
+]);
 
 export default {
   /**
@@ -14,6 +21,6 @@ export default {
       now: Date.now(),
       fetcher: fetch,
       executionContext,
-      font,
+      fonts: FONTS,
     }),
 };

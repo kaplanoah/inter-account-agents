@@ -3,7 +3,8 @@ import { html } from "./html.js";
 const MARKS = /\*\*(?<bold>[^*]+)\*\*|\[(?<label>[^\]]+)\]\((?<address>[^)]+)\)/g;
 const JSON_PARTS =
   /(?<name>"(?:[^"\\]|\\.)*")(?=:)|(?<string>"(?:[^"\\]|\\.)*")|(?<literal>true|false|null|-?\d+)/g;
-const COMMAND_PARTS = /^(?<name>\w+)|(?<string>"[^"]*"|https:\/\/\S+)|(?<literal>\b[A-Z_]{2,}\b)/gm;
+const COMMAND_PARTS =
+  /(?<=^ *|\| )(?<name>[a-z]+)|(?<string>"[^"]*"|https:\/\/\S+)|(?<literal>\b[A-Z_]{2,}\b)/gm;
 const ADDRESSES = /(?<string>https:\/\/[^\s"]*[^\s".,])/g;
 
 /**

@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { RuleError } from "./core/rule-error.js";
 import { openText, sealText } from "./server-keys.js";
 
@@ -16,6 +16,17 @@ const HEADERS = { Accept: "application/vnd.github+json", "User-Agent": "inter-ac
  * @param {string | number} id
  */
 export const makeGitHubSignInId = (id) => `github:${id}`;
+
+/**
+ * Compares in the same time however much matches. Hashing first makes the lengths equal.
+ * @param {string} one
+ * @param {string} other
+ */
+const isSameSecret = (one, other) =>
+  timingSafeEqual(
+    createHash("sha256").update(one).digest(),
+    createHash("sha256").update(other).digest(),
+  );
 
 /**
  * @param {import("./env.js").Env} env
@@ -60,7 +71,7 @@ export async function finishGitHubSignIn(env, { url, sealedAttempt, now }, fetch
   if (
     attempt === null ||
     attempt.expiresAt <= now ||
-    attempt.state !== url.searchParams.get("state") ||
+    !isSameSecret(attempt.state, url.searchParams.get("state") ?? "") ||
     code === null
   ) {
     throw new RuleError(
@@ -108,6 +119,9 @@ export async function findGitHubAccount(env, username, fetcher) {
       "Use the name at the end of their GitHub profile's address, after github.com/.",
     );
   }
+  // GitHub allows 60 lookups an hour without the app's id and secret, counted by address, and this
+  // server shares its address with everyone else's on Cloudflare. They go only to GitHub, which
+  // made them.
   const app = Buffer.from(`${env.GITHUB_CLIENT_ID}:${env.GITHUB_CLIENT_SECRET}`).toString("base64");
   const response = await fetcher(`https://api.github.com/users/${username}`, {
     headers: { ...HEADERS, Authorization: `Basic ${app}` },

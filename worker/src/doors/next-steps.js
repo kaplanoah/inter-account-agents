@@ -11,10 +11,11 @@ const HELD_STATES = ["resting", "daily_limit", "friend_resting"];
 /**
  * The setup step someone is on, for the Claude helping them. Null once setup is done.
  * @param {Overview} overview
- * @param {string} origin
+ * @param {import("../setup-steps.js").Site} site
  */
-export function describeSetup({ setupStep }, origin) {
-  const guide = describeSetupStep(setupStep, origin);
+export function describeSetup({ setupStep }, site) {
+  const { origin } = site;
+  const guide = describeSetupStep(setupStep, site);
   if (guide === null) return null;
   return {
     step: `${guide.number} of ${SETUP_STEP_COUNT}: ${guide.title}`,

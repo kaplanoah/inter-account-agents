@@ -21,6 +21,7 @@ import {
   prepareConversation,
 } from "./key-upkeep.js";
 import { needsKeys, runOperation } from "./operations.js";
+import { hideDetails, logProblem } from "./problem-log.js";
 
 // Shorter than the minute after which Claude gives up on a tool call.
 const WAIT_MS = 40_000;
@@ -78,7 +79,7 @@ export class ServerStore extends DurableObject {
       await this.#encryptingOldContent;
     } catch (error) {
       this.#encryptingOldContent = null;
-      console.error(error);
+      logProblem("Loading the keys failed", error);
     }
   }
 
@@ -86,7 +87,7 @@ export class ServerStore extends DurableObject {
     try {
       await deleteUnusedKeys(this.#open(), this.#keys);
     } catch (error) {
-      console.error(error);
+      logProblem("Deleting unused keys failed", error);
     }
   }
 
@@ -101,7 +102,16 @@ export class ServerStore extends DurableObject {
    * @param {import("./operations.js").OperationName} name
    * @param {any} input
    */
-  async runOperation(actor, name, input) {
+  runOperation(actor, name, input) {
+    return hideDetails(`Running ${name} failed`, () => this.#runOperation(actor, name, input));
+  }
+
+  /**
+   * @param {import("./core/log.js").Actor} actor
+   * @param {import("./operations.js").OperationName} name
+   * @param {any} input
+   */
+  async #runOperation(actor, name, input) {
     if (needsKeys(name)) await this.#loadKeys();
     let newConversationId;
     if (name === "proposeBrief" && input.conversationId === undefined) {
@@ -110,7 +120,7 @@ export class ServerStore extends DurableObject {
       try {
         newConversationId = await prepareConversation(this.#open(), this.#keys);
       } catch (error) {
-        console.error(error);
+        logProblem("Making a key failed", error);
         return NO_KEY_ANSWER;
       }
     }
@@ -128,7 +138,16 @@ export class ServerStore extends DurableObject {
    * @param {string} code
    * @returns {Promise<import("./env.js").WaitAnswer>}
    */
-  async waitForMessages(actor, code) {
+  waitForMessages(actor, code) {
+    return hideDetails("Waiting for messages failed", () => this.#waitForMessages(actor, code));
+  }
+
+  /**
+   * @param {import("./core/log.js").Actor} actor
+   * @param {string} code
+   * @returns {Promise<import("./env.js").WaitAnswer>}
+   */
+  async #waitForMessages(actor, code) {
     await this.#loadKeys();
     const deadline = Date.now() + WAIT_MS;
     while (Date.now() < deadline) {
@@ -159,7 +178,11 @@ export class ServerStore extends DurableObject {
   }
 
   // Ends what is over, deletes what is old, then starts the sessions that are due.
-  async alarm() {
+  alarm() {
+    return hideDetails("The alarm failed", () => this.#runAlarm());
+  }
+
+  async #runAlarm() {
     const claimedWakeups = this.ctx.storage.transactionSync(() => {
       const context = this.#open();
       tidyUp(context);

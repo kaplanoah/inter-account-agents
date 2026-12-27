@@ -341,6 +341,7 @@ test("every page has the website's icon, which this server gives to anyone", asy
     assert.equal(icon.headers.get("Content-Type"), type);
     assert.equal(icon.headers.get("X-Content-Type-Options"), "nosniff");
     assert.match(icon.headers.get("Content-Security-Policy") ?? "", /^default-src 'none';/);
+    assert.equal(icon.headers.get("Cross-Origin-Resource-Policy"), "cross-origin");
   }
 });
 

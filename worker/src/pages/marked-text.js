@@ -23,12 +23,23 @@ function writeParts(text, pattern, writePart) {
 }
 
 /**
+ * @param {string} address
+ * @param {string} label
+ */
+function writeLink(address, label) {
+  // On a page of this server a path like //evil.example leads to another website.
+  const isSafe = /^https:\/\/|^\/(?![/\\])/.test(address);
+  if (!isSafe) throw new Error("A link leads to a page here, or to an https address.");
+  return html`<a href="${address}">${label}</a>`;
+}
+
+/**
  * Writes the server's own text with its bold words and links, the only Markdown it uses.
  * @param {string} text
  */
 export const writeMarkedText = (text) =>
-  writeParts(text, MARKS, ({ bold, label, address }) =>
-    bold === undefined ? html`<a href="${address}">${label}</a>` : html`<strong>${bold}</strong>`,
+  writeParts(text, MARKS, ({ bold, label = "", address = "" }) =>
+    bold === undefined ? writeLink(address, label) : html`<strong>${bold}</strong>`,
   );
 
 /** @param {RegExp} pattern Each group it names is a class in the stylesheet. */

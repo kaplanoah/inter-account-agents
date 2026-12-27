@@ -2,6 +2,7 @@ import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { LIMITS } from "../core/limits.js";
 import { askStore, openStore, readAnswer } from "../env.js";
+import { MAX_TOOL_CALL_BYTES } from "./limits.js";
 import {
   UNTRUSTED_NOTICE,
   answerRefusals,
@@ -237,7 +238,8 @@ function suggestNextStep(status, messageCount) {
 export async function answerBackgroundDoor(request, env, { personId }) {
   const store = openStore(env);
   const notice = writePrivacyNotice(await store.readHostName(), await store.readLifeDays());
-  return createMcpHandler(() =>
-    createBackgroundServer(env, { personId, via: "background" }, notice),
+  return createMcpHandler(
+    () => createBackgroundServer(env, { personId, via: "background" }, notice),
+    { maxRequestBodySize: MAX_TOOL_CALL_BYTES },
   ).fetch(request);
 }

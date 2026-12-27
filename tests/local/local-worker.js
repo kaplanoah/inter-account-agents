@@ -36,6 +36,14 @@ export async function startLocalWorker() {
         token_endpoint_auth_method: "none",
       });
     }
+    if (url.href === "https://claude.ai/oauth/local-client") {
+      return Response.json({
+        client_id: url.href,
+        client_name: "Claude Code",
+        redirect_uris: ["http://localhost/callback"],
+        token_endpoint_auth_method: "none",
+      });
+    }
     if (url.href === "https://evil.example/client") {
       return Response.json({
         client_id: url.href,

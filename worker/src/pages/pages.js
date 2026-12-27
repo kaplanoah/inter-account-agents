@@ -22,6 +22,7 @@ import { colorCommands, colorJson, writeMarkedText } from "./marked-text.js";
 
 /**
  * @typedef {import("../core/people.js").Person} Person
+ * @typedef {import("../setup-steps.js").Site} Site
  * @typedef {(time: number) => string} WriteTime
  */
 
@@ -392,11 +393,11 @@ const CHECKING_NOTE = html`<p class="muted">
 
 /**
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
- * @param {{ origin: string, writeTime: WriteTime, isChecking: boolean }} page `isChecking` when the
+ * @param {{ site: Site, writeTime: WriteTime, isChecking: boolean }} page `isChecking` when the
  *   page loads again by itself.
  */
-export function writeSetupPage(overview, { origin, writeTime, isChecking }) {
-  const guide = describeSetupStep(overview.setupStep, origin);
+export function writeSetupPage(overview, { site, writeTime, isChecking }) {
+  const guide = describeSetupStep(overview.setupStep, site);
   if (guide === null) {
     return writePage(
       "You're set up",
@@ -416,7 +417,7 @@ export function writeSetupPage(overview, { origin, writeTime, isChecking }) {
         html`<section>
           <h2>Want help?</h2>
           <p>Claude can guide you from this step on, now or any time later.</p>
-          ${writeClaudeRequest(guideSetupRequest(origin), "button quiet")}
+          ${writeClaudeRequest(guideSetupRequest(site), "button quiet")}
         </section>`
       }`,
     overview.you,
@@ -464,13 +465,13 @@ const STATUS_WORDS = {
 
 /**
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
- * @param {string} origin
+ * @param {Site} site
  * @param {WriteTime} writeTime
  */
-export function writeHomePage(overview, origin, writeTime) {
+export function writeHomePage(overview, site, writeTime) {
   const { you, conversations, openActions, proposedBriefs, isServerPaused, setupStep, hold } =
     overview;
-  const guide = describeSetupStep(setupStep, origin);
+  const guide = describeSetupStep(setupStep, site);
   return writePage(
     "Conversations",
     html`${
@@ -893,9 +894,9 @@ export const writeInvitePage = ({ username, name }, host) =>
 /**
  * @param {(Person & { username: string | null })[]} people
  * @param {Person} host
- * @param {{ isServerPaused: boolean, lifeDays: number, origin: string }} server
+ * @param {{ isServerPaused: boolean, lifeDays: number, site: Site }} server
  */
-export function writePeoplePage(people, host, { isServerPaused, lifeDays, origin }) {
+export function writePeoplePage(people, host, { isServerPaused, lifeDays, site }) {
   return writePage(
     "People",
     html`<section>
@@ -915,7 +916,7 @@ export function writePeoplePage(people, host, { isServerPaused, lifeDays, origin
         <p>Then send them the message below. Their Claude does the rest with them.</p>
         ${writeCopyText(
           "Copy this message and send it to your friend",
-          `Let's have our Claudes talk to each other. Open claude.ai/code, or Code in the Claude app, start a session, and paste this: "${writeSetupRequest(origin)}"`,
+          `Let's have our Claudes talk to each other. Open claude.ai/code, or Code in the Claude app, start a session, and paste this: "${writeSetupRequest(site)}"`,
         )}
         ${COPY_HINT}
       </section>

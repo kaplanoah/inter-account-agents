@@ -185,6 +185,23 @@ test("an action comes only with a finished conversation, and goes when that is d
   assert.equal(server.refuse(ada, "page", "readAction", { actionId }), "not_found");
 });
 
+test("the pages where people approve run no scripts", async () => {
+  const { server, browse, ada } = createTestWebsite();
+  const { agree, sam } = agreeOnDinner(server);
+  const brief = server.run(server.ada, "chat", "proposeBrief", {
+    friendId: sam,
+    topic: "Lunch",
+    goal: "Agree on a time.",
+  });
+  for (const path of [`/briefs/${brief.id}`, `/actions/${agree()}`]) {
+    const response = await browse(ada, path);
+    assert.doesNotMatch(response.headers.get("Content-Security-Policy") ?? "", /script-src/, path);
+    const page = await response.text();
+    assert.match(page, /<button class="">Approve/, path);
+    assert.doesNotMatch(page, /<script/, path);
+  }
+});
+
 test("the website shows exactly what will be added, and a way on at every point", async () => {
   const { server, browse, submit, ada } = createTestWebsite();
   const { agree } = agreeOnDinner(server);

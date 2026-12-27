@@ -192,7 +192,8 @@ function createBrowser(send) {
     const page = await visit(`/authorize?${query}`);
     const html = await page.text();
     const handle = /name="handle" value="([^"]+)"/.exec(html)?.[1] ?? "";
-    return { status: page.status, html, handle, verifier, clientId, redirectUri };
+    const policy = page.headers.get("Content-Security-Policy") ?? "";
+    return { status: page.status, policy, html, handle, verifier, clientId, redirectUri };
   };
 
   /**

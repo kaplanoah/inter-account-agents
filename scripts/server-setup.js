@@ -50,7 +50,14 @@ async function chooseAccount(tools) {
     const { loggedIn, accounts = [] } = JSON.parse(tools.wrangler(["whoami", "--json"]));
     return loggedIn ? /** @type {{ id: string, name: string }[]} */ (accounts) : null;
   };
-  let accounts = readAccounts();
+  /** @type {ReturnType<typeof readAccounts>} */
+  let accounts = null;
+  try {
+    accounts = readAccounts();
+  } catch {
+    // Wrangler fails this way when a sign-in it saved earlier has expired. Signing in again fixes
+    // that, and the second try below reports anything else.
+  }
   if (accounts === null) {
     tools.say("\nSign in to Cloudflare in the page that opens, and select Allow.");
     tools.logIn();
@@ -86,8 +93,13 @@ async function chooseAddress(tools, accountId) {
         hint: "Use lowercase letters, numbers and dashes.",
       },
     );
-    subdomain = await registerSubdomain(access, wanted);
-    if (subdomain === null) tools.say("Cloudflare wouldn't give you that name. Try another.");
+    const { problem, ...registered } = await registerSubdomain(access, wanted);
+    subdomain = registered.subdomain;
+    if (subdomain === null) {
+      tools.say(
+        `Cloudflare didn't give you that name: ${problem}\nIf it's taken, try another. If something else is wrong, press Ctrl+C, fix it, and run setup again.`,
+      );
+    }
   }
   return `https://inter-account-agents.${subdomain}.workers.dev`;
 }
@@ -120,18 +132,19 @@ async function askWhoHosts(tools) {
       pattern: /^@?[A-Za-z\d][A-Za-z\d-]{0,38}$/,
       hint: "That isn't a GitHub username. It's in your profile's address, after github.com/.",
     });
-    const response = await tools.fetcher(
-      `https://api.github.com/users/${username.replace("@", "")}`,
-      { headers: { "User-Agent": "inter-account-agents" } },
-    );
-    const user = /** @type {any} */ (await response.json().catch(() => null));
-    if (response.ok && Number.isSafeInteger(user?.id) && user.type === "User") {
+    const response = await tools
+      .fetcher(`https://api.github.com/users/${username.replace("@", "")}`, {
+        headers: { "User-Agent": "inter-account-agents" },
+      })
+      .catch(() => null);
+    const user = /** @type {any} */ (await response?.json().catch(() => null));
+    if (response?.ok && Number.isSafeInteger(user?.id) && user.type === "User") {
       return String(user.id);
     }
     tools.say(
-      response.status === 404
+      response?.status === 404
         ? "GitHub has no user with that name. Check the spelling."
-        : "GitHub didn't answer. Wait a minute, then try again.",
+        : "GitHub didn't answer. Check your internet connection, wait a minute, then try again.",
     );
   }
 }

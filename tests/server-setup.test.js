@@ -155,6 +155,62 @@ test("someone new to Cloudflare signs in and picks an address on the way", async
     answers: ["taken", "example", "ada", "Ada", CLIENT_ID, CLIENT_SECRET],
   });
   await setUpServer(world.tools);
-  assert.ok(world.said.some((text) => text.includes("Try another")));
+  assert.ok(world.said.some((text) => text.includes("Taken") && text.includes("try another")));
   assert.equal(world.opened.at(-1), SERVER);
+});
+
+test("a lost connection asks for the GitHub username again", async () => {
+  const world = createWorld({ answers: ["ada", "ada", "Ada", CLIENT_ID, CLIENT_SECRET] });
+  const { fetcher } = world.tools;
+  let isOffline = true;
+  world.tools.fetcher = async (address, options) => {
+    if (isOffline && String(address).startsWith("https://api.github.com/")) {
+      isOffline = false;
+      throw new TypeError("fetch failed");
+    }
+    return fetcher(address, options);
+  };
+  await setUpServer(world.tools);
+  assert.ok(world.said.some((text) => text.includes("internet connection")));
+  assert.equal(world.opened.at(-1), SERVER);
+});
+
+test("setup says when Cloudflare can't be reached", async () => {
+  const world = createWorld();
+  world.tools.fetcher = async () => {
+    throw new TypeError("fetch failed");
+  };
+  await assert.rejects(setUpServer(world.tools), /Cloudflare didn't answer.*internet connection/);
+});
+
+/** @param {ReturnType<typeof createWorld>} world */
+function breakSavedSignIn({ tools }) {
+  const { wrangler, logIn } = tools;
+  let isExpired = true;
+  tools.wrangler = (args, options) => {
+    if (isExpired) throw new Error("Not logged in. Your auth token has expired.");
+    return wrangler(args, options);
+  };
+  return {
+    allowSigningIn: () => {
+      tools.logIn = () => {
+        isExpired = false;
+        logIn();
+      };
+    },
+  };
+}
+
+test("a saved Cloudflare sign-in that expired is replaced by signing in again", async () => {
+  const world = createWorld();
+  breakSavedSignIn(world).allowSigningIn();
+  await setUpServer(world.tools);
+  assert.match(world.said[0], /Sign in to Cloudflare/);
+  assert.equal(world.opened.at(-1), SERVER);
+});
+
+test("Wrangler's reason shows when signing in again doesn't help", async () => {
+  const world = createWorld();
+  breakSavedSignIn(world);
+  await assert.rejects(setUpServer(world.tools), /auth token has expired/);
 });

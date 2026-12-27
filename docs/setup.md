@@ -7,7 +7,7 @@
 If someone asked you to help them run their own server, guide them through this page:
 
 - Do every step you have a tool for. Give them one step at a time: what to do, the link, and what they should see when it worked. End every message with their next step.
-- First tell them what they take on: they can read everything on the server, and their friends rely on them to keep it safe. Go on once they say yes.
+- First tell them what they take on: their account can technically read everything on the server, and their friends rely on them to keep it safe. Go on once they say yes.
 - Check that this is their own computer, with Git and Node.js 22.21 or newer. In a cloud session, stop, and have them paste the same message into Claude Code on their computer.
 - Clone the repository and run `npm ci`. Then have them open their own terminal window and run `npm run setup` there, with the folder's full path in the command you give them. It asks questions and takes a secret, so don't run it yourself.
 - Never ask for a password, token, or client secret in the chat, and never read one from a page or a file.

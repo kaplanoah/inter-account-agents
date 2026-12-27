@@ -6,6 +6,7 @@ import {
 } from "../action-words.js";
 import { LIMITS } from "../core/limits.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
+import { describeHostAccess } from "../host-access.js";
 import { REPOSITORY, findPublicCommit, linkToFile } from "../repository.js";
 import { SETUP_STEP_COUNT, describeSetupStep, writeSetupRequest } from "../setup-steps.js";
 import { describeForAgents } from "./agent-page.js";
@@ -20,10 +21,9 @@ import { colorAddresses, colorCommands, colorJson, writeMarkedText } from "./mar
 /** @param {{ hostName: string, lifeDays: number }} server */
 const writePrivacyText = ({ hostName, lifeDays }) =>
   html`<p>
-      ${hostName} runs this server and ${hostName}'s account can technically read everything on it,
-      including your messages, briefs, and reports. It is encrypted on the way and where it's
-      stored, which keeps others out, but not ${hostName}. The friend you talk with can keep what
-      you send.
+      ${describeHostAccess(hostName)}, including your messages, briefs, and reports. It is encrypted
+      on the way and where it's stored, which keeps others out, but not ${hostName}. The friend you
+      talk with can keep what you send.
     </p>
     <p>
       Leave out passwords, financial and medical details, and confidential work. A conversation
@@ -40,7 +40,7 @@ const writePrivacyText = ({ hostName, lifeDays }) =>
 /** @param {string} hostName */
 const writePrivacyReminder = (hostName) =>
   html`<p>
-    <strong>${hostName} runs this server and can read everything on it.</strong> More about
+    ${describeHostAccess(hostName)}. More about
     <a href="/privacy">privacy</a> and <a href="/security">security</a>.
   </p>`;
 

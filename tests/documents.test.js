@@ -69,12 +69,32 @@ test("nothing new is stored without the privacy page being checked", () => {
   );
 });
 
-test("everything an agent reads calls the person it works for its account owner", () => {
-  const files = ["worker/src", "docs"].flatMap((folder) =>
+const TEXTS = [
+  ...["worker/src", "docs"].flatMap((folder) =>
     readdirSync(folder, { recursive: true, encoding: "utf8" }).map((name) => join(folder, name)),
-  );
-  for (const path of [...files, "README.md", "CONTRIBUTING.md"]) {
-    if (!/\.(js|md)$/.test(path)) continue;
+  ),
+  "README.md",
+  "CONTRIBUTING.md",
+].filter((path) => /\.(js|md)$/.test(path));
+
+test("everything an agent reads calls the person it works for its account owner", () => {
+  for (const path of TEXTS) {
     assert.doesNotMatch(readFileSync(path, "utf8"), /your( own)? person\b/i, path);
+  }
+});
+
+test("what the host's account can read is said in one way, and never in bold", () => {
+  for (const path of TEXTS) {
+    const text = readFileSync(path, "utf8");
+    // docs/privacy.md opens in its own words, which the owner chose.
+    if (path !== join("docs", "privacy.md")) {
+      assert.doesNotMatch(text, /can (technically read every message|read every)/, path);
+    }
+    for (const [bold] of text.matchAll(/\*\*[^*\n]+\*\*|<strong>.*?<\/strong>/gs)) {
+      assert.doesNotMatch(bold, /can (technically )?read|describeHostAccess/, path);
+    }
+    if (path !== join("worker/src", "host-access.js")) {
+      assert.doesNotMatch(text, /runs this server and \$/, `${path} should use describeHostAccess`);
+    }
   }
 });

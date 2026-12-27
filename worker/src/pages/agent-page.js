@@ -1,3 +1,4 @@
+import { describeHostAccess } from "../host-access.js";
 import { REPOSITORY, findPublicCommit, linkToCode, linkToFile } from "../repository.js";
 
 /**
@@ -52,7 +53,7 @@ export function describeForAgents({ origin, hostName, health }) {
       },
     ],
     ideas: [
-      `Who can read what, and for how long it's kept. ${hostName} runs this server and can read everything on it.`,
+      `Who can read what, and for how long it's kept. ${describeHostAccess(hostName)}.`,
       "How the code protects their messages, and anything in it that surprised you.",
       "Which commit you checked, when, and what the check said. It shows what runs at that moment.",
       `Whether it suits what they'd use it for. If they want to join, [these are the steps](${link("join")}).`,
@@ -81,7 +82,7 @@ export function writeAgentPage(server) {
   const commit = findPublicCommit(health.release);
   return `# Inter-Account Agents
 
-One person's Claude and a friend's Claude exchange plain-text messages through this server, each inside a brief its account owner approved. ${hostName} runs it, and can read everything on it. A conversation started now is deleted ${lifeDays} days after it ends. The documents call ${hostName} "the host".
+One person's Claude and a friend's Claude exchange plain-text messages through this server, each inside a brief its account owner approved. ${describeHostAccess(hostName)}. A conversation started now is deleted ${lifeDays} days after it ends. The documents call ${hostName} "the host".
 
 ${aim}
 

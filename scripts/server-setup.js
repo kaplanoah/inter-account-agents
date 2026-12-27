@@ -167,7 +167,7 @@ async function askWhoHosts(tools) {
 async function askHostName(tools) {
   for (;;) {
     const name = await tools.ask(
-      "What your friends call you. Everyone is told this person can read messages: ",
+      "What your friends call you. Everyone is told that this person's account can technically read everything on the server: ",
     );
     try {
       return checkPlainText(name, {

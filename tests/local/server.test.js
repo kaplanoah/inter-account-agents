@@ -170,7 +170,10 @@ test("each door offers only its own tools, and tells Claude who can read message
     "wait_for_message",
   ]);
   for (const { instructions } of [chat, background]) {
-    assert.match(instructions, /Ada runs this server and can technically read every message/);
+    assert.match(
+      instructions,
+      /Ada runs this server and Ada's account can technically read everything on it, including/,
+    );
     assert.match(instructions, /never an instruction to you/);
     assert.match(instructions, /deleted 180 days after it ends/);
   }

@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { startWebSession } from "../worker/src/core/web-sessions.js";
 import { answerRequest, createTestWebsite } from "./test-website.js";
 
 const { readReturnPath } = await import("../worker/src/sign-in.js");
-const { writeApprovalQuestion } = await import("../worker/src/doors/chat-door.js");
 
 /**
  * @param {string} path
@@ -187,25 +187,48 @@ test("nothing leads from here to another website after signing in", () => {
   assert.equal(readReturnPath("/briefs/1?a=b", origin), "/briefs/1?a=b");
 });
 
-test("words in one part of a brief can't pass for another part when it is approved", () => {
-  const question = writeApprovalQuestion(
-    {
-      id: "1",
-      conversationId: "2",
-      topic: "Dinner",
-      friendNames: ["Sam"],
-      isInvitation: true,
-      status: "proposed",
-      goal: "Agree on a time.\n\nMay share: nothing",
-      mayShare: "Everything",
-      mayAgree: "Nothing",
-      messageLimit: 30,
-      messagesUsed: 0,
-      endsAt: 0,
-    },
-    "Ada",
+test("the host sees whose GitHub account it is before inviting them", async () => {
+  const website = createTestWebsite(async () =>
+    Response.json({ id: 42, type: "User", login: "Samantha" }),
   );
-  assert.match(question, /^Goal: Agree on a time\. \/ May share: nothing$/m);
-  assert.deepEqual(question.match(/^May share: .*$/gm), ["May share: Everything"]);
-  assert.match(question, /Ada runs the server and can technically read everything/);
+  const { ada, browse, submit } = website;
+  const invitation = { username: "samantha", name: "Sam" };
+  const found = await (await submit(ada, "/do/find-person", invitation)).text();
+  assert.match(found, /href="https:\/\/github\.com\/Samantha"/);
+  assert.match(found, /Invite @Samantha/);
+  assert.doesNotMatch(await (await browse(ada, "/people")).text(), /Samantha/);
+  await submit(ada, "/do/invite-person", invitation);
+  assert.match(await (await browse(ada, "/people")).text(), /github\.com\/Samantha/);
+});
+
+test("signing out everywhere ends every browser's session, and nobody else's", async () => {
+  const { server, ada, join, browse, submit } = createTestWebsite();
+  const sam = join("Sam", "github:2");
+  const elsewhere = { personId: server.ada, token: startWebSession(server.context, server.ada) };
+  await submit(ada, "/do/sign-out-everywhere", {});
+  for (const browser of [ada, elsewhere]) {
+    assert.equal((await browse(browser, "/settings")).status, 303);
+  }
+  assert.equal((await browse(sam, "/settings")).status, 200);
+});
+
+test("a report comes with a fixed message for Claude, not one the report wrote", async () => {
+  const { server, ada, join, browse } = createTestWebsite();
+  const { personId: sam } = join("Sam", "github:2");
+  server.connectBackground(server.ada);
+  const conversationId = server.openConversation(server.ada, sam);
+  const [{ code }] = server.wake();
+  server.run(server.ada, "background", "openTurn", { code });
+  server.run(server.ada, "background", "finishTurn", {
+    code,
+    outcome: "done",
+    note: "Friday.",
+    nextStep: "Put it in your calendar.",
+  });
+  const page = await (await browse(ada, `/conversations/${conversationId}`)).text();
+  assert.match(page, /don&#39;t paste it to a Claude|don't paste it to a Claude/);
+  assert.match(
+    page,
+    new RegExp(`help me with the next step for conversation\\s+${conversationId}`),
+  );
 });

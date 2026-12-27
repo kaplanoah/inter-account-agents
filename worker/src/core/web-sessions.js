@@ -42,6 +42,15 @@ export function findWebSession(context, token) {
 
 /**
  * @param {Context} context
+ * @param {import("./log.js").Actor} actor
+ */
+export function endEverySession(context, actor) {
+  context.sql.exec("DELETE FROM web_sessions WHERE person_id = ?", actor.personId);
+  recordInLog(context, actor, "end_every_session");
+}
+
+/**
+ * @param {Context} context
  * @param {string} token
  */
 export function endWebSession({ sql }, token) {

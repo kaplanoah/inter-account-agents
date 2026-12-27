@@ -17,6 +17,11 @@ const TABLES = [
     invited_at INTEGER NOT NULL,
     privacy_accepted_at INTEGER
   )`,
+  // Only for showing who is who. A username can change hands, so nothing is decided by it.
+  `CREATE TABLE IF NOT EXISTS usernames (
+    person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,
+    username TEXT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS conversations (
     id TEXT PRIMARY KEY,

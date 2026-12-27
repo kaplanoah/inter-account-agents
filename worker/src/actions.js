@@ -3,18 +3,22 @@ import { RuleError } from "./core/rule-error.js";
 import { isFireUrl, sendWakeup } from "./delivery.js";
 import { revokeEveryGrant } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
-import { findGitHubSignInId } from "./github-sign-in.js";
+import { writeInvitePage } from "./pages/pages.js";
+import { findGitHubAccount } from "./github-sign-in.js";
 import { sealText } from "./server-keys.js";
 import { readReturnPath } from "./sign-in.js";
 
 const MAX_KEY_LENGTH = 500;
 
 /**
- * What a button on the website does, and where the browser goes next.
+ * What a button on the website does. It gives the path to show next, or a page to show at once.
+ * @typedef {string | { page: string }} NextPage
+ *
  * @typedef {object} ActionRequest
  * @property {import("./env.js").Env} env
  * @property {string} origin
  * @property {import("./core/log.js").Actor} actor
+ * @property {import("./core/people.js").Person} person
  * @property {(name: string) => string} readField
  * @property {typeof fetch} fetcher
  */
@@ -33,7 +37,17 @@ async function testTask({ env, actor, fetcher }) {
   return "/setup";
 }
 
-/** @type {Record<string, (request: ActionRequest) => Promise<string>>} */
+/**
+ * The GitHub account a host typed the username of.
+ * @param {ActionRequest} request
+ */
+async function findFriendAccount({ env, actor, readField, fetcher }) {
+  // Checked before asking GitHub, so only the host can make the server look anyone up.
+  await askStore(env, actor, "listEveryone");
+  return findGitHubAccount(env, readField("username").trim().replace(/^@/, ""), fetcher);
+}
+
+/** @type {Record<string, (request: ActionRequest) => Promise<NextPage>>} */
 const ACTIONS = {
   pause: async ({ env, actor }) => {
     await askStore(env, actor, "pause");
@@ -112,6 +126,10 @@ const ACTIONS = {
     await askStore(env, actor, "forgetConnections");
     return "/setup";
   },
+  "sign-out-everywhere": async ({ env, actor }) => {
+    await askStore(env, actor, "endEverySession");
+    return "/";
+  },
   "pause-server": async ({ env, actor }) => {
     await askStore(env, actor, "setServerPaused", { isPaused: true });
     return "/people";
@@ -120,12 +138,14 @@ const ACTIONS = {
     await askStore(env, actor, "setServerPaused", { isPaused: false });
     return "/people";
   },
-  "invite-person": async ({ env, actor, readField, fetcher }) => {
-    // Checked before asking GitHub, so only the host can make the server look anyone up.
-    await askStore(env, actor, "listEveryone");
-    const username = readField("username").trim().replace(/^@/, "");
-    const signInId = await findGitHubSignInId(env, username, fetcher);
-    await askStore(env, actor, "invitePerson", { signInId, name: readField("name") });
+  "find-person": async (request) => {
+    const { username } = await findFriendAccount(request);
+    return { page: writeInvitePage({ username, name: request.readField("name") }, request.person) };
+  },
+  "invite-person": async (request) => {
+    const { env, actor, readField } = request;
+    const { signInId, username } = await findFriendAccount(request);
+    await askStore(env, actor, "invitePerson", { signInId, username, name: readField("name") });
     return "/people";
   },
   "remove-person": async ({ env, origin, actor, readField }) => {
@@ -138,8 +158,8 @@ const ACTIONS = {
 };
 
 /**
- * Does what a signed-in person's button asks, and gives the path to show next. Null means there is
- * no such button.
+ * Does what a signed-in person's button asks, and gives what to show next. Null means there is no
+ * such button.
  * @param {string} name
  * @param {FormData} form
  * @param {{ env: import("./env.js").Env, origin: string, person: import("./core/people.js").Person, fetcher: typeof fetch }} request
@@ -162,5 +182,5 @@ export async function runAction(name, form, { env, origin, person, fetcher }) {
   }
   if (!Object.hasOwn(ACTIONS, name)) return null;
   const actor = { personId: person.id, via: /** @type {const} */ ("page") };
-  return ACTIONS[name]({ env, origin, actor, readField, fetcher });
+  return ACTIONS[name]({ env, origin, actor, person, readField, fetcher });
 }

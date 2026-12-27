@@ -243,7 +243,7 @@ test("a question for its owner stops a Claude until its owner answers", () => {
   assert.equal(server.run(sam, "chat", "readConversation", { conversationId }).note, "");
 
   const { id } = server.run(ada, "chat", "proposeBrief", { conversationId, goal: "Yes, host." });
-  server.run(ada, "form", "approveBrief", { briefId: id });
+  server.run(ada, "page", "approveBrief", { briefId: id });
   const [resumed] = server.wake();
   assert.equal(resumed.personId, ada);
   assert.equal(

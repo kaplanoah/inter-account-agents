@@ -1,6 +1,11 @@
 import "./workers-module.js";
 import { SESSION_COOKIE } from "../worker/src/cookies.js";
-import { acceptPrivacy, findPersonBySignIn, readHostName } from "../worker/src/core/people.js";
+import {
+  acceptPrivacy,
+  findPersonBySignIn,
+  readHostName,
+  saveUsername,
+} from "../worker/src/core/people.js";
 import { endWebSession, findWebSession, startWebSession } from "../worker/src/core/web-sessions.js";
 import { runOperation } from "../worker/src/operations.js";
 import { createTestServer } from "./test-server.js";
@@ -28,7 +33,10 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
     }),
     findPersonBySignIn: async (signInId) => findPersonBySignIn(context, signInId),
     acceptPrivacy: async (personId) => acceptPrivacy(context, { personId, via: "page" }),
-    startWebSession: async (personId) => startWebSession(context, personId),
+    startWebSession: async (personId, username) => {
+      saveUsername(context, personId, username);
+      return startWebSession(context, personId);
+    },
     findWebSession: async (token) => findWebSession(context, token),
     endWebSession: async (token) => endWebSession(context, token),
     readHostName: async () => readHostName(context),
@@ -74,7 +82,7 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
     join: (name, signInId) => signIn(server.invite(name, signInId)),
     /** @param {string} name @param {string} signInId */
     inviteOnly: (name, signInId) => {
-      server.run(server.ada, "page", "invitePerson", { name, signInId });
+      server.run(server.ada, "page", "invitePerson", { name, signInId, username: name });
       return signIn(findPersonBySignIn(context, signInId)?.id ?? "");
     },
     /** @param {Browser | null} browser @param {string} path */

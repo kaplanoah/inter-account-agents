@@ -55,7 +55,7 @@ export async function beginSignIn(url, env, now) {
  */
 export async function finishSignIn(request, env, now, fetcher) {
   const url = new URL(request.url);
-  const { signInId, returnTo } = await finishGitHubSignIn(
+  const { signInId, username, returnTo } = await finishGitHubSignIn(
     env,
     { url, sealedAttempt: readCookie(request, SIGN_IN_COOKIE), now },
     fetcher,
@@ -69,7 +69,7 @@ export async function finishSignIn(request, env, now, fetcher) {
       `Ask ${await store.readHostName()} to invite the GitHub username you just used, then sign in again. If you have another account, sign in with that one.`,
     );
   }
-  const token = await store.startWebSession(person.id);
+  const token = await store.startWebSession(person.id, username);
   return redirectTo(readReturnPath(returnTo, url.origin), [
     writeCookie(SESSION_COOKIE, token, LIMITS.webSessionMs / 1000),
     writeCookie(SIGN_IN_COOKIE, "", 0),

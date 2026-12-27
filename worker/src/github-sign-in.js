@@ -91,16 +91,16 @@ export async function finishGitHubSignIn(env, { url, sealedAttempt, now }, fetch
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     }),
   );
-  return { signInId: readSignInId(user), returnTo: /** @type {string} */ (attempt.returnTo) };
+  return { ...readAccount(user), returnTo: /** @type {string} */ (attempt.returnTo) };
 }
 
 /**
- * Turns the username a host types into the id that person will sign in with.
+ * Finds the account behind a username a host types, with the id that person will sign in with.
  * @param {import("./env.js").Env} env
  * @param {string} username
  * @param {typeof fetch} fetcher
  */
-export async function findGitHubSignInId(env, username, fetcher) {
+export async function findGitHubAccount(env, username, fetcher) {
   if (!USERNAME.test(username)) {
     throw new RuleError(
       "bad_username",
@@ -128,13 +128,18 @@ export async function findGitHubSignInId(env, username, fetcher) {
       "Ask your friend for their own GitHub username.",
     );
   }
-  return readSignInId(user);
+  return readAccount(user);
 }
 
-/** @param {any} user */
-function readSignInId(user) {
-  if (!Number.isSafeInteger(user?.id) || user.id <= 0) throw makeGitHubError();
-  return makeGitHubSignInId(user.id);
+/**
+ * @param {any} user
+ * @returns {{ signInId: string, username: string }}
+ */
+function readAccount(user) {
+  const { id, login } = user ?? {};
+  if (!Number.isSafeInteger(id) || id <= 0) throw makeGitHubError();
+  if (typeof login !== "string" || !USERNAME.test(login)) throw makeGitHubError();
+  return { signInId: makeGitHubSignInId(id), username: login };
 }
 
 /** @param {Promise<Response>} answer @returns {Promise<any>} */

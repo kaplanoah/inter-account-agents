@@ -40,6 +40,7 @@ test("plain HTTP is sent to HTTPS, and anything it carried is refused", async ()
       },
     );
   const page = await ask({});
+  assert.equal(page.status, 308);
   assert.equal(page.headers.get("Location"), "https://example.com/settings?a=b");
   assert.equal((await ask({ method: "POST", body: "secret" })).status, 403);
 });

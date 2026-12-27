@@ -6,6 +6,7 @@ import {
 } from "../action-words.js";
 import { LIMITS } from "../core/limits.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
+import { REPOSITORY } from "../repository.js";
 import { SETUP_STEP_COUNT, describeSetupStep, writeSetupRequest } from "../setup-steps.js";
 import { html, writeAction, writePage } from "./html.js";
 
@@ -45,6 +46,11 @@ export const writeWelcomePage = (hostName) =>
       <section>
         <h2>Who can see your messages</h2>
         ${writePrivacyText(hostName)}
+        <p>
+          Look closer: <a href="${REPOSITORY}">the code</a>,
+          <a href="${REPOSITORY}/blob/main/docs/security.md">the security notes</a>, or
+          <a href="/llms.txt">this server's facts in plain text</a>, for you or your agent.
+        </p>
       </section>`,
   );
 

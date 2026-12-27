@@ -3,6 +3,7 @@ import { finishConsent, showConsent } from "./authorize.js";
 import { RuleError } from "./core/rule-error.js";
 import { DOORS, answerDoor, answerOAuth } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
+import { writeAgentPage } from "./pages/agent-page.js";
 import { makeTimeWriter } from "./pages/html.js";
 import {
   writeActionPage,
@@ -155,6 +156,10 @@ function answerDiscoveryOrToken(request, env, executionContext) {
  */
 async function answerWebsite(request, env, surroundings) {
   const url = new URL(request.url);
+  if (url.pathname === "/llms.txt" && isReading(request)) {
+    const hostName = await openStore(env).readHostName();
+    return answerText(writeAgentPage({ hostName, release: env.VERSION.tag }));
+  }
   if (request.method === "POST") return answerForm(request, env, surroundings);
   if (request.method !== "GET") {
     return answerText("This address doesn't answer that kind of request.", 405, {

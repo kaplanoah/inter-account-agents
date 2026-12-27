@@ -1,9 +1,9 @@
 import { LIMITS } from "../worker/src/core/limits.js";
 import { checkPlainText } from "../worker/src/core/plain-text.js";
 import { RuleError } from "../worker/src/core/rule-error.js";
+import { REPOSITORY } from "../worker/src/repository.js";
 import { findSubdomain, registerSubdomain } from "./workers-subdomain.js";
 
-const REPOSITORY = "https://github.com/kaplanoah/inter-account-agents";
 const HEALTH_TRIES = 30;
 const HEALTH_PAUSE_MS = 4000;
 

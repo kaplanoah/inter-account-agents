@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
 import { startWebSession } from "../worker/src/core/web-sessions.js";
 import { answerRequest, createTestWebsite } from "./test-website.js";
 
@@ -231,4 +232,24 @@ test("a report comes with a fixed message for Claude, not one the report wrote",
     page,
     new RegExp(`help me with the next step for conversation\\s+${conversationId}`),
   );
+});
+
+test("an agent can read about the server without signing in", async () => {
+  const { env, browse } = createTestWebsite();
+  env.VERSION.tag = "0123456789ab";
+  const response = await browse(null, "/llms.txt");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("Content-Type") ?? "", /^text\/plain/);
+  const text = await response.text();
+  assert.match(text, /Ada can technically read and change everything stored here/);
+  assert.match(text, /inter-account-agents\/tree\/0123456789ab$/m);
+  assert.match(text, new RegExp(`Messages: ${LIMITS.messageLifeMs / DAY_MS} days`));
+  assert.match(text, /it proves nothing on its own/);
+  assert.match(await (await browse(null, "/")).text(), /href="\/llms\.txt"/);
+});
+
+test("a server that isn't on a public commit says so to agents", async () => {
+  const { browse } = createTestWebsite();
+  const text = await (await browse(null, "/llms.txt")).text();
+  assert.match(text, /doesn't name a public commit/);
 });

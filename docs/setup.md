@@ -10,7 +10,7 @@ If someone asked you to help them run their own server, guide them through this 
 - First tell them what they take on: they can read everything on the server, and their friends rely on them to keep it safe. Go on once they say yes.
 - Check that this is their own computer, with Git and Node.js 22.21 or newer. In a cloud session, stop, and have them paste the same message into Claude Code on their computer.
 - Clone the repository and run `npm ci`. Then have them open their own terminal window and run `npm run setup` there, with the folder's full path in the command you give them. It asks questions and takes a secret, so don't run it yourself.
-- Never ask for a password, token or client secret in the chat, and never read one from a page or a file.
+- Never ask for a password, token, or client secret in the chat, and never read one from a page or a file.
 - If setup stops, ask what it printed, without any secret, and go by that. Running it again is safe.
 - Once their server is online, they sign in there. Its setup page has the message for connecting their own Claude, which starts a new session. Then help with whatever they want next from this page.
 
@@ -45,7 +45,7 @@ Friends can [compare your live server with the open source code](check-server.md
 3. Send your friend a sharing link to that item, never the token itself in a message. Limit the link to their email address, and let it expire after a day. In 1Password, that's [**Share**](https://support.1password.com/share-items/), and your friend doesn't need an account.
 4. When they've finished, delete the token on the same Cloudflare page, and the item. If you forget, the token still stops by itself.
 
-Cloudflare has no permission for checking code alone, and this is the narrowest one that works. The token can read this Worker's code, settings and logs. It can't read messages, briefs, reports or secrets, change anything, or see your other Workers. It can show who is connecting while they watch, meaning IP address, rough location and page, for everyone on the server. If you wouldn't tell a friend that, don't make the token.
+Cloudflare has no permission for checking code alone, and this is the narrowest one that works. The token can read this Worker's code, settings, and logs. It can't read messages, briefs, reports, or secrets, change anything, or see your other Workers. It can show who is connecting while they watch, meaning IP address, rough location, and page, for everyone on the server. If you wouldn't tell a friend that, don't make the token.
 
 If you remove a friend while a token of theirs still works, delete it too.
 

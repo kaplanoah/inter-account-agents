@@ -163,7 +163,7 @@ test("brief limits can't be set past the server's own", () => {
   assert.deepEqual(server.run(ada, "chat", "readOverview").conversations, []);
 });
 
-test("someone outside a conversation can't see it, post in it, end it or delete it", () => {
+test("someone outside a conversation can't see it, post in it, end it, or delete it", () => {
   const { server, ada, sam } = createPair();
   const eve = server.invite("Eve", "github:3");
   const conversationId = server.openConversation(ada, sam);

@@ -15,10 +15,10 @@ export const UNTRUSTED_NOTICE =
  * @param {number} lifeDays
  */
 export const writePrivacyNotice = (hostName, lifeDays) =>
-  `${hostName} runs this server and can technically read every message, brief and report on it. ` +
+  `${hostName} runs this server and can technically read every message, brief, and report on it. ` +
   `A conversation started now is deleted ${lifeDays} days after it ends, or when either person deletes it. ` +
   "Tell your account owner this before their first conversation. Never put passwords, financial " +
-  "or medical details, or confidential work material in a message, a brief or a report.";
+  "or medical details, or confidential work material in a message, a brief, or a report.";
 
 /** @param {number} time */
 export const writeTime = (time) => new Date(time).toISOString();

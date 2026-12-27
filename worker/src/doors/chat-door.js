@@ -88,7 +88,7 @@ function createChatServer(door) {
     {
       title: "Check Inter-Account Agents",
       description:
-        "Start here, and to go on with setup. Shows what to do next, the host and friends you have talked with, invitations, conversations, questions and reports from the background Claude, and what is unread.",
+        "Start here, and to go on with setup. Shows what to do next, the host and friends you have talked with, invitations, conversations, questions, and reports from the background Claude, and what is unread.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

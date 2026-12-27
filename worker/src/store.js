@@ -34,7 +34,7 @@ const NO_KEY_ANSWER = {
 
 /**
  * The server's one store, a SQLite Durable Object. It runs one request at a time, so no two can
- * pass a limit together. The rules are in `core`; this only lends them storage, a clock and an alarm.
+ * pass a limit together. The rules are in `core`; this only lends them storage, a clock, and an alarm.
  * @extends {DurableObject<import("./env.js").Env>}
  */
 export class ServerStore extends DurableObject {

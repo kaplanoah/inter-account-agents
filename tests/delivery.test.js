@@ -86,7 +86,7 @@ test("each answer to a wake-up leads to the right next step", async () => {
   }
 });
 
-test("sealed text opens only with the same secret, use and owner, and unchanged", async () => {
+test("sealed text opens only with the same secret, use, and owner, and unchanged", async () => {
   const seal = {
     serverSecret: SERVER_SECRET,
     use: /** @type {const} */ ("wake-key"),

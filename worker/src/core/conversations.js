@@ -146,7 +146,7 @@ export function stopConversation(context, actor, { conversationId }) {
 }
 
 /**
- * Deletes a conversation for everyone in it: messages, briefs and reports. The log keeps only that
+ * Deletes a conversation for everyone in it: messages, briefs, and reports. The log keeps only that
  * it happened.
  * @param {Context} context
  * @param {Actor} actor

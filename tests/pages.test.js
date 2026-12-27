@@ -23,7 +23,8 @@ test("the front page says what this is before anything else, and who can invite"
 const readWords = (/** @type {string} */ page) =>
   page
     .replaceAll("<br />", "\n")
-    .replace(/<[^>]*>/g, "")
+    .split(/<[^>]*>/)
+    .join("")
     .replaceAll("&quot;", '"')
     .replaceAll("&#39;", "'")
     .replace(/\s+/g, " ");

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { finishSetup } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
+import { colorAddresses } from "../worker/src/pages/marked-text.js";
 
 /** @param {Response} response */
 const readTitles = async (response) =>
@@ -18,45 +19,97 @@ test("the front page says what this is before anything else, and who can invite"
   ]);
 });
 
+/** What a reader sees of some HTML, with the colors and line breaks of its code blocks taken out. */
+const readWords = (/** @type {string} */ page) =>
+  page
+    .replaceAll("<br />", "\n")
+    .split(/<[^>]*>/)
+    .join("")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'")
+    .replace(/\s+/g, " ");
+
 test("the front page shows /health's answer as it is now, and how to match it to the code", async () => {
-  const { env, browse } = createTestWebsite();
+  const { server, env, browse } = createTestWebsite();
   const readFront = async () => {
     const response = await browse(null, "/");
     assert.equal(response.headers.get("Cache-Control"), "no-store");
     return response.text();
   };
+  const refreshAddresses = new Set();
   for (const release of ["0123456789ab", "ba9876543210"]) {
     env.VERSION.tag = release;
-    const answer = await (await browse(null, "/health")).text();
+    const answer = await browse(null, "/health");
     const front = await readFront();
-    const shown = front.replace(/<\/?span[^>]*>/g, "").replaceAll("&quot;", '"');
-    assert.ok(shown.includes(`GET /health</a><br />${answer}</code>`), answer);
-    assert.match(front, /<span\s+class="string"\s*>&quot;[\da-f]{12}&quot;<\/span/);
+    const shown = `Response Jan 4, 2027, 12:00:0${refreshAddresses.size} PM UTC ${answer.status} ${answer.headers.get("Content-Type")} ${await answer.text()}`;
+    assert.ok(readWords(front).includes(shown), readWords(front));
+    assert.match(
+      readWords(front),
+      /Request GET https:\/\/inter-account-agents\.example\.com\/health/,
+    );
+    assert.ok(front.includes(`<span class="string">&quot;${release}&quot;</span>`));
     assert.ok(front.includes(`inter-account-agents/commit/${release}"`));
-    assert.match(front, /only the\s+server's own word/);
-    assert.ok(front.includes(`blob/${release}/docs/check-server.md</code>`));
+    assert.match(readWords(front), /it's only the server's word/);
+    assert.ok(readWords(front).includes(`blob/${release}/docs/check-server.md`));
+
+    const refresh = /href="(\/\?at=\d+)#live"\s+aria-label="Ask the server again"/.exec(front)?.[1];
+    assert.equal((await browse(null, refresh ?? "/missing")).status, 200);
+    refreshAddresses.add(refresh);
+    server.context.now += 1000;
   }
+  assert.equal(refreshAddresses.size, 2, "a browser reloads only an address it isn't on");
+
   env.VERSION.tag = "example-release";
   assert.match(await readFront(), /names no public commit/);
   assert.doesNotMatch(await readFront(), /\/commit\//);
 });
 
-test("the front page gives an agent the same commands and links as /llms.txt", async () => {
+test("the front page gives an agent the same steps, commands and links as /llms.txt", async () => {
   const { browse } = createTestWebsite();
   const front = await (await browse(null, "/")).text();
   const section = front.slice(front.indexOf("<h3>For agents</h3>"));
   const text = await (await browse(null, "/llms.txt")).text();
-  const commands = [...text.matchAll(/^ {4}(.+)$/gm)].map(([, command]) => command);
-  assert.equal(
-    commands.at(-1),
-    "npm run check-server -- https://inter-account-agents.example.com ACCOUNT_ID",
+  const guide = text.slice(text.indexOf("## What you need"));
+  const lines = guide.split("\n").filter((line) => line !== "");
+  assert.ok(lines.includes("## What to tell your account owner"));
+  assert.ok(
+    lines.includes(
+      "    npm run check-server -- https://inter-account-agents.example.com ACCOUNT_ID",
+    ),
   );
-  assert.ok(section.includes(commands.join("\n")));
-  const links = [...text.matchAll(/^- \[([^\]]+)\]\(([^)]+)\)/gm)];
-  assert.ok(links.length > 5);
-  for (const [, label, address] of links) {
+  for (const line of lines) {
+    const words = line
+      .replace(/^(## |- |\d\. | {4})/, "")
+      .replaceAll("**", "")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+    assert.ok(readWords(section).includes(words), words);
+  }
+  for (const [, label, address] of guide.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)) {
     assert.ok(section.includes(`<a href="${address}">${label}</a>`), label);
   }
+});
+
+test("addresses in code blocks are colored on every page, and stay escaped", async () => {
+  const { browse, ada } = createTestWebsite();
+  for (const [browser, path] of /** @type {const} */ ([
+    [null, "/"],
+    [ada, "/setup"],
+    [ada, "/settings"],
+    [ada, "/people"],
+  ])) {
+    const page = await (await browse(browser, path)).text();
+    const blocks = [...page.matchAll(/<code[^>]*>([\s\S]*?)<\/code/g)].map(([, block]) => block);
+    assert.ok(blocks.length > 0, path);
+    for (const block of blocks) {
+      const plain = block.replace(/<span class="string">[^<]*<\/span>|<a [\s\S]*?<\/a>/g, "");
+      assert.doesNotMatch(plain, /https:/, path);
+    }
+  }
+  const colored = colorAddresses('Go to https://example.com/<script>?a="b". Done').text;
+  assert.equal(
+    colored,
+    'Go to <span class="string">https://example.com/&lt;script&gt;?a=</span>&quot;b&quot;. Done',
+  );
 });
 
 test("setup is titled by its step, shows how far along it is, and leads back from Claude", async () => {

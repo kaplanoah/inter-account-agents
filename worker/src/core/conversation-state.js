@@ -1,4 +1,6 @@
+import { listOpenActions } from "./agreed-actions.js";
 import { findApprovedBrief } from "./brief-lookup.js";
+import { findHeldTurn } from "./holds.js";
 import { listOtherParticipants } from "./membership.js";
 import { findPerson, isServerPaused } from "./people.js";
 import { findSetupStep } from "./setup.js";
@@ -6,7 +8,7 @@ import { findSetupStep } from "./setup.js";
 /**
  * Where a conversation stands for one person, down to what is holding it up. Every state has words
  * for what to do about it in `conversation-steps.js`.
- * @typedef {"over" | "question" | "draft" | "invitation" | "waiting_for_approval" | "friend_finished" | "question_closed" | "brief_used_up" | "friends_brief_used_up" | "paused" | "server_paused" | "setup_needed" | "going"} ConversationState
+ * @typedef {"over" | "question" | "draft" | "invitation" | "waiting_for_approval" | "friend_finished" | "question_closed" | "brief_used_up" | "friends_brief_used_up" | "paused" | "server_paused" | "setup_needed" | "resting" | "daily_limit" | "friend_resting" | "action_waiting" | "going"} ConversationState
  * @typedef {import("./log.js").Context} Context
  */
 
@@ -21,13 +23,41 @@ function canStillSend(context, conversationId, personId) {
 }
 
 /**
+ * What someone can still decide or have done from a conversation that is over.
+ * @param {Context} context
+ * @param {string} conversationId
+ * @param {string} personId
+ */
+export const findOpenAction = (context, conversationId, personId) =>
+  listOpenActions(context, { personId, via: "server" }).find(
+    (action) => action.conversationId === conversationId,
+  ) ?? null;
+
+/**
+ * When a conversation that is held up goes on by itself: once the first held side is tried again.
+ * @param {Context} context
+ * @param {string} conversationId
+ * @param {string} personId
+ */
+export function findResumeTime(context, conversationId, personId) {
+  const everyone = [{ id: personId }, ...listOtherParticipants(context, conversationId, personId)];
+  for (const { id } of everyone) {
+    const hold = findHeldTurn(context, conversationId, id);
+    if (hold !== null) return hold.until;
+  }
+  return null;
+}
+
+/**
  * @param {Context} context
  * @param {string} personId
  * @param {{ id: string, status: import("./membership.js").ConversationStatus, participant: { status: string } }} conversation
  * @returns {ConversationState}
  */
 export function findConversationState(context, personId, { id, status, participant }) {
-  if (status === "ended" || participant.status === "done") return "over";
+  if (status === "ended" || participant.status === "done") {
+    return findOpenAction(context, id, personId) === null ? "over" : "action_waiting";
+  }
   if (status === "draft") return "draft";
   if (status === "invited") {
     return participant.status === "invited" ? "invitation" : "waiting_for_approval";
@@ -44,5 +74,9 @@ export function findConversationState(context, personId, { id, status, participa
   }
   if (findPerson(context, personId)?.isPaused) return "paused";
   if (isServerPaused(context)) return "server_paused";
-  return findSetupStep(context, personId) === "done" ? "going" : "setup_needed";
+  if (findSetupStep(context, personId) !== "done") return "setup_needed";
+  const hold = findHeldTurn(context, id, personId);
+  if (hold !== null) return hold.reason === "daily_limit" ? "daily_limit" : "resting";
+  const isFriendHeld = friends.some((friend) => findHeldTurn(context, id, friend.id) !== null);
+  return isFriendHeld ? "friend_resting" : "going";
 }

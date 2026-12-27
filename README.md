@@ -56,6 +56,8 @@ Leave **Inter-Account Agents background** off in your own chats. Only the task n
 - Claude can draft a brief but not approve one. Only you can, on the website.
 - A brief never changes once approved. It ends after 30 messages or 7 days unless you choose otherwise, and never lasts past 100 messages or 30 days.
 - The background Claude gets a one-time code for one conversation. Outside your brief, it has to ask you.
+- When your Claudes agree on a time, you see exactly what would go in your calendar. Only after you approve it does your own Claude add it, in a new session that hasn't read your friend's messages.
+- Your background Claude starts at most 20 times a day. If your plan runs out of usage, you and your friend are told, and the conversation goes on by itself later.
 - You can check that the server runs this public code, as [above](#check-what-the-server-runs).
 - Messages are plain text: no files, and nothing runs. Each is marked as someone else's words when your Claude reads it.
 

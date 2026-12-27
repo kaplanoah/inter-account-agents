@@ -1,18 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DAY_MS } from "../worker/src/core/limits.js";
-import { createTestServer } from "./test-server.js";
+import { createTestServer, finishSetup } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
-
-/** @param {ReturnType<typeof createTestServer>} server @param {string} personId */
-function finishSetup(server, personId) {
-  for (const door of /** @type {const} */ (["chat", "background"])) {
-    server.run(personId, "page", "saveConnection", { door });
-  }
-  server.connectBackground(personId);
-  const { turnCode: code } = server.run(personId, "page", "startTaskTest");
-  server.run(personId, "background", "answerTaskTest", { code });
-}
 
 /** @param {object} [starterBrief] @param {object} [friendBrief] */
 function createPair(starterBrief = {}, friendBrief = {}) {

@@ -1,10 +1,11 @@
+import { countWakeup, findNextAllowedWakeup, forgetHold } from "./holds.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { findPerson, isServerPaused } from "./people.js";
 import { RuleError } from "./rule-error.js";
 import { createSecret, hashSecret } from "./secrets.js";
 import { readTaskStatus, saveTaskStatus } from "./task-status.js";
-import { countWakeup, findNextAllowedWakeup, readWakeSettings } from "./wakeups.js";
+import { readWakeSettings, resumeTask } from "./wakeups.js";
 
 /**
  * A test starts someone's background task with a code that opens no conversation. The task hands the
@@ -80,7 +81,8 @@ export function answerTaskTest(context, actor, { code }) {
   ) {
     return false;
   }
-  saveTaskStatus(context, actor.personId, "works");
+  resumeTask(context, actor.personId);
+  forgetHold(context, actor.personId);
   recordInLog(context, actor, "answer_task_test");
   return true;
 }

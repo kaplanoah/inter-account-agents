@@ -1,8 +1,10 @@
 import { addAlert } from "./alerts.js";
 import { endConversation } from "./conversations.js";
+import { holdTask } from "./holds.js";
 import { DAY_MS, LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
-import { saveTaskStatus } from "./task-status.js";
+import { readTaskStatus, saveTaskStatus } from "./task-status.js";
+import { queueWakeup } from "./wakeups.js";
 
 /** @typedef {import("./log.js").Context} Context */
 
@@ -57,19 +59,50 @@ function endOldTurns(context) {
     )
     .toArray();
   for (const turn of expired) {
-    if (turn.is_opened === 0) saveTaskStatus(context, turn.person_id, "unanswered");
-    // A session that never opened its turn, or broke off before answering, leaves the friend
-    // waiting, so its owner should know.
-    const [last] = sql
+    if (isStartUnconfirmed(context, turn) || hasAnswered(context, turn)) continue;
+    // It never opened its turn, or broke off before answering, so the friend is still waiting.
+    const personId = turn.person_id;
+    // A task that has worked before most likely met a limit. One that never has needs fixing.
+    const hasWorked = turn.is_opened === 1 || readTaskStatus(context, personId)?.status === "works";
+    if (!hasWorked) saveTaskStatus(context, personId, "unanswered");
+    const isNews = holdTask(context, personId, hasWorked ? "resting" : "broken");
+    if (isNews) addAlert(context, personId, hasWorked ? "resting" : "no_answer");
+    queueWakeup(context, personId, turn.conversation_id, { isForMessagesOnly: false });
+  }
+}
+
+/**
+ * Whether the wake-up behind a turn is still being tried, so nothing is known to have started.
+ * @param {Context} context
+ * @param {import("./schema.js").Row} turn
+ */
+function isStartUnconfirmed({ sql }, turn) {
+  if (turn.is_opened === 1) return false;
+  return (
+    sql
       .exec(
-        "SELECT sender_id FROM messages WHERE conversation_id = ? ORDER BY number DESC LIMIT 1",
+        `SELECT 1 FROM wakeups WHERE status = 'waiting' AND attempts > 0
+           AND person_id = ? AND conversation_id = ?`,
+        turn.person_id,
         turn.conversation_id,
       )
-      .toArray();
-    if (turn.is_opened === 0 || last?.sender_id !== turn.person_id) {
-      addAlert(context, turn.person_id, "no_answer");
-    }
-  }
+      .toArray().length > 0
+  );
+}
+
+/**
+ * Whether a session that ran out of time had at least said its piece.
+ * @param {Context} context
+ * @param {import("./schema.js").Row} turn
+ */
+function hasAnswered({ sql }, turn) {
+  const [last] = sql
+    .exec(
+      "SELECT sender_id FROM messages WHERE conversation_id = ? ORDER BY number DESC LIMIT 1",
+      turn.conversation_id,
+    )
+    .toArray();
+  return turn.is_opened === 1 && last?.sender_id === turn.person_id;
 }
 
 /** @param {Context} context */

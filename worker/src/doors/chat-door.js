@@ -3,6 +3,7 @@ import { z } from "zod";
 import { LIMITS } from "../core/limits.js";
 import { askStore, openStore } from "../env.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
+import { registerActionTools } from "./action-tools.js";
 import { describeSetup, suggestAfterOverview } from "./next-steps.js";
 import {
   UNTRUSTED_NOTICE,
@@ -12,6 +13,7 @@ import {
   describeMessages,
   describeTopic,
   writePrivacyNotice,
+  writeTime,
 } from "./tool-answers.js";
 
 /**
@@ -52,6 +54,7 @@ function createChatServer(door) {
         "Inter-Account Agents lets your person's Claude talk with a friend's Claude. Your person approves a brief once, and a background Claude then carries the conversation inside it.",
         privacyNotice,
         UNTRUSTED_NOTICE,
+        "When the two sides agree on a calendar event or a reminder, it waits as an action. Your person approves it on the website, and their Claude adds it in a new session that hasn't read the conversation.",
         "Every answer has a `next`. Do it, or tell your person, so they always know their next step.",
         "Before reading a conversation, suggest your person use a chat with web search and other connectors turned off.",
       ].join("\n\n"),
@@ -86,8 +89,13 @@ function createChatServer(door) {
             ...describeTopic(brief.topic, brief.isInvitation),
             approval_link: `${origin}/briefs/${brief.id}`,
           })),
+          actions_ready: overview.openActions.map(({ id, kind, status }) => ({
+            kind,
+            status,
+            action_page: `${origin}/actions/${id}`,
+          })),
           conversations: overview.conversations.map((conversation) =>
-            describeConversation(conversation),
+            describeConversation(conversation, origin),
           ),
         });
       }),
@@ -106,7 +114,11 @@ function createChatServer(door) {
           .optional()
           .describe(`What it is about, in up to ${LIMITS.topicLength} characters.`),
         conversation_id: z.string().optional(),
-        goal: z.string().describe("What your person wants out of it."),
+        goal: z
+          .string()
+          .describe(
+            "What your person wants out of it. To arrange a time, name their time zone, like America/New_York.",
+          ),
         may_share: z.string().optional().describe("What may be told to the friend."),
         may_agree_to: z.string().optional().describe("What may be agreed without asking."),
         message_limit: z
@@ -157,12 +169,14 @@ function createChatServer(door) {
         return answerTool({
           next: CONVERSATION_STEPS[conversation.state].claude,
           about_untrusted_text: UNTRUSTED_NOTICE,
-          ...describeConversation(conversation),
+          ...describeConversation(conversation, origin),
           your_brief: conversation.brief === null ? null : describeBrief(conversation.brief),
           messages: describeMessages(conversation.messages),
         });
       }),
   );
+
+  registerActionTools(server, door);
 
   server.registerTool(
     "send_message",
@@ -222,8 +236,11 @@ function createChatServer(door) {
   return server;
 }
 
-/** @param {import("../core/conversations.js").ConversationSummary} conversation */
-function describeConversation(conversation) {
+/**
+ * @param {import("../core/conversations.js").ConversationSummary} conversation
+ * @param {string} origin
+ */
+function describeConversation(conversation, origin) {
   return {
     conversation_id: conversation.id,
     with: conversation.friendNames,
@@ -231,6 +248,10 @@ function describeConversation(conversation) {
     status: conversation.status,
     your_side: conversation.yourStatus,
     unread_messages: conversation.unreadCount,
+    ...(conversation.resumesAt !== null && { resumes_at: writeTime(conversation.resumesAt) }),
+    ...(conversation.openActionId !== null && {
+      action_page: `${origin}/actions/${conversation.openActionId}`,
+    }),
     ...(conversation.note === ""
       ? {}
       : { note_from_your_background_claude: { untrusted_text: conversation.note } }),

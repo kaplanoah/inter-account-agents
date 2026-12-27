@@ -7,6 +7,10 @@ const ALERT_TEXTS = {
   needs_you: "Your Claude has a question for you. Ask Claude to check Inter-Account Agents.",
   finished: "A conversation finished. Ask Claude to check Inter-Account Agents.",
   limit: "A conversation reached a limit and stopped. Ask Claude to check Inter-Account Agents.",
+  action:
+    "Your Claude has something ready to do for you. Nothing happens until you approve it. Open the Inter-Account Agents website.",
+  resting:
+    "Your background Claude has reached a limit and stopped for now. It goes on by itself later. Open the Inter-Account Agents website to see when.",
   wake_failed:
     "Your background Claude could not be started. Open the Inter-Account Agents website to see how to fix it.",
   no_answer:
@@ -16,8 +20,7 @@ const ALERT_TEXTS = {
 const FIRE_URL =
   /^https:\/\/api\.anthropic\.com\/v1\/claude_code\/routines\/[A-Za-z0-9_-]{1,100}\/fire$/;
 const REQUEST_TIMEOUT_MS = 20_000;
-const DEFAULT_RETRY_MS = 5 * 60_000;
-const MAX_RETRY_MS = 60 * 60_000;
+const MAX_RETRY_MS = 24 * 60 * 60_000;
 
 /**
  * Whether an address really is a Claude scheduled task's, so the server calls nothing else.
@@ -26,7 +29,7 @@ const MAX_RETRY_MS = 60 * 60_000;
 export const isFireUrl = (url) => FIRE_URL.test(url);
 
 /**
- * @typedef {"sent" | "refused" | "unclear" | { retryAfterMs: number }} WakeResult
+ * @typedef {"sent" | "refused" | "unclear" | { retryAfterMs: number | null }} WakeResult
  */
 
 /**
@@ -72,8 +75,7 @@ function readWakeResponse(response) {
   if (response.ok) return "sent";
   if (response.status === 429) {
     const seconds = Number(response.headers.get("Retry-After"));
-    const retryAfterMs = seconds > 0 ? seconds * 1000 : DEFAULT_RETRY_MS;
-    return { retryAfterMs: Math.min(retryAfterMs, MAX_RETRY_MS) };
+    return { retryAfterMs: seconds > 0 ? Math.min(seconds * 1000, MAX_RETRY_MS) : null };
   }
   return response.status >= 500 || response.status === 408 ? "unclear" : "refused";
 }

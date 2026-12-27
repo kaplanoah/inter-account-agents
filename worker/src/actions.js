@@ -65,6 +65,23 @@ const ACTIONS = {
     await askStore(env, actor, "declineBrief", { briefId: readField("briefId") });
     return "/";
   },
+  "approve-action": async ({ env, actor, readField }) => {
+    const { id } = await askStore(env, actor, "approveAction", {
+      actionId: readField("actionId"),
+      seenAt: Number(readField("seenAt")),
+    });
+    return `/actions/${id}`;
+  },
+  "decline-action": async ({ env, actor, readField }) => {
+    const actionId = readField("actionId");
+    await askStore(env, actor, "declineAction", { actionId });
+    return `/actions/${actionId}`;
+  },
+  "finish-action": async ({ env, actor, readField }) => {
+    const actionId = readField("actionId");
+    await askStore(env, actor, "finishAction", { actionId, isDone: true });
+    return `/actions/${actionId}`;
+  },
   "send-message": async ({ env, actor, readField }) => {
     const conversationId = readField("conversationId");
     await askStore(env, actor, "sendMessage", { conversationId, text: readField("text") });

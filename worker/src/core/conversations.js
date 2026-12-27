@@ -1,6 +1,6 @@
 import { addAlert } from "./alerts.js";
 import { findApprovedBrief } from "./brief-lookup.js";
-import { findConversationState } from "./conversation-state.js";
+import { findConversationState, findOpenAction, findResumeTime } from "./conversation-state.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { findParticipant, listOtherParticipants, requireConversation } from "./membership.js";
@@ -239,6 +239,8 @@ function describeConversation(context, actor, conversation) {
     note: participant.note,
     nextStep: participant.nextStep,
     state: findConversationState(context, actor.personId, conversation),
+    resumesAt: findResumeTime(context, id, actor.personId),
+    openActionId: findOpenAction(context, id, actor.personId)?.id ?? null,
     unreadCount: /** @type {number} */ (unread),
   };
 }

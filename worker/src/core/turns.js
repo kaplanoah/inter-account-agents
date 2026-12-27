@@ -1,6 +1,8 @@
+import { proposeAction } from "./agreed-actions.js";
 import { addAlert } from "./alerts.js";
 import { findApprovedBrief } from "./brief-lookup.js";
 import { finishSide, listMessages } from "./conversations.js";
+import { forgetHold } from "./holds.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { requireConversation } from "./membership.js";
@@ -9,7 +11,7 @@ import { findPerson, isServerPaused } from "./people.js";
 import { checkPlainText } from "./plain-text.js";
 import { RuleError } from "./rule-error.js";
 import { hashSecret } from "./secrets.js";
-import { saveTaskStatus } from "./task-status.js";
+import { resumeTask } from "./wakeups.js";
 
 /**
  * A turn is one wake-up of a background Claude: it opens one conversation, for one person, for a
@@ -88,7 +90,8 @@ export function openTurn(context, actor, { code }) {
       actor.personId,
       conversationId,
     );
-    saveTaskStatus(context, actor.personId, "works");
+    // Opening isn't answering, so misses in a row still count until it sends or finishes.
+    resumeTask(context, actor.personId);
     recordInLog(context, actor, "open_turn", { conversationId, briefId: brief.id });
   }
   const { status } = requireConversation(context, actor, conversationId);
@@ -105,6 +108,7 @@ export function openTurn(context, actor, { code }) {
 export function sendTurnMessage(context, actor, { code, text }) {
   const { codeHash, conversationId } = requireTurn(context, actor, code);
   context.sql.exec("UPDATE turns SET empty_waits = 0 WHERE code_hash = ?", codeHash);
+  forgetHold(context, actor.personId);
   return sendMessage(context, actor, { conversationId, text });
 }
 
@@ -164,19 +168,28 @@ function endTurn({ sql, now }, codeHash) {
  * How a background Claude ends its session: waiting for the friend, asking its owner, or finished.
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", note?: string, nextStep?: string }} input
+ * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", note?: string, nextStep?: string, action?: import("./agreed-actions.js").ActionDraft }} input
  */
-export function finishTurn(context, actor, { code, outcome, note, nextStep }) {
+export function finishTurn(context, actor, { code, outcome, note, nextStep, action }) {
   const { codeHash, conversationId, brief } = requireTurn(context, actor, code);
   const rule = { maxLength: LIMITS.noteLength, isOptional: outcome === "waiting" };
   const report = {
     note: checkPlainText(note, { name: "note", ...rule }),
     nextStep: checkPlainText(nextStep, { name: "next step", ...rule }),
   };
+  if (action !== undefined && outcome !== "done") {
+    throw new RuleError(
+      "bad_action",
+      "An action can only come with outcome done.",
+      "Leave the action out, or finish with done if both sides have agreed.",
+    );
+  }
+  forgetHold(context, actor.personId);
   recordInLog(context, actor, `finish_turn_${outcome}`, { conversationId, briefId: brief.id });
   if (outcome === "done") {
     finishSide(context, actor, conversationId, report);
-    addAlert(context, actor.personId, "finished");
+    if (action !== undefined) proposeAction(context, actor, conversationId, action);
+    addAlert(context, actor.personId, action === undefined ? "finished" : "action");
     return;
   }
   if (outcome === "needs_owner") {

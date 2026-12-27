@@ -74,10 +74,10 @@ test("each answer to a wake-up leads to the right next step", async () => {
     [new Response("", { status: 500 }), "unclear"],
     [new Error("timed out"), "unclear"],
     [new Response("", { status: 429, headers: { "Retry-After": "30" } }), { retryAfterMs: 30_000 }],
-    [new Response("", { status: 429 }), { retryAfterMs: 300_000 }],
+    [new Response("", { status: 429 }), { retryAfterMs: null }],
     [
-      new Response("", { status: 429, headers: { "Retry-After": "999999" } }),
-      { retryAfterMs: 3_600_000 },
+      new Response("", { status: 429, headers: { "Retry-After": "999999999" } }),
+      { retryAfterMs: 86_400_000 },
     ],
   ];
   for (const [answer, expected] of cases) {

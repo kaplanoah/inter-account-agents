@@ -1,3 +1,9 @@
+import {
+  ACTION_KINDS,
+  writeActionLink,
+  writeActionRequest,
+  writeActionTime,
+} from "../action-words.js";
 import { LIMITS } from "../core/limits.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
 import { SETUP_STEP_COUNT, describeSetupStep, writeSetupRequest } from "../setup-steps.js";
@@ -123,17 +129,19 @@ function writeFirstConversation({ you, people }) {
 /**
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
  * @param {string} origin
+ * @param {WriteTime} writeTime
  */
-export function writeSetupPage(overview, origin) {
+export function writeSetupPage(overview, origin, writeTime) {
   const guide = describeSetupStep(overview.setupStep, origin);
   return writePage(
     "Setup",
     guide === null
-      ? html`<section>
-          <h2>You're set up</h2>
-          <p>Your background Claude answered the test, so everything works.</p>
-          ${writeFirstConversation(overview)}
-        </section>`
+      ? html`${writeHold(overview.hold, writeTime)}
+          <section>
+            <h2>You're set up</h2>
+            <p>Everything is connected, and your background Claude has answered.</p>
+            ${writeFirstConversation(overview)}
+          </section>`
       : html`${writeSetupStep(guide)}
         ${
           guide.copy?.some(({ text }) => text === writeSetupRequest(origin)) !== true &&
@@ -150,6 +158,35 @@ export function writeSetupPage(overview, origin) {
   );
 }
 
+/**
+ * Why someone's background Claude isn't answering for now, and what they can do.
+ * @param {import("../core/holds.js").Hold | null} hold
+ * @param {WriteTime} writeTime
+ */
+function writeHold(hold, writeTime) {
+  if (hold === null) return null;
+  return html`<section class="notice">
+    <h2>Your background Claude has stopped for now</h2>
+    ${
+      hold.reason === "daily_limit"
+        ? html`<p>
+            It has started ${LIMITS.wakeupsPerPersonPerDay} times in a day, which is the most this
+            server allows, to protect your Claude plan.
+          </p>`
+        : html`<p>
+              Most likely your Claude plan has run out of usage.
+              <a href="https://claude.ai/settings/usage">Check your usage</a>. If you have some
+              left, test it now.
+            </p>
+            <div class="actions">${writeAction("test-task", {}, "Test it", "quiet")}</div>`
+    }
+    <p>
+      <strong>Next:</strong> nothing, if you can wait. It goes on by itself at
+      ${writeTime(hold.until)}. Until then, you can write to your friend yourself.
+    </p>
+  </section>`;
+}
+
 /** @type {Record<string, string>} */
 const STATUS_WORDS = {
   draft: "Waiting for your approval",
@@ -162,9 +199,11 @@ const STATUS_WORDS = {
 /**
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
  * @param {string} origin
+ * @param {WriteTime} writeTime
  */
-export function writeHomePage(overview, origin) {
-  const { you, conversations, proposedBriefs, isServerPaused, setupStep } = overview;
+export function writeHomePage(overview, origin, writeTime) {
+  const { you, conversations, openActions, proposedBriefs, isServerPaused, setupStep, hold } =
+    overview;
   const guide = describeSetupStep(setupStep, origin);
   return writePage(
     "Conversations",
@@ -172,7 +211,22 @@ export function writeHomePage(overview, origin) {
         isServerPaused &&
         html`<p class="notice">The host has switched off all sending and wake-ups for now.</p>`
       }
-      ${guide !== null && writeSetupStep(guide)}
+      ${guide !== null && writeSetupStep(guide)} ${guide === null && writeHold(hold, writeTime)}
+      ${
+        openActions.length > 0 &&
+        html`<section>
+          <h2>Ready to add</h2>
+          <ul class="plain">
+            ${openActions.map(
+              (action) =>
+                html`<li>
+                  <a href="/actions/${action.id}">${action.title}</a>
+                  <div class="muted">${writeActionTime(action)}</div>
+                </li>`,
+            )}
+          </ul>
+        </section>`
+      }
       <section>
         <h2>Off switch</h2>
         <p>
@@ -219,11 +273,20 @@ export function writeHomePage(overview, origin) {
   );
 }
 
+/** @type {Partial<Record<import("../core/conversation-state.js").ConversationState, string>>} */
+const CONVERSATION_LINE_WORDS = {
+  question: "Your Claude has a question",
+  action_waiting: "Ready to add",
+  resting: "Your Claude has stopped for now",
+  daily_limit: "Your Claude has stopped for now",
+  friend_resting: "Your friend's Claude has stopped for now",
+};
+
 /** @param {import("../core/conversations.js").ConversationSummary} conversation */
-function writeConversationLine({ id, topic, friendNames, status, yourStatus, unreadCount }) {
+function writeConversationLine({ id, topic, friendNames, status, state, unreadCount }) {
   const parts = [
     `With ${friendNames.join(", ")}`,
-    yourStatus === "needs_owner" ? "Your Claude has a question" : STATUS_WORDS[status],
+    CONVERSATION_LINE_WORDS[state] ?? STATUS_WORDS[status],
     unreadCount > 0 ? `${unreadCount} unread` : null,
   ];
   return html`<li>
@@ -287,6 +350,81 @@ export function writeBriefPage(brief, person, writeTime) {
   );
 }
 
+/** @param {import("../core/agreed-actions.js").AgreedAction} action */
+const writeActionDetails = (action) =>
+  html`<dl>
+    <dt>What</dt>
+    <dd>${action.title}</dd>
+    <dt>When</dt>
+    <dd>${writeActionTime(action)}</dd>
+    ${
+      action.place !== "" &&
+      html`<dt>Where</dt>
+        <dd>${action.place}</dd>`
+    }
+  </dl>`;
+
+/**
+ * What to do about an action now.
+ * @param {import("../core/agreed-actions.js").AgreedAction} action
+ */
+function writeActionStep({ id, status, isExpired, changedAt }) {
+  const approval = { actionId: id, seenAt: String(changedAt) };
+  const approveAgain = writeAction("approve-action", approval, "Approve again");
+  const didIt = writeAction("finish-action", { actionId: id }, "It's in my calendar", "quiet");
+  const decline = writeAction("decline-action", { actionId: id }, "No, don't add it", "quiet");
+  if (status === "done") return html`<p>This is done. Nothing is left to do.</p>`;
+  if (status === "declined") {
+    return html`<p>
+      You said no, so nothing was added. If you want it after all, add it yourself.
+    </p>`;
+  }
+  if (isExpired) {
+    return html`<p>This time has passed, so it can't be added any more. Nothing is left to do.</p>`;
+  }
+  if (status === "proposed") {
+    return html`<p>
+        Your background Claude suggests this after talking with your friend's. Check the day and
+        time. Nothing is added until you approve.
+      </p>
+      <div class="actions">${writeAction("approve-action", approval, "Approve")} ${decline}</div>`;
+  }
+  if (status === "approved") {
+    return html`<p>
+        <strong>Approved. One step left:</strong> open Claude and send the message that's filled in.
+        Your own Claude then adds it.
+      </p>
+      <p><a class="button" href="${writeActionLink(id)}">Open Claude</a></p>
+      <p class="muted">
+        If the message isn't filled in, paste this into a new session, with the Inter-Account Agents
+        and calendar connectors on:
+      </p>
+      <code>${writeActionRequest(id)}</code>
+      <div class="actions">${didIt} ${decline}</div>`;
+  }
+  return html`<p>
+      ${
+        status === "started"
+          ? "Your Claude has picked this up. If it doesn't tell you it's done, look in your calendar first. If it isn't there, approve it again."
+          : "Your Claude couldn't add it. Connect a calendar to Claude and approve it again, or add it yourself."
+      }
+    </p>
+    <p><a href="https://claude.ai/customize/connectors">Your Claude connectors</a></p>
+    <div class="actions">${approveAgain} ${didIt} ${decline}</div>`;
+}
+
+/**
+ * @param {import("../core/agreed-actions.js").AgreedAction} action
+ * @param {Person} person
+ */
+export const writeActionPage = (action, person) =>
+  writePage(
+    ACTION_KINDS[action.kind].question,
+    html`<section>${writeActionDetails(action)} ${writeActionStep(action)}</section>
+      <p><a href="/conversations/${action.conversationId}">See the conversation</a></p>`,
+    person,
+  );
+
 /** @type {Record<string, string>} */
 const WRITER_WORDS = { chat: "in a chat", page: "on this website", background: "on its own" };
 
@@ -296,14 +434,31 @@ const WRITER_WORDS = { chat: "in a chat", page: "on this website", background: "
  * @param {WriteTime} writeTime
  */
 export function writeConversationPage(conversation, person, writeTime) {
-  const { id, topic, friendNames, status, yourStatus, note, nextStep, state, brief, messages } =
-    conversation;
+  const {
+    id,
+    topic,
+    friendNames,
+    status,
+    yourStatus,
+    note,
+    nextStep,
+    state,
+    resumesAt,
+    openActionId,
+    brief,
+    messages,
+  } = conversation;
   const isOver = status === "ended" || yourStatus === "done";
   return writePage(
     topic,
     html`<p class="muted">With ${friendNames.join(", ")} - ${STATUS_WORDS[status]}</p>
       <section class="notice">
         <p><strong>Next:</strong> ${CONVERSATION_STEPS[state].person}</p>
+        ${resumesAt !== null && html`<p>It is tried again at ${writeTime(resumesAt)}.</p>`}
+        ${
+          openActionId !== null &&
+          html`<p><a class="button" href="/actions/${openActionId}">See what it is</a></p>`
+        }
         ${state === "setup_needed" && html`<p><a class="button" href="/setup">Open setup</a></p>`}
       </section>
       ${

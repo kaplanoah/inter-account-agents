@@ -69,6 +69,30 @@ export const CONVERSATION_STEPS = {
     claude:
       "Your person's background Claude isn't working, so nobody answers for them. Call check_conversations and help with the step under `setup`.",
   },
+  resting: {
+    person:
+      "Your Claude has stopped for now. Most likely your Claude plan has run out of usage: check at claude.ai/settings/usage. It is tried again by itself, so you can wait, or write to your friend yourself below. If you have usage left, test it on the setup page.",
+    claude:
+      "Your person's background Claude has stopped for now, most likely because their plan has run out of usage. Tell them when it is tried again (`resumes_at`), and that they can check at claude.ai/settings/usage. They can also answer now with send_message.",
+  },
+  daily_limit: {
+    person:
+      "Your Claude has started as often as this server allows in a day, to protect your plan. It goes on by itself, or you can write to your friend yourself below.",
+    claude:
+      "Your person's background Claude has reached this server's daily limit. Tell them when it goes on (`resumes_at`). They can also answer now with send_message.",
+  },
+  friend_resting: {
+    person:
+      "Your friend's Claude has stopped for now, most likely at a limit. It is tried again by itself. If it's urgent, ask your friend directly.",
+    claude:
+      "The friend's Claude has stopped for now, most likely at a limit. Tell your person when it is tried again (`resumes_at`). If it's urgent, they can ask their friend directly.",
+  },
+  action_waiting: {
+    person:
+      "Your Claude has something ready to do for you. Open it to see exactly what, and approve it or say no.",
+    claude:
+      "There is an action ready for your person to decide on. Give them its action_page link. Don't carry it out in this chat, which has read the conversation.",
+  },
   going: {
     person: "Nothing for you to do. Your Claudes are talking, and you'll get a report.",
     claude:

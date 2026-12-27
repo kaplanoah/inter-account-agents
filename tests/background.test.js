@@ -85,6 +85,10 @@ test("the background Claude can do nothing but take its turn", () => {
     ["approveBrief", { briefId: "any" }],
     ["stopConversation", { conversationId }],
     ["deleteConversation", { conversationId }],
+    ["readAction", { actionId: "any" }],
+    ["approveAction", { actionId: "any" }],
+    ["startAction", { actionId: "any" }],
+    ["finishAction", { actionId: "any", isDone: true }],
     ["unpause", undefined],
     ["saveWakeSettings", { fireUrl: "https://x.test", sealedKey: "k" }],
     ["invitePerson", { name: "Eve", signInId: "github:3" }],
@@ -146,7 +150,7 @@ test("two Claudes answering each other stop at the message limit", () => {
   assert.ok(server.listAlerts(sam).includes("limit"));
 });
 
-test("a person is woken at most 60 times a day, however many conversations they have", () => {
+test("a person is woken only so many times a day, however many conversations they have", () => {
   const { server, ada, sam, conversationId } = createTalkingPair({
     starterBrief: { messageLimit: 100 },
     friendBrief: { messageLimit: 100 },
@@ -390,6 +394,6 @@ test("a session that breaks off before answering is reported, but not one that h
     if (hasAnswered) server.run(ada, "background", "sendTurnMessage", { code, text: "Hi" });
     server.passTime(LIMITS.turnLengthMs);
     tidyUp(server.context);
-    assert.equal(server.listAlerts(ada).includes("no_answer"), !hasAnswered);
+    assert.equal(server.listAlerts(ada).includes("resting"), !hasAnswered);
   }
 });

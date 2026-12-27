@@ -5,6 +5,7 @@ import { DOORS, answerDoor, answerOAuth } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
 import { makeTimeWriter } from "./pages/html.js";
 import {
+  writeActionPage,
   writeBriefPage,
   writeConversationPage,
   writeHomePage,
@@ -208,6 +209,9 @@ async function writeMemberPage(request, env, person) {
         writeTime,
       );
     }
+    if (section === "actions") {
+      return writeActionPage(await askStore(env, actor, "readAction", { actionId: id }), person);
+    }
     if (section === "conversations") {
       const conversation = await askStore(env, actor, "readConversation", { conversationId: id });
       return writeConversationPage(conversation, person, writeTime);
@@ -223,9 +227,11 @@ async function writeMemberPage(request, env, person) {
     return writeSettingsPage(await askStore(env, actor, "readOverview"), origin);
   }
   if (section === "setup") {
-    return writeSetupPage(await askStore(env, actor, "readOverview"), origin);
+    return writeSetupPage(await askStore(env, actor, "readOverview"), origin, writeTime);
   }
-  return section === "" ? writeHomePage(await askStore(env, actor, "readOverview"), origin) : null;
+  return section === ""
+    ? writeHomePage(await askStore(env, actor, "readOverview"), origin, writeTime)
+    : null;
 }
 
 /**

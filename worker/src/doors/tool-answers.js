@@ -16,7 +16,7 @@ export const writePrivacyNotice = (hostName) =>
   "details, or confidential work material in a message, a brief or a report.";
 
 /** @param {number} time */
-const writeTime = (time) => new Date(time).toISOString();
+export const writeTime = (time) => new Date(time).toISOString();
 
 const WRITERS = {
   chat: "their Claude, in a chat with them",

@@ -83,4 +83,4 @@ npm run dev    # run the Worker locally
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The website's font, Figtree, has [its own open license](worker/src/pages/figtree/LICENSE).

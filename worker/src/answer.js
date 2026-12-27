@@ -4,7 +4,7 @@ import { RuleError } from "./core/rule-error.js";
 import { DOORS, answerDoor, answerOAuth } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
 import { writeAgentPage } from "./pages/agent-page.js";
-import { makeTimeWriter } from "./pages/html.js";
+import { FONT_PATH, makeTimeWriter } from "./pages/html.js";
 import {
   writeActionPage,
   writeBriefPage,
@@ -18,7 +18,7 @@ import {
   writeSetupPage,
   writeWelcomePage,
 } from "./pages/pages.js";
-import { answerHtml, answerJson, answerText, redirectTo } from "./responses.js";
+import { answerFont, answerHtml, answerJson, answerText, redirectTo } from "./responses.js";
 import {
   beginSignIn,
   findSignedInPerson,
@@ -32,7 +32,7 @@ const MAX_FORM_BYTES = 64 * 1024;
 /**
  * @typedef {import("./env.js").Env} Env
  * @typedef {import("./core/people.js").Person} Person
- * @typedef {{ now: number, fetcher: typeof fetch, executionContext: any, documents: import("./pages/documents.js").Documents }} Surroundings
+ * @typedef {{ now: number, fetcher: typeof fetch, executionContext: any, documents: import("./pages/documents.js").Documents, font: Uint8Array<ArrayBuffer> }} Surroundings
  */
 
 /**
@@ -175,6 +175,7 @@ async function answerWebsite(request, env, surroundings) {
   if (PUBLIC_PAGES.has(url.pathname) && isReading(request)) {
     return answerPublicPage(url.pathname, env, surroundings.documents);
   }
+  if (url.pathname === FONT_PATH && isReading(request)) return answerFont(surroundings.font);
   if (request.method === "POST") return answerForm(request, env, surroundings);
   if (request.method !== "GET") {
     return answerText("This address doesn't answer that kind of request.", 405, {

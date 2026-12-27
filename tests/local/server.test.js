@@ -1,5 +1,6 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import { ORIGIN, connectClaude, startLocalWorker } from "./local-worker.js";
 
@@ -91,6 +92,13 @@ test("the bundle carries the privacy and security documents, open to a stranger"
     assert.equal(response.status, 200);
     assert.ok((await response.text()).includes(words), path);
   }
+});
+
+test("the bundle carries the website's font, byte for byte", async () => {
+  const response = await worker.openBrowser().visit("/figtree.woff2");
+  assert.equal(response.status, 200);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  assert.ok(bytes.equals(readFileSync("worker/src/pages/figtree/figtree.woff2")));
 });
 
 test("a stranger who signs in with GitHub gets nothing", async () => {
@@ -276,7 +284,7 @@ test("setup follows each person through to a background Claude that works", asyn
     assert.equal(answer.is_test, true);
     assert.match(answer.next, /PushNotification tool, use it once, with exactly this message/);
     assert.equal((await chat.call("check_conversations")).setup, null);
-    assert.match(await (await browser.visit("/setup")).text(), /You're set up/);
+    assert.match(await (await browser.visit("/setup")).text(), /You&#39;re set up/);
   }
 });
 

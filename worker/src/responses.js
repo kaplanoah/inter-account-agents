@@ -33,6 +33,20 @@ export function answerJson(body, status = 200) {
 }
 
 /**
+ * A font the pages use. It is public and the same for everyone, so browsers may keep it.
+ * @param {Uint8Array<ArrayBuffer>} font
+ */
+export function answerFont(font) {
+  return new Response(font, {
+    headers: {
+      ...SAFE_HEADERS,
+      "Content-Type": "font/woff2",
+      "Cache-Control": "public, max-age=31536000, immutable",
+    },
+  });
+}
+
+/**
  * A page of the website. It has no scripts, and its forms can go only to this server and, for the
  * page that lets a Claude in, back to the app that asked.
  * @param {string} html
@@ -45,6 +59,7 @@ export function answerHtml(html, { status = 200, cookies = [], formTargets = [] 
     "Content-Security-Policy": [
       "default-src 'none'",
       "style-src 'unsafe-inline'",
+      "font-src 'self'",
       ["form-action 'self'", ...formTargets].join(" "),
       "frame-ancestors 'none'",
       "base-uri 'none'",

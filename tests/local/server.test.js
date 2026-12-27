@@ -150,6 +150,32 @@ test("an app that isn't Claude can't be let in, even by someone signed in", asyn
   assert.match(html, /Only Claude can be connected/);
 });
 
+test("letting Claude in goes back to Claude, and leaves the next step if Claude leaves the tab", async () => {
+  const { allowed } = await ada.authorize(CHAT);
+  assert.ok(allowed);
+  // Browsers stop a redirect after a form when it ends at an address like claude:, and stay on it.
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.headers.get("Location"), null);
+  assert.match(
+    allowed.headers.get("Refresh") ?? "",
+    /^0;url=https:\/\/claude\.ai\/api\/mcp\/auth_callback\?/,
+  );
+  assert.match(allowed.headers.get("Content-Security-Policy") ?? "", /form-action 'self';/);
+  assert.match(await allowed.text(), /It worked[^]*Next:[^]*href="\/setup">Go on with setup/);
+});
+
+test("saying no, or using an old Allow page, shows the way to setup too", async () => {
+  const page = await ada.openConsent(CHAT);
+  const denied = await ada.submit("/authorize", { handle: page.handle, decision: "deny" });
+  assert.match(denied.headers.get("Refresh") ?? "", /^0;url=https:\/\/claude\.ai\/[^ ]*error=/);
+  assert.match(await denied.text(), /nothing was connected[^]*href="\/setup"/);
+
+  const again = await ada.submit("/authorize", { handle: page.handle, decision: "approve" });
+  assert.equal(again.status, 400);
+  assert.equal(again.headers.get("Refresh"), null);
+  assert.match(await again.text(), /shows whether Claude is connected[^]*href="\/setup"/);
+});
+
 test("each door offers only its own tools, and tells Claude who can read messages", async () => {
   const chat = await connectClaude(worker.send, CHAT, tokens.samChat);
   const background = await connectClaude(worker.send, BACKGROUND, tokens.samBackground);

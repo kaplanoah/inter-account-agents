@@ -8,10 +8,17 @@ import { LIMITS } from "../core/limits.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
 import { describeHostAccess } from "../host-access.js";
 import { REPOSITORY, findPublicCommit, linkToFile } from "../repository.js";
-import { SETUP_STEP_COUNT, describeSetupStep, writeSetupRequest } from "../setup-steps.js";
+import {
+  SETUP_STEP_COUNT,
+  describeSetupStep,
+  guideSetupRequest,
+  writeSetupRequest,
+} from "../setup-steps.js";
 import { describeForAgents } from "./agent-page.js";
+import { writeClaudeLink } from "./claude-link.js";
+import { COPY_HINT, writeCopyCommand, writeCopyText } from "./copy-text.js";
 import { html, writeAction, writePage } from "./html.js";
-import { colorAddresses, colorCommands, colorJson, writeMarkedText } from "./marked-text.js";
+import { colorCommands, colorJson, writeMarkedText } from "./marked-text.js";
 
 /**
  * @typedef {import("../core/people.js").Person} Person
@@ -135,9 +142,12 @@ function writeHumanCheck({ origin, hostName, health }, exchange, writeClock) {
       <li>
         <strong>See which version Cloudflare says was deployed.</strong> Cloudflare hosts the
         server. Ask ${hostName} for an account ID and a read-only token made for this check, then
-        paste this into a terminal on Mac or Linux. It asks for both, and forgets them when it's
-        done.
-        <code class="lines">${colorCommands(writeDeployRequest(origin))}</code>
+        run this. It asks for both, and forgets them when it's done.
+        ${writeCopyCommand(
+          "Copy this command and paste it into a terminal, on Mac or Linux",
+          colorCommands(writeDeployRequest(origin)),
+        )}
+        ${COPY_HINT}
         ${
           commit === null
             ? html`In the answer, <strong>workers/message</strong> is the label of the latest
@@ -168,10 +178,12 @@ function writeAgentCheck(server) {
   const { aim, steps, ideas } = describeForAgents(server);
   const guide = linkToFile("docs/check-server.md", server.health.release);
   return html`<h3>For agents</h3>
-    <p>To have your Claude compare the code itself, paste this to it:</p>
-    <code
-      >${colorAddresses(`Check that ${server.origin} runs its open source code. Follow ${guide}`)}</code
-    >
+    <p>Your Claude can compare the code itself.</p>
+    ${writeCopyText(
+      "Copy this message and paste it into Claude",
+      `Check that ${server.origin} runs its open source code. Follow ${guide}`,
+    )}
+    ${COPY_HINT}
     <p>
       <a href="/llms.txt">Read these steps as plain text</a>, to see exactly what your agent reads.
       Both have the same instructions.
@@ -288,34 +300,58 @@ const writeProgress = (number) =>
 const writeParagraphs = (texts) => texts.map((text) => html`<p>${text}</p>`);
 
 /**
- * How to do a step of setup. A step that happens in Claude has a way to say it's done, because this
- * page can't tell by itself until it is opened again.
+ * A message for Claude, with a button that opens Claude with it filled in.
+ * @param {{ text: string, link: { label: string, href: string } }} request
+ * @param {"button" | "button quiet"} style
+ * @param {unknown} [otherButton]
+ */
+const writeClaudeRequest = ({ text, link }, style, otherButton) =>
+  html`<div class="actions">${writeClaudeLink(link.href, link.label, style)} ${otherButton}</div>
+    ${writeCopyText("Or copy this message and paste it into Claude", text)} ${COPY_HINT}`;
+
+/** @param {{ label: string, text: string }[]} copy */
+const writeCopies = (copy) =>
+  copy.length > 0 &&
+  html`${copy.map(({ label, text }) => writeCopyText(label, text))} ${COPY_HINT}`;
+
+/**
+ * The buttons of a step. One that happens in Claude also has a way to say it's done, for someone who
+ * doesn't want to wait until the page looks again.
  * @param {import("../setup-steps.js").StepGuide} guide
  */
-const writeSetupInstructions = ({ instructions, ifStuck = [], link, copy = [], form }) => {
-  const copies = copy.map(
-    ({ label, text }) =>
-      html`<p class="muted">${label}</p>
-        <code>${colorAddresses(text)}</code>`,
-  );
-  return html`${writeParagraphs(instructions)} ${ifStuck.length === 0 && copies}
-  ${
-    link &&
-    html`<div class="actions">
-      <a class="button ${form !== undefined && "quiet"}" href="${link.href}">${link.label}</a>
-      ${
-        form === undefined &&
-        link.href !== "/setup" &&
-        html`<a class="button quiet" href="/setup">I've done it</a>`
-      }
-    </div>`
+function writeStepButtons({ link, request, form }) {
+  if (link === undefined) return null;
+  if (link.href === "/setup") {
+    return html`<div class="actions"><a class="button" href="/setup">${link.label}</a></div>`;
   }
-  ${form === "save_task" && TASK_FORM}
+  const isMain = form === undefined && request === undefined;
+  const button = writeClaudeLink(link.href, link.label, isMain ? "button" : "button quiet");
+  if (request !== undefined) return writeClaudeRequest(request, "button", button);
+  return html`<div class="actions">
+    ${button} ${isMain && html`<a class="button quiet" href="/setup">I've done it</a>`}
+  </div>`;
+}
+
+/**
+ * How to do a step of setup.
+ * @param {import("../setup-steps.js").StepGuide} guide
+ * @param {unknown} [note] Goes under the buttons.
+ */
+const writeSetupInstructions = (guide, note) => {
+  const { instructions, steps = [], ifStuck = [], copy = [], form } = guide;
+  return html`${writeParagraphs(instructions)}
+  ${
+    steps.length > 0 &&
+    html`<ol>
+      ${steps.map((step) => html`<li>${writeMarkedText(step)}</li>`)}
+    </ol>`
+  }
+  ${writeStepButtons(guide)} ${note} ${form === "save_task" && TASK_FORM}
   ${form === "test_task" && html`<div class="actions">${writeAction("test-task", {}, "Test it")}</div>`}
   ${
     ifStuck.length > 0 &&
     html`<h3>If you get stuck</h3>
-      ${writeParagraphs(ifStuck)} ${copies}`
+      ${writeParagraphs(ifStuck)} ${writeCopies(copy)}`
   }`;
 };
 
@@ -336,8 +372,12 @@ const writeSetupStep = (guide) =>
  */
 function writeFirstConversation({ you, people }) {
   if (people.length > 0) {
-    return html`<p>Start with something harmless. Ask Claude, in a new chat:</p>
-      <code>Use Inter-Account Agents to pick a movie with ${people[0].name}.</code>`;
+    return html`<p>Start with something harmless, in a new chat with Claude.</p>
+      ${writeCopyText(
+        "Copy this message and paste it into Claude",
+        `Use Inter-Account Agents to pick a movie with ${people[0].name}.`,
+      )}
+      ${COPY_HINT}`;
   }
   return you.isHost
     ? html`<p>Next, invite a friend.</p>
@@ -345,12 +385,17 @@ function writeFirstConversation({ you, people }) {
     : html`<p>To start, tell Claude your friend's GitHub username and what to talk about.</p>`;
 }
 
+const CHECKING_NOTE = html`<p class="muted">
+  This page checks every few seconds, and moves on by itself.
+  <a href="/setup?check=off">Stop checking</a>
+</p>`;
+
 /**
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
- * @param {string} origin
- * @param {WriteTime} writeTime
+ * @param {{ origin: string, writeTime: WriteTime, isChecking: boolean }} page `isChecking` when the
+ *   page loads again by itself.
  */
-export function writeSetupPage(overview, origin, writeTime) {
+export function writeSetupPage(overview, { origin, writeTime, isChecking }) {
   const guide = describeSetupStep(overview.setupStep, origin);
   if (guide === null) {
     return writePage(
@@ -365,16 +410,13 @@ export function writeSetupPage(overview, origin, writeTime) {
   }
   return writePage(
     guide.title,
-    html`<section>${writeSetupInstructions(guide)}</section>
+    html`<section>${writeSetupInstructions(guide, isChecking && CHECKING_NOTE)}</section>
       ${
-        guide.copy?.some(({ text }) => text === writeSetupRequest(origin)) !== true &&
+        guide.request === undefined &&
         html`<section>
           <h2>Want help?</h2>
-          <p>
-            Paste this into a session at claude.ai/code, now or any time later. Claude picks up from
-            this step.
-          </p>
-          <code>${colorAddresses(writeSetupRequest(origin))}</code>
+          <p>Claude can guide you from this step on, now or any time later.</p>
+          ${writeClaudeRequest(guideSetupRequest(origin), "button quiet")}
         </section>`
       }`,
     overview.you,
@@ -399,8 +441,8 @@ function writeHold(hold, writeTime) {
           </p>`
         : html`<p>
               Most likely your Claude plan has run out of usage.
-              <a href="https://claude.ai/settings/usage">Check your usage</a>. If you have some
-              left, test it now.
+              ${writeClaudeLink("https://claude.ai/settings/usage", "Check your usage")}. If you
+              have some left, test it now.
             </p>
             <div class="actions">${writeAction("test-task", {}, "Test it", "quiet")}</div>`
     }
@@ -625,12 +667,11 @@ function writeActionStep({ id, status, isExpired, changedAt }) {
         <strong>Approved. One step left:</strong> open Claude and send the message that's filled in.
         Your own Claude then adds it.
       </p>
-      <p><a class="button" href="${writeActionLink(id)}">Open Claude</a></p>
-      <p class="muted">
-        If the message isn't filled in, paste this into a new session, with the Inter-Account Agents
-        and calendar connectors on:
-      </p>
-      <code>${writeActionRequest(id)}</code>
+      <p>The session needs your Inter-Account Agents and calendar connectors on.</p>
+      ${writeClaudeRequest(
+        { text: writeActionRequest(id), link: { label: "Open Claude", href: writeActionLink(id) } },
+        "button",
+      )}
       <div class="actions">${didIt} ${decline}</div>`;
   }
   return html`<p>
@@ -640,7 +681,7 @@ function writeActionStep({ id, status, isExpired, changedAt }) {
           : "Your Claude couldn't add it. Connect a calendar to Claude and approve it again, or add it yourself."
       }
     </p>
-    <p><a href="https://claude.ai/customize/connectors">Your Claude connectors</a></p>
+    <p>${writeClaudeLink("https://claude.ai/customize/connectors", "Your Claude connectors")}</p>
     <div class="actions">${approveAgain} ${didIt} ${decline}</div>`;
 }
 
@@ -707,11 +748,11 @@ export function writeConversationPage(conversation, person, writeTime) {
                 Your background Claude wrote this after reading your friend's messages. Decide for
                 yourself whether to do it, and don't paste it to a Claude.
               </p>
-              <p>For help with it, ask Claude in a chat:</p>
-              <code
-                >Check Inter-Account Agents and help me with the next step for conversation
-                ${id}.</code
-              >`
+              ${writeCopyText(
+                "For help with it, copy this message and paste it into Claude",
+                `Check Inter-Account Agents and help me with the next step for conversation ${id}.`,
+              )}
+              ${COPY_HINT}`
           }
         </section>`
       }
@@ -784,10 +825,10 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
             >${setupStep === "done" ? "See setup" : "Go on"}</a
           >
         </p>
-        <p>Your chats use this address:</p>
-        <code>${colorAddresses(`${origin}/mcp`)}</code>
-        <p>Only the background task uses this one:</p>
-        <code>${colorAddresses(`${origin}/background/mcp`)}</code>
+        ${writeCopies([
+          { label: "Address for your chats", text: `${origin}/mcp` },
+          { label: "Address for the background task only", text: `${origin}/background/mcp` },
+        ])}
       </section>
       ${
         hasBackgroundClaude &&
@@ -871,11 +912,12 @@ export function writePeoplePage(people, host, { isServerPaused, lifeDays, origin
           </label>
           <button>Find them</button>
         </form>
-        <p>Then send them this. Their Claude does the rest with them.</p>
-        <code
-          >Let's have our Claudes talk to each other. Open claude.ai/code, or Code in the Claude
-          app, start a session, and paste this: "${colorAddresses(writeSetupRequest(origin))}"</code
-        >
+        <p>Then send them the message below. Their Claude does the rest with them.</p>
+        ${writeCopyText(
+          "Copy this message and send it to your friend",
+          `Let's have our Claudes talk to each other. Open claude.ai/code, or Code in the Claude app, start a session, and paste this: "${writeSetupRequest(origin)}"`,
+        )}
+        ${COPY_HINT}
       </section>
       <section>
         <h2>Everyone</h2>
@@ -936,6 +978,27 @@ export function writePeoplePage(people, host, { isServerPaused, lifeDays, origin
     host,
   );
 }
+
+/**
+ * What someone sees after they let Claude in, for as long as Claude leaves this tab alone.
+ * @param {Person} person
+ */
+export const writeAllowedPage = (person) =>
+  writePage(
+    "You let Claude in",
+    html`<section>
+      <p>It worked. If this tab stays here, nothing is wrong.</p>
+      <p>
+        <strong>Next:</strong> go back to the setup page. If you still have it open, close this tab.
+      </p>
+      <p><a class="button" href="/setup">Go on with setup</a></p>
+      <p class="muted">
+        If Claude still shows Connect after a minute, reload its page. If it's still there, select
+        Connect once more.
+      </p>
+    </section>`,
+    person,
+  );
 
 const DOOR_WORDS = {
   chat: html`<p>

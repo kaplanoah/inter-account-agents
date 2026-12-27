@@ -1,3 +1,5 @@
+import { writeSessionLink } from "./session-link.js";
+
 /**
  * How an agreed action is put to a person and to their own Claude, in one place, so what someone
  * approves is what their Claude is asked to do.
@@ -39,8 +41,7 @@ export const writeActionRequest = (actionId) =>
   `Use Inter-Account Agents to carry out the action I approved: call carry_out_action with action_id ${actionId}.`;
 
 /**
- * Opens a new Claude session with the request filled in, for the person to send.
+ * Opens a new Claude session with the request filled in.
  * @param {string} actionId
  */
-export const writeActionLink = (actionId) =>
-  `https://claude.ai/code/new?${new URLSearchParams({ q: writeActionRequest(actionId) })}`;
+export const writeActionLink = (actionId) => writeSessionLink(writeActionRequest(actionId));

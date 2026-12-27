@@ -1,10 +1,14 @@
 import { REPOSITORY } from "./repository.js";
+import { writeSessionLink } from "./session-link.js";
 
 /**
  * What to tell someone at each step of setup, in one place, so the website and their Claude always
- * say the same thing.
+ * say the same thing. `instructions` say what it's about, and `steps` are the things to do, in order,
+ * with each button's name in bold.
+ * `request` is a message for Claude, and `link` opens it.
  * @typedef {import("./core/setup.js").SetupStep} SetupStep
- * @typedef {{ number: number, title: string, instructions: string[], ifStuck?: string[], link?: { label: string, href: string }, copy?: { label: string, text: string }[], form?: "save_task" | "test_task" }} StepGuide
+ * @typedef {{ label: string, href: string }} Link
+ * @typedef {{ number: number, title: string, instructions: string[], steps?: string[], ifStuck?: string[], request?: { text: string, link: Link }, link?: Link, copy?: { label: string, text: string }[], form?: "save_task" | "test_task" }} StepGuide
  */
 
 const JOIN_GUIDE = `${REPOSITORY}/blob/main/docs/join.md`;
@@ -18,6 +22,15 @@ export const SETUP_STEP_COUNT = 5;
  */
 export const writeSetupRequest = (origin) =>
   `Set me up on Inter-Account Agents. Follow ${JOIN_GUIDE} one step at a time. The server is ${origin}.`;
+
+/** @param {string} origin */
+export const guideSetupRequest = (origin) => ({
+  text: writeSetupRequest(origin),
+  link: {
+    label: "Open Claude with this message",
+    href: writeSessionLink(writeSetupRequest(origin)),
+  },
+});
 
 /**
  * Opens Claude's form for a new connector, with its name and address filled in.
@@ -36,6 +49,8 @@ const writeConnectorLink = (name, address) =>
  * @param {string} address
  */
 const guideConnector = (name, address) => ({
+  steps: CONNECTOR_STEPS,
+  ifStuck: CONNECTOR_HELP,
   link: { label: "Add it to Claude", href: writeConnectorLink(name, address) },
   copy: [
     { label: "Name", text: name },
@@ -43,19 +58,29 @@ const guideConnector = (name, address) => ({
   ],
 });
 
-const CONNECTOR_INSTRUCTION =
-  "Select Add it to Claude. Claude shows a form with the name and address filled in. Select Add, then Connect, then Allow.";
+const CONNECTOR_STEPS = [
+  "Select **Add it to Claude**. Claude opens in a new tab, with a pop-up that has the name and address filled in.",
+  "In the pop-up, select **Add**. That only puts it on your list. It isn't connected yet.",
+  "On the connector's page in Claude, select **Connect**.",
+  "This server opens and asks whether to let Claude in. Select **Allow**.",
+  "Come back to the setup page. It moves on to the next step by itself.",
+];
 
 const CONNECTOR_HELP = [
-  "If no form opens, go to Customize, then Connectors, on claude.ai. Select Add custom connector, and copy in the name and address.",
+  "If no pop-up opens, go to Customize, then Connectors, on claude.ai. Select Add custom connector, and copy in the name and address.",
+  "If you added it but closed the page, find it in that same list, open it, and select Connect.",
+  "If the pop-up asks about authentication, pick Sign in now and Claude's published identity.",
   "On a phone, open claude.ai in the browser, not the Claude app. If it won't let you add a connector there, do this step on a computer. Everything so far is saved.",
 ];
 
 const TASKS_LINK = { label: "Open my scheduled tasks", href: TASKS_PAGE };
 
-const TRIGGER_INSTRUCTIONS = [
-  `Then open the task at ${TASKS_PAGE}, in a browser. Select Edit, then + in the Trigger row, then API.`,
-  "Copy the Fire URL into the form on this server's setup page. Select Generate token, copy the token there too, and select Save. The token never goes into a chat.",
+const TRIGGER_STEPS = [
+  "Select **Open my scheduled tasks**, and open the task there. Use a browser, not the Claude app.",
+  "Select **Edit**, then **+** in the Trigger row, then **API**.",
+  "Copy the **Fire URL** into the form on this server's setup page.",
+  "In Claude, select **Generate token**. Copy the token into the same form, never into a chat.",
+  "Select **Save** on the setup page.",
 ];
 
 /** @type {Record<Exclude<SetupStep, "done">, (origin: string) => StepGuide>} */
@@ -63,28 +88,32 @@ const GUIDES = {
   connect_chat: (origin) => ({
     number: 2,
     title: "Connect your Claude",
-    instructions: [CONNECTOR_INSTRUCTION],
-    ifStuck: CONNECTOR_HELP,
+    instructions: [
+      "You add two connectors, because they can do different things. This first one is for your own chats. It can start conversations, read all of them, and draft briefs for you to approve.",
+      "The next step adds one for your background Claude, which talks with your friend's Claude on its own. That one can only take its turn in one conversation at a time, so a message that tricks it can't reach the rest.",
+    ],
     ...guideConnector("Inter-Account Agents", `${origin}/mcp`),
   }),
   connect_background: (origin) => ({
     number: 3,
     title: "Connect your background Claude",
     instructions: [
-      "This is a second connector, only for the background Claude that talks with your friend's. Keep it off in your own chats.",
-      CONNECTOR_INSTRUCTION,
+      "This second connector is only for your background Claude, which reads your friend's messages on its own. It can only take its turn in one conversation at a time. If a message tricks it, it still can't start conversations or read your others, as the first connector can.",
+      "Keep this one off in your own chats.",
     ],
-    ifStuck: CONNECTOR_HELP,
     ...guideConnector("Inter-Account Agents background", `${origin}/background/mcp`),
   }),
   save_task: (origin) => ({
     number: 4,
     title: "Make the background task",
     instructions: [
-      "Paste the message below into a new session at claude.ai/code, not inside a project. Claude makes the task for you.",
-      ...TRIGGER_INSTRUCTIONS,
+      "Your background Claude runs as a task in your Claude account. Claude makes it for you, and you connect it to this server.",
     ],
-    copy: [{ label: "Message for Claude", text: writeSetupRequest(origin) }],
+    steps: [
+      "Select **Open Claude with this message**, and send it. Use a new session, not one inside a project. Claude makes the task, and says when it's there.",
+      ...TRIGGER_STEPS,
+    ],
+    request: guideSetupRequest(origin),
     link: TASKS_LINK,
     form: "save_task",
   }),
@@ -117,20 +146,24 @@ const GUIDES = {
     title: "Replace the task's token",
     instructions: [
       "Claude refused to start the background task. Its token was replaced or copied wrong, or the task was deleted or turned off. If the task is gone, ask Claude to make it again.",
-      ...TRIGGER_INSTRUCTIONS,
     ],
+    steps: TRIGGER_STEPS,
     link: TASKS_LINK,
     form: "save_task",
   }),
   fix_task: (origin) => ({
     number: 5,
     title: "Fix the background task",
-    instructions: [
-      "The task started, but its Claude never reported back. First check that your Claude plan has usage left, at claude.ai/settings/usage. If it does, paste the message below into a session at claude.ai/code, and Claude checks the task with you.",
-      `To check it yourself, open the task at ${TASKS_PAGE}. It needs one connector, Inter-Account Agents background, still connected. Its prompt must be exactly the one in the guide. Its latest run shows what went wrong.`,
-      "Then select Test it on the setup page.",
+    instructions: ["The task started, but its Claude never reported back."],
+    steps: [
+      "Check that your Claude plan has usage left, at claude.ai/settings/usage.",
+      "If it does, select **Open Claude with this message**, and send it. Claude checks the task with you.",
+      "Then select **Test it** on the setup page.",
     ],
-    copy: [{ label: "Message for Claude", text: writeSetupRequest(origin) }],
+    ifStuck: [
+      `To check the task yourself, open the task at ${TASKS_PAGE}. It needs one connector, Inter-Account Agents background, still connected. Its prompt must be exactly the one in the guide. Its latest run shows what went wrong.`,
+    ],
+    request: guideSetupRequest(origin),
     link: TASKS_LINK,
     form: "test_task",
   }),
@@ -142,3 +175,11 @@ const GUIDES = {
  * @returns {StepGuide | null} Null once setup is done.
  */
 export const describeSetupStep = (step, origin) => (step === "done" ? null : GUIDES[step](origin));
+
+/**
+ * Whether a step ends somewhere other than on the setup page. The rest have a form there, and
+ * loading the page again would lose what someone has typed.
+ * @param {SetupStep} step
+ */
+export const isWaitingElsewhere = (step) =>
+  ["connect_chat", "connect_background", "wait_for_test"].includes(step);

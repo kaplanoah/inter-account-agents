@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { finishSetup } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
-import { colorAddresses } from "../worker/src/pages/marked-text.js";
 
 /** @param {Response} response */
 const readTitles = async (response) =>
@@ -88,7 +87,7 @@ test("the front page's request to Cloudflare asks for the token, and says what t
     /shows which version was deployed\. Your Claude can compare the code itself, below/,
   );
 
-  const block = /<code class="lines">(\(\s+<span class="command">printf[\s\S]*?)<\/code>/.exec(
+  const block = /<code class="copy lines">(\(\s+<span class="command">printf[\s\S]*?)<\/code>/.exec(
     front,
   )?.[1];
   const command = (block ?? "")
@@ -173,7 +172,7 @@ test("the front page and /llms.txt hide nothing from the person whose agent read
   }
 });
 
-test("addresses in code blocks are colored on every page, and stay escaped", async () => {
+test("text to copy looks different from code to read, and says what to do with it", async () => {
   const { browse, ada } = createTestWebsite();
   for (const [browser, path] of /** @type {const} */ ([
     [null, "/"],
@@ -182,18 +181,38 @@ test("addresses in code blocks are colored on every page, and stay escaped", asy
     [ada, "/people"],
   ])) {
     const page = await (await browse(browser, path)).text();
-    const blocks = [...page.matchAll(/<code[^>]*>([\s\S]*?)<\/code/g)].map(([, block]) => block);
-    assert.ok(blocks.length > 0, path);
-    for (const block of blocks) {
-      const plain = block.replace(/<span class="string">[^<]*<\/span>|<a [\s\S]*?<\/a>/g, "");
-      assert.doesNotMatch(plain, /https:/, path);
+    const [style, body] = page.split("</style>");
+    assert.match(
+      style,
+      /\.copy \{[^}]*border: 1px solid[^}]*-webkit-user-select: all; user-select: all/,
+    );
+    const copies = [...body.matchAll(/<(div|code) class="copy[^>]*>/g)];
+    assert.ok(copies.length > 0, path);
+    assert.equal(body.match(/<p class="copy-label">[^<]+<\/p>/g)?.length, copies.length, path);
+    assert.match(body, /Click it to select all of it, then copy/, path);
+    for (const [, text] of body.matchAll(/<div class="copy">([^]*?)<\/div>/g)) {
+      assert.equal(text, text.trim(), "nothing extra is copied");
+      assert.doesNotMatch(text, /</, "it doesn't look like a link");
     }
   }
-  const colored = colorAddresses('Go to https://example.com/<script>?a="b". Done').text;
-  assert.equal(
-    colored,
-    'Go to <span class="string">https://example.com/&lt;script&gt;?a=</span>&quot;b&quot;. Done',
-  );
+});
+
+test("a link to Claude opens a new tab and says so, so the setup page stays open", async () => {
+  const { server, browse, ada } = createTestWebsite();
+  const readClaudeLinks = async () => {
+    const page = await (await browse(ada, "/setup")).text();
+    return [...page.matchAll(/<a [^>]*href="https:[^]*?<\/a\s*>/g)].map(([link]) => link);
+  };
+  const links = await readClaudeLinks();
+  for (const door of /** @type {const} */ (["chat", "background"])) {
+    server.run(server.ada, "page", "saveConnection", { door });
+    links.push(...(await readClaudeLinks()));
+  }
+  assert.equal(links.length, 6);
+  for (const link of links) {
+    assert.match(link, /href="https:\/\/claude\.ai\/[^"]*"\s+target="_blank"\s+rel="noopener"/);
+    assert.match(link, /aria-label="\(opens in a new tab\)"/);
+  }
 });
 
 /** How bright a color such as #0a3069 looks, as WCAG 2 defines it. */

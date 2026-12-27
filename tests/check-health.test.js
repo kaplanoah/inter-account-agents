@@ -7,12 +7,18 @@ const HEADERS = { "X-Content-Type-Options": "nosniff" };
 
 const answerWell = (release = "new") => Response.json({ ok: true, release }, { headers: HEADERS });
 
+/** @param {number} status @param {string} location */
+const redirect = (status, location) =>
+  new Response(null, { status, headers: { Location: location } });
+const redirectWell = () => redirect(308, `${SITE_URL}/health`);
+
 /**
  * Checks a Worker that gives these answers in turn, and counts the pauses.
  * @param {(() => Response)[]} answers
  * @param {string} [release]
+ * @param {() => Response} [answerPlainHttp]
  */
-async function check(answers, release) {
+async function check(answers, release, answerPlainHttp = redirectWell) {
   let asked = 0;
   let pauses = 0;
   const problem = await checkHealth({
@@ -21,6 +27,7 @@ async function check(answers, release) {
     attempts: answers.length,
     pause: async () => pauses++,
     fetcher: async (url) => {
+      if (String(url).startsWith("http:")) return answerPlainHttp();
       assert.equal(String(url), `${SITE_URL}/health`);
       return answers[asked++]();
     },
@@ -69,5 +76,16 @@ test("each kind of failure is named without the Worker's address", async () => {
     const { problem } = await check([answer]);
     assert.match(String(problem), expected);
     assert.doesNotMatch(String(problem), /example\.com/);
+  }
+});
+
+test("a Worker that answers over plain HTTP, or redirects elsewhere, isn't well", async () => {
+  for (const answerPlainHttp of [
+    answerWell,
+    () => redirect(308, "https://elsewhere.example.com/health"),
+    () => redirect(302, `${SITE_URL}/health`),
+  ]) {
+    const { problem } = await check([answerWell], undefined, answerPlainHttp);
+    assert.equal(problem, "plain HTTP isn't sent to HTTPS");
   }
 });

@@ -119,7 +119,9 @@ function refusePlainHttp(request) {
     return answerText("Send this again to the same address, starting with https://.", 403);
   }
   url.protocol = "https:";
-  return redirectTo(url.href);
+  return answerText("This page is at the same address, starting with https://.", 308, {
+    Location: url.href,
+  });
 }
 
 /**

@@ -1,6 +1,8 @@
 // Asks the live Worker how it is. A reason is shown in public logs and issues, so it never holds
 // the Worker's address or an error's own words, which can.
 
+import { isSentToHttps } from "./https-redirect.js";
+
 const REQUEST_TIMEOUT_MS = 10_000;
 
 /**
@@ -25,6 +27,7 @@ async function findHealthProblem(siteUrl, fetcher, release) {
     if (release !== undefined && body.release !== release) {
       return "/health answered from another release";
     }
+    if (!(await isSentToHttps(siteUrl, fetcher))) return "plain HTTP isn't sent to HTTPS";
     return null;
   } catch (error) {
     return error instanceof Error && error.name === "TimeoutError"

@@ -20,6 +20,8 @@ export function readWranglerAnswer(args, { status, stdout, stderr, error }) {
       isJson(stdout ?? "") && (status === 0 || args[0] === "whoami")
     : status === 0;
   if (stdout !== null && isSuccess) return stdout;
-  const reason = stderr?.trim() || stdout?.trim() || error?.message || "It gave no reason.";
+  // What auth prints can hold a token, so it never reaches an error.
+  const printed = args[0] === "auth" ? "" : stdout?.trim();
+  const reason = stderr?.trim() || printed || error?.message || "It gave no reason.";
   throw new Error(`Wrangler, Cloudflare's tool, couldn't run \`${args[0]}\`:\n${reason}`);
 }

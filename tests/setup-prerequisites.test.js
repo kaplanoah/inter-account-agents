@@ -41,6 +41,14 @@ test("Wrangler's own words explain why it failed", () => {
   assert.equal(readWranglerAnswer(["deploy"], empty), "");
 });
 
+test("a token Wrangler printed never ends up in an error", () => {
+  const noisy = { status: 0, stdout: 'Notice\n{"token":"example-token"}', stderr: "" };
+  assert.throws(
+    () => readWranglerAnswer(["auth", "token", "--json"], noisy),
+    ({ message }) => !message.includes("example-token"),
+  );
+});
+
 test("being signed out of Cloudflare is an answer, not a failure", () => {
   const stdout = '{"loggedIn":false}';
   assert.equal(readWranglerAnswer(["whoami", "--json"], { status: 1, stdout, stderr: "" }), stdout);

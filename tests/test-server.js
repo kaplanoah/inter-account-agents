@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import { acceptPrivacy, ensureHost, findPersonBySignIn } from "../worker/src/core/people.js";
 import { createTables } from "../worker/src/core/schema.js";
@@ -17,7 +18,19 @@ const START = Date.UTC(2027, 0, 4, 12);
 /** The core with a clock the test moves, a host called Ada, and whoever the test invites. */
 export function createTestServer() {
   const storage = createFakeStorage();
-  const context = { ...storage, now: START };
+  /** @type {Map<string, Buffer>} */
+  const keys = new Map();
+  const context = {
+    ...storage,
+    now: START,
+    findKey: (/** @type {string} */ id) => keys.get(id) ?? null,
+    newConversationId: "",
+  };
+  // Every operation could start a conversation, so each finds a new key ready, as in the store.
+  const makeKey = () => {
+    context.newConversationId = randomUUID();
+    keys.set(context.newConversationId, randomBytes(32));
+  };
   createTables(storage.sql);
   ensureHost(context, { signInId: "github:1", name: "Ada" });
 
@@ -31,6 +44,7 @@ export function createTestServer() {
 
   const server = {
     context,
+    keys,
     sql: storage.sql,
     ada: join("github:1"),
     /** @param {number} milliseconds */
@@ -46,6 +60,7 @@ export function createTestServer() {
      * @param {import("../worker/src/operations.js").OperationInput<Name>} input
      */
     run: (personId, via, name, ...input) => {
+      makeKey();
       const answer = runOperation(context, { personId, via }, name, ...input);
       if (!answer.isAllowed) assert.fail(`${name} was refused: ${answer.code}, ${answer.message}`);
       return answer.value;
@@ -58,6 +73,7 @@ export function createTestServer() {
      * @param {any} [input]
      */
     refuse: (personId, via, name, input) => {
+      makeKey();
       const answer = /** @type {Function} */ (runOperation)(
         context,
         { personId, via },
@@ -71,6 +87,20 @@ export function createTestServer() {
     invite: (name, signInId) => {
       server.run(server.ada, "page", "invitePerson", { name, signInId, username: name });
       return join(signInId);
+    },
+    /**
+     * Drafts a conversation with the key that is already prepared, rather than a new one.
+     * @param {string} starter
+     * @param {string} friend
+     */
+    propose: (starter, friend) => {
+      const answer = runOperation(context, { personId: starter, via: "chat" }, "proposeBrief", {
+        friendId: friend,
+        topic: "Dinner this week",
+        goal: "Agree on a time and place.",
+      });
+      if (!answer.isAllowed) assert.fail(answer.message);
+      return { conversationId: answer.value.conversationId };
     },
     /**
      * @param {string} starter

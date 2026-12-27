@@ -1,4 +1,5 @@
 import { findApprovedBrief } from "./brief-lookup.js";
+import { readContent } from "./content.js";
 import { findConversationState, findOpenAction, findResumeTime } from "./conversation-state.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
@@ -163,8 +164,8 @@ export function deleteConversation(context, actor, { conversationId }) {
  * @param {number} [after]
  * @returns {Message[]}
  */
-export function listMessages({ sql }, conversationId, readerId, after = 0) {
-  return sql
+export function listMessages(context, conversationId, readerId, after = 0) {
+  return context.sql
     .exec(
       `SELECT messages.*, name FROM messages JOIN people ON people.id = sender_id
        WHERE conversation_id = ? AND number > ? ORDER BY number DESC LIMIT ?`,
@@ -179,7 +180,11 @@ export function listMessages({ sql }, conversationId, readerId, after = 0) {
       senderName: row.name,
       isFromYou: row.sender_id === readerId,
       via: row.via,
-      text: row.text,
+      text: readContent(
+        context,
+        { conversationId, column: "text", ownerId: row.sender_id },
+        row.text,
+      ),
       sentAt: row.sent_at,
     }));
 }

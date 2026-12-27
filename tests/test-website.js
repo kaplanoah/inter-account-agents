@@ -9,6 +9,7 @@ import {
 } from "../worker/src/core/people.js";
 import { endWebSession, findWebSession, startWebSession } from "../worker/src/core/web-sessions.js";
 import { runOperation } from "../worker/src/operations.js";
+import { createFakeKeyNamespace } from "./fake-key-namespace.js";
 import { createTestServer } from "./test-server.js";
 
 export const { answerRequest } = await import("../worker/src/answer.js");
@@ -48,7 +49,7 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
   /** @type {import("../worker/src/env.js").Env} */
   const env = {
     STORE: { getByName: () => store },
-    OAUTH_KV: {},
+    OAUTH_KV: createFakeKeyNamespace(),
     VERSION: { tag: "example-release" },
     HOST_GITHUB_ID: "1",
     HOST_NAME: "Ada",

@@ -4,7 +4,7 @@ import { RuleError } from "./core/rule-error.js";
  * What the Worker is given: its storage, and the secrets `worker/wrangler.toml` names.
  * @typedef {object} Env
  * @property {{ getByName: (name: string) => Store }} STORE
- * @property {unknown} OAUTH_KV
+ * @property {import("./conversation-keys.js").KeyNamespace} OAUTH_KV Sign-ins, and the conversations' keys.
  * @property {{ tag: string }} VERSION The live release, tagged with its commit.
  * @property {string} HOST_GITHUB_ID The numeric GitHub id of the person who runs the server.
  * @property {string} HOST_NAME What that person is called here.

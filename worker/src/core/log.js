@@ -4,7 +4,11 @@
  * server's own housekeeping.
  * @typedef {"chat" | "page" | "background" | "server"} Via
  * @typedef {{ personId: string, via: Via }} Actor
- * @typedef {{ sql: import("./schema.js").Sql, now: number }} Context
+ * @typedef {object} Context
+ * @property {import("./schema.js").Sql} sql
+ * @property {number} now
+ * @property {(conversationId: string) => Buffer | null} findKey
+ * @property {string} [newConversationId] For a conversation that starts now. Its key is ready.
  */
 
 /**

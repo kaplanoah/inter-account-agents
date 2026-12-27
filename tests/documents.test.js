@@ -46,7 +46,8 @@ test("nothing new is stored without the privacy page being checked", () => {
     tables,
     [
       ...["agreed_actions", "briefs", "connections", "conversations", "log", "messages"],
-      ...["participants", "people", "settings", "task_holds", "task_status", "turns", "usernames"],
+      ...["participants", "people", "settings", "task_holds", "task_status", "turns"],
+      ...["unused_keys", "usernames"],
       ...["wake_settings", "wakeup_counts", "wakeups", "web_sessions"],
     ],
     "Say in docs/privacy.md what a new table holds, for how long and who sees it, then add it here.",

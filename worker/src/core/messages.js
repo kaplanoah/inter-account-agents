@@ -1,4 +1,5 @@
 import { findApprovedBrief } from "./brief-lookup.js";
+import { readContent } from "./content.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { listOtherParticipants, requireConversation } from "./membership.js";
@@ -74,16 +75,18 @@ function checkSendingAllowed(context, actor, conversationId) {
  * @param {string} conversationId
  * @param {string} text
  */
-function findRepeatedMessage({ sql, now }, actor, conversationId, text) {
+function findRepeatedMessage(context, actor, conversationId, text) {
+  const { sql, now } = context;
   const [last] = sql
     .exec(
       "SELECT * FROM messages WHERE conversation_id = ? ORDER BY number DESC LIMIT 1",
       conversationId,
     )
     .toArray();
+  const place = /** @type {const} */ ({ conversationId, column: "text", ownerId: actor.personId });
   const isRepeat =
     last?.sender_id === actor.personId &&
-    last.text === text &&
+    readContent(context, place, last.text) === text &&
     now - last.sent_at < LIMITS.repeatedMessageMs;
   return isRepeat ? /** @type {number} */ (last.number) : null;
 }

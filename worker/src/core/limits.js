@@ -46,6 +46,8 @@ export const LIMITS = {
   renewalGraceMs: 3 * DAY_MS,
   proposalLifeMs: 7 * DAY_MS,
   messageLifeMs: 90 * DAY_MS,
+  // How long to wait before trying again to delete a conversation's key.
+  keyRetryMs: 5 * MINUTE_MS,
   logLifeMs: 90 * DAY_MS,
   deliveryRecordLifeMs: 2 * DAY_MS,
   webSessionMs: 7 * DAY_MS,

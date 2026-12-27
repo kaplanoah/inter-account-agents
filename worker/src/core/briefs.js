@@ -7,6 +7,7 @@ import { requireConversation } from "./membership.js";
 import { requireFriend } from "./people.js";
 import { checkPlainText, checkWholeNumber } from "./plain-text.js";
 import { RuleError, refuseOverConversation } from "./rule-error.js";
+import { forgetUnusedKey } from "./unused-keys.js";
 
 /**
  * @typedef {import("./log.js").Context} Context
@@ -42,8 +43,9 @@ function checkOpenConversations({ sql }, personId) {
 function draftConversation(context, actor, { topic, ...friend }) {
   const friendId = requireFriend(context, actor, friend);
   checkOpenConversations(context, actor.personId);
-  const { sql, now } = context;
-  const id = randomUUID();
+  const { sql, now, newConversationId: id } = context;
+  if (id === undefined) throw new Error("No key was made for the new conversation.");
+  forgetUnusedKey(context, id);
   sql.exec(
     `INSERT INTO conversations (id, topic, created_by, created_at, status)
      VALUES (?, ?, ?, ?, 'draft')`,

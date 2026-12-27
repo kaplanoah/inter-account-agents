@@ -158,6 +158,7 @@ export function findNextDueTime({ sql, now }) {
            WHERE wakeups.status = 'waiting' AND is_paused = 0
              AND NOT EXISTS (SELECT 1 FROM settings WHERE name = 'server_paused')
          UNION ALL SELECT MIN(expires_at) FROM turns
+         UNION ALL SELECT MIN(delete_at) FROM unused_keys
          UNION ALL SELECT MIN(ends_at) FROM briefs WHERE status = 'approved'
          UNION ALL SELECT MIN(closing_at) + ? FROM conversations WHERE status = 'closing')`,
       LIMITS.closingMs,

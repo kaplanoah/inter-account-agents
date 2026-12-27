@@ -94,6 +94,12 @@ export async function startLocalWorker() {
     send,
     fired,
     unexpected,
+    /** The conversations that have a key in KV. */
+    listKeys: async () => {
+      const namespace = await worker.getKVNamespace("OAUTH_KV");
+      const { keys } = await namespace.list({ prefix: "conversation-key:" });
+      return keys.map(({ name }) => name.slice("conversation-key:".length));
+    },
     stop: () => worker.dispose(),
     openBrowser: () => createBrowser(send),
   };

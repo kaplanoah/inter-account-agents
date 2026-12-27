@@ -147,7 +147,7 @@ test("someone removed can be invited again, and must accept the notice again", (
   assert.equal(server.refuse(sam, "chat", "readOverview"), "not_a_member");
 });
 
-test("removing someone deletes their connections, keys and sign-ins at once", () => {
+test("removing someone deletes their connections, keys, and sign-ins at once", () => {
   const server = createTestServer();
   const sam = server.invite("Sam", "github:2");
   server.connectBackground(sam);

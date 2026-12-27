@@ -95,7 +95,7 @@ export async function chooseAddress(tools, accountId) {
       "\nPick a name for your Cloudflare addresses. Your server will be inter-account-agents.NAME.workers.dev. Name: ",
       {
         pattern: /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/,
-        hint: "Use lowercase letters, numbers and dashes.",
+        hint: "Use lowercase letters, numbers, and dashes.",
       },
     );
     const { problem, ...registered } = await registerSubdomain(access, wanted);
@@ -253,7 +253,7 @@ export async function setUpServer(tools) {
   const secrets = await collectSecrets(tools, server, existing);
   if (Object.keys(secrets).length > 0) {
     tools.say("\nSending the secrets to Cloudflare...");
-    // Through a pipe, so they never touch the disk, the command line or the screen.
+    // Through a pipe, so they never touch the disk, the command line, or the screen.
     tools.wrangler(["secret", "bulk"], { accountId, input: JSON.stringify(secrets) });
   }
   tools.say("Putting the server online...");

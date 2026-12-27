@@ -1,6 +1,6 @@
 # What the security review found
 
-On 27 December 2026, a separate Claude session, which hadn't written the code, tried to break the project on a local copy. Real Claude apps, Cloudflare and GitHub weren't tested. This isn't an audit by a security company, and no person outside the project has reviewed it yet.
+On 27 December 2026, a separate Claude session, which hadn't written the code, tried to break the project on a local copy. Real Claude apps, Cloudflare, and GitHub weren't tested. This isn't an audit by a security company, and no person outside the project has reviewed it yet.
 
 Everything in the table was fixed, and checked again by test or by reading, before this page was published. The first server was already online with the older version, but nobody had been invited to it.
 
@@ -12,7 +12,7 @@ Everything in the table was fixed, and checked again by test or by reading, befo
 | Medium | Characters that join emoji were allowed anywhere, and could spell out a hidden message. | They are allowed only inside a real emoji. A blank character that looked like a space is refused. |
 | Medium | What your own background Claude wrote reached your chat as trusted, even when it was repeating your friend's words. | Everything a background Claude writes is labelled as untrusted. |
 | Medium | A background Claude was told to write requests for you to paste to another Claude, which could carry a friend's instructions past the limits. | It says in plain words what you should do. The website offers a fixed message to paste instead. |
-| Medium | A calendar action could hold a link, which a calendar would make clickable. | Links, web addresses and email addresses are refused in actions. |
+| Medium | A calendar action could hold a link, which a calendar would make clickable. | Links, web addresses, and email addresses are refused in actions. |
 | Low | Some host names passed setup and then stopped the server from starting. | Setup checks the name by the server's own rules, and two people with one name no longer clash. |
 | Low | A typing mistake in a GitHub username could have let in a stranger. | Setup and inviting show the account that was found, and ask before going on. |
 | Low | The warning about letting an app in as you was shown only for apps on your computer. | It is shown for every app. |

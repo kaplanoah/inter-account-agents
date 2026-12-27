@@ -38,7 +38,7 @@ function createAuthorizationServer(origin) {
 export const openOAuth = (env, origin) => createAuthorizationServer(origin).getOAuthApi(env);
 
 /**
- * Sign-in discovery, tokens and revocation.
+ * Sign-in discovery, tokens, and revocation.
  * @param {Request} request
  * @param {import("../env.js").Env} env
  * @param {any} executionContext

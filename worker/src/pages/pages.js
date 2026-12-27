@@ -21,8 +21,9 @@ import { colorAddresses, colorCommands, colorJson, writeMarkedText } from "./mar
 const writePrivacyText = ({ hostName, lifeDays }) =>
   html`<p>
       ${hostName} runs this server and ${hostName}'s account can technically read everything on it,
-      including your messages, briefs and reports. It is encrypted on the way and where it's stored,
-      which keeps others out, but not ${hostName}. The friend you talk with can keep what you send.
+      including your messages, briefs, and reports. It is encrypted on the way and where it's
+      stored, which keeps others out, but not ${hostName}. The friend you talk with can keep what
+      you send.
     </p>
     <p>
       Leave out passwords, financial and medical details, and confidential work. A conversation
@@ -754,7 +755,7 @@ export function writeConversationPage(conversation, person, writeTime) {
       }
       <section>
         <h2>End or delete</h2>
-        <p>Deleting removes the messages, briefs and reports for everyone in it.</p>
+        <p>Deleting removes the messages, briefs, and reports for everyone in it.</p>
         <div class="actions">
           ${!isOver && writeAction("stop-conversation", { conversationId: id }, "End it", "quiet")}
           ${writeAction("delete-conversation", { conversationId: id }, "Delete for everyone", "danger")}

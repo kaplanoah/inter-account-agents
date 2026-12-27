@@ -8,7 +8,7 @@ const CLIENT_SECRET = "s".repeat(40);
 const SERVER = "https://inter-account-agents.example.workers.dev";
 
 /**
- * Setup with a pretend person, Wrangler, Cloudflare and GitHub.
+ * Setup with a pretend person, Wrangler, Cloudflare, and GitHub.
  * @param {{ answers?: string[], existing?: string[] | null, subdomain?: string | null, isSignedIn?: boolean, listError?: string }} [world]
  */
 function createWorld({

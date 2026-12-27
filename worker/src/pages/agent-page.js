@@ -32,7 +32,7 @@ export function describeForAgents({ origin, hostName, health }) {
         done: "your account owner says the token is in place, and gives you the account ID.",
       },
       {
-        task: `**Read what the server promises:** [privacy](${link("privacy")}), [security](${link("security")}) and [what the first security review found](${link("security-review")}).`,
+        task: `**Read what the server promises:** [privacy](${link("privacy")}), [security](${link("security")}), and [what the first security review found](${link("security-review")}).`,
         done: "you can say who can read what, and for how long it's kept.",
       },
       {

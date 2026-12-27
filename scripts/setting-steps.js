@@ -2,7 +2,7 @@ import * as wanted from "../settings/github.js";
 import { findDifferences } from "./find-differences.js";
 
 /**
- * Sends one GitHub REST request. A read of something that isn't set up gives null; any other
+ * Sends one REST request, to GitHub or Cloudflare. A read of something that isn't set up gives null; any other
  * refusal throws.
  * @typedef {(method: string, path: string, body?: object) => Promise<any>} Api
  */
@@ -138,11 +138,17 @@ export function listSteps(repo) {
       `${root}/private-vulnerability-reporting`,
       (current) => current?.enabled === true,
     ),
-    // GitHub answers this one with an empty success when it's on, and "not found" when it's off.
+    // This turns on the dependency graph too, which CI's check of new packages needs. GitHub
+    // answers with an empty success when it's on, and "not found" when it's off.
     switchStep("Dependabot alerts", `${root}/vulnerability-alerts`, (current) => current !== null),
     switchStep(
       "Dependabot security updates",
       `${root}/automated-security-fixes`,
+      (current) => current?.enabled === true,
+    ),
+    switchStep(
+      "Releases that can't be changed",
+      `${root}/immutable-releases`,
       (current) => current?.enabled === true,
     ),
     plainStep("Actions", actions, wanted.actionsPermissions),

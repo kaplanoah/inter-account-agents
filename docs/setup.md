@@ -2,7 +2,7 @@
 
 You need [Node.js](https://nodejs.org) 22.21 or newer, and accounts on [GitHub](https://github.com) and [Cloudflare](https://dash.cloudflare.com/sign-up) with two-factor authentication on. Cloudflare's free plan is enough.
 
-Whoever runs the server can read what is on it, and answers for keeping it safe.
+Whoever runs the server can read what is on it, and answers for keeping it safe. [accounts.md](accounts.md) is a checklist for locking down the accounts it depends on.
 
 ## Put it online
 
@@ -75,11 +75,12 @@ These steps are for the repository's owner, and keep unreviewed code from going 
 
    A project with its own domain also needs Workers Routes edit access to that domain's zone.
 
-2. Give the token to GitHub, where only `main` can use it. Each of the first two commands asks for its value, so it stays out of your shell history. The account ID is on the dashboard's Workers & Pages page:
+2. Give the token to GitHub, where only `main` can use it. Each of the first three commands asks for its value, so it stays out of your shell history. The account ID is on the dashboard's Workers & Pages page. `SITE_URL` is your server's address, starting with `https://`:
 
    ```sh
    gh secret set CLOUDFLARE_API_TOKEN --env production
    gh secret set CLOUDFLARE_ACCOUNT_ID --env production
+   gh secret set SITE_URL --env production
    gh variable set DEPLOY_TO_CLOUDFLARE --body true
    ```
 
@@ -89,6 +90,8 @@ These steps are for the repository's owner, and keep unreviewed code from going 
    gh workflow run ci.yml --ref main
    gh run watch
    ```
+
+   After each deploy, CI checks that the live server answers from the new release, and puts the version before back if it doesn't. A check every 15 minutes opens an issue if the server stops answering.
 
 ## Automated reviews
 

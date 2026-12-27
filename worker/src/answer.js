@@ -18,7 +18,7 @@ import {
   writeSetupPage,
   writeWelcomePage,
 } from "./pages/pages.js";
-import { answerFont, answerHtml, answerJson, answerText, redirectTo } from "./responses.js";
+import { answerPublicFile, answerHtml, answerJson, answerText, redirectTo } from "./responses.js";
 import {
   beginSignIn,
   findSignedInPerson,
@@ -32,7 +32,7 @@ const MAX_FORM_BYTES = 64 * 1024;
 /**
  * @typedef {import("./env.js").Env} Env
  * @typedef {import("./core/people.js").Person} Person
- * @typedef {{ now: number, fetcher: typeof fetch, executionContext: any, fonts: Map<string, Uint8Array<ArrayBuffer>> }} Surroundings
+ * @typedef {{ now: number, fetcher: typeof fetch, executionContext: any, publicFiles: Map<string, Uint8Array<ArrayBuffer>> }} Surroundings
  */
 
 /**
@@ -213,8 +213,8 @@ async function answerWebsite(request, env, surroundings) {
   if (url.pathname === "/llms.txt" && isReading(request)) {
     return answerText(writeAgentPage(await readServerFacts(request, env)));
   }
-  const font = surroundings.fonts.get(url.pathname);
-  if (font !== undefined && isReading(request)) return answerFont(font);
+  const file = surroundings.publicFiles.get(url.pathname);
+  if (file !== undefined && isReading(request)) return answerPublicFile(url.pathname, file);
   if (request.method === "POST") return answerForm(request, env, surroundings);
   if (request.method !== "GET") {
     return answerText("This address doesn't answer that kind of request.", 405, {

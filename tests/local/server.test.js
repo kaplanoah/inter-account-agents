@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import { ORIGIN, connectClaude, startLocalWorker } from "./local-worker.js";
+import { PUBLIC_FILE_SOURCES } from "../public-files.js";
 
 const CHAT = "/mcp";
 const BACKGROUND = "/background/mcp";
@@ -81,12 +82,12 @@ const saveTask = (name) => ({
   key: `${name}-key`,
 });
 
-test("the bundle carries the website's fonts, byte for byte", async () => {
-  for (const name of ["figtree", "commit-mono"]) {
-    const response = await worker.openBrowser().visit(`/${name}.woff2`);
+test("the bundle carries the website's fonts and icons, byte for byte", async () => {
+  for (const [path, source] of Object.entries(PUBLIC_FILE_SOURCES)) {
+    const response = await worker.openBrowser().visit(path);
     assert.equal(response.status, 200);
     const bytes = Buffer.from(await response.arrayBuffer());
-    assert.ok(bytes.equals(readFileSync(`worker/src/pages/${name}/${name}.woff2`)), name);
+    assert.ok(bytes.equals(readFileSync(source)), path);
   }
 });
 

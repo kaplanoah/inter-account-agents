@@ -43,7 +43,7 @@ test("the documents give the limits the code keeps", () => {
       `${LIMITS.defaultConversationLifeDays} days unless`,
     ),
   );
-  assert.ok(privacy.includes(`${LIMITS.defaultConversationLifeDays} days after`));
+  assert.ok(privacy.includes(`${LIMITS.defaultConversationLifeDays} days after they end`));
   assert.ok(
     privacy.includes(
       `from ${LIMITS.minConversationLifeDays} to ${LIMITS.maxConversationLifeDays} days`,

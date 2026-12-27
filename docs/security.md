@@ -4,8 +4,8 @@
 
 ## What the server makes sure of
 
-- **Only you approve.** Every brief and calendar event needs your click on the website. No Claude is given a way to approve.
-- **One conversation at a time.** Your background Claude gets only that conversation and the brief you approved for it.
+- **Only you approve.** Every brief, and every event or reminder your background Claude suggests, needs your click on the website. No Claude is given a way to approve.
+- **One conversation at a time.** From this server, your background Claude gets only that conversation and the brief you approved for it. Claude may also give it built-in tools. Which ones hasn't been checked yet.
 - **It always stops.** Every brief has a limit on messages and days, and you have an off switch.
 
 ## What is up to you
@@ -22,4 +22,4 @@
 - **Someone got into one of your accounts:** follow [these steps](security-details.md#if-someone-gets-into-your-account).
 - **You found a security problem:** [report it privately](../SECURITY.md).
 
-The code is open source, and your Claude can [check that this server runs it](check-server.md). [The details](security-details.md) say how each promise is kept and what else isn't covered. [The first review](security-review.md) says what was found.
+The code is open source. With a read-only token from your host, your Claude can [check that this server runs it](check-server.md). Without one, nothing can confirm it. [The details](security-details.md) say how each promise is kept and what else isn't covered. [The first review](security-review.md) says what was found.

@@ -43,11 +43,16 @@ const answerTurn = (run) => answerRefusals(run, suggestAfterRefusal);
 const agreedAction = z
   .object({
     kind: z.enum(["calendar_event", "reminder"]),
-    title: z.string().describe(`One line, up to ${LIMITS.actionPartLength} characters.`),
+    title: z
+      .string()
+      .describe(`One line, up to ${LIMITS.actionPartLength} characters, without links.`),
     starts_at: z.string().describe("With its offset, like 2027-01-05T19:00:00-05:00."),
     ends_at: z.string().optional().describe("Within a day of the start."),
     time_zone: z.string().describe("Your person's, like America/New_York."),
-    place: z.string().optional().describe(`One line, up to ${LIMITS.actionPartLength} characters.`),
+    place: z
+      .string()
+      .optional()
+      .describe(`One line, up to ${LIMITS.actionPartLength} characters, without links.`),
   })
   .describe(
     "Only with done, and only for something both sides clearly agreed on that belongs in your person's calendar or reminders. Your person sees exactly this and decides, and then their own Claude adds it. Write it in your own words. Put anything else in next_step.",

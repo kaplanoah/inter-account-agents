@@ -1,4 +1,5 @@
 import {
+  CLIENT_CAPABILITIES_META_KEY,
   McpServer,
   acceptedContent,
   createMcpHandler,
@@ -12,7 +13,6 @@ import { askStore, openStore } from "../env.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
 import { deriveSigningKey } from "../server-keys.js";
 import { registerActionTools } from "./action-tools.js";
-import { approvalAnswer, canShowForms, writePart } from "./forms.js";
 import { describeSetup, suggestAfterOverview } from "./next-steps.js";
 import {
   UNTRUSTED_NOTICE,
@@ -26,12 +26,20 @@ import {
 } from "./tool-answers.js";
 
 const APPROVAL_FORM_SECONDS = 10 * 60;
+const approvalAnswer = z.object({ approve: z.boolean().optional() });
 
 /**
  * @typedef {import("../env.js").Env} Env
- * @typedef {{ briefId?: string, actionId?: string, seenAt?: number }} ApprovalState
+ * @typedef {{ briefId: string }} ApprovalState
  * @typedef {{ env: Env, personId: string, origin: string, hostName: string, forms: import("@modelcontextprotocol/server").RequestStateCodec<ApprovalState> }} ChatDoor
  */
+
+/**
+ * One line of the approval question, so words in one part can't pass for another part.
+ * @param {string} label
+ * @param {string} text
+ */
+const writePart = (label, text) => `${label}: ${text.replace(/\s*\n\s*/g, " / ")}`;
 
 /**
  * The exact brief, as its owner is asked to approve it.
@@ -48,6 +56,14 @@ export function writeApprovalQuestion(brief, hostName) {
     `Stops after ${brief.messageLimit} messages, counting both sides, or on ${writeTime(brief.endsAt).slice(0, 16).replace("T", " ")} UTC.`,
     `${hostName} runs the server and can technically read everything on it.`,
   ].join("\n\n");
+}
+
+/** @param {import("@modelcontextprotocol/server").ServerContext} context */
+function canShowForms(context) {
+  const envelope = /** @type {Record<string, any>} */ (context.mcpReq.envelope ?? {});
+  const elicitation = envelope[CLIENT_CAPABILITIES_META_KEY]?.elicitation;
+  // An app that declares neither kind shows forms; one that declares only links doesn't.
+  return elicitation !== undefined && (elicitation.form !== undefined || !elicitation.url);
 }
 
 /**
@@ -133,7 +149,7 @@ function createChatServer(door) {
         "Inter-Account Agents lets your person's Claude talk with a friend's Claude. Your person approves a brief once, and a background Claude then carries the conversation inside it.",
         privacyNotice,
         UNTRUSTED_NOTICE,
-        "When the two sides agree on a calendar event or a reminder, it waits as an action. Your person approves it, and their Claude adds it in a new session that hasn't read the conversation.",
+        "When the two sides agree on a calendar event or a reminder, it waits as an action. Your person approves it on the website, and their Claude adds it in a new session that hasn't read the conversation.",
         "Every answer has a `next`. Do it, or tell your person, so they always know their next step.",
         "Before reading a conversation, suggest your person use a chat with web search and other connectors turned off.",
       ].join("\n\n"),
@@ -221,7 +237,7 @@ function createChatServer(door) {
     (draft, context) =>
       answerRefusals(async () => {
         const state = /** @type {ApprovalState | undefined} */ (context.mcpReq.requestState());
-        if (state?.briefId !== undefined) return finishApproval(door, state.briefId, context);
+        if (state !== undefined) return finishApproval(door, state.briefId, context);
         const brief = await askStore(env, actor, "proposeBrief", {
           friendId: draft.friend_id,
           topic: draft.topic,

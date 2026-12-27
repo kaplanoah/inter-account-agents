@@ -23,6 +23,9 @@ const KINDS = ["calendar_event", "reminder"];
 /** Where a person can still say yes: at first, and again when an earlier yes led nowhere. @type {ActionStatus[]} */
 const APPROVABLE = ["proposed", "approved", "started", "failed"];
 
+// A scheme, or a name, a dot and more letters, with any of the dots browsers accept in addresses.
+const LINK = /:\/\/|[\p{L}\p{N}-][.\u3002\uFF0E\uFF61][\p{L}-]{2,}/u;
+
 const EXACT_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$/;
 
 /**
@@ -44,6 +47,26 @@ function readTime(value, name) {
     );
   }
   return time;
+}
+
+/**
+ * One line of an action. Calendars turn addresses into links, so nothing that looks like one gets in.
+ * @param {unknown} value
+ * @param {{ name: string, isOptional?: boolean }} rule
+ */
+function checkActionPart(value, rule) {
+  const text = checkPlainText(value, {
+    ...rule,
+    maxLength: LIMITS.actionPartLength,
+    isOneLine: true,
+  });
+  if (LINK.test(text)) {
+    throw refuseAction(
+      `The ${rule.name} holds something that looks like a link.`,
+      "Write it without web or email addresses, with a space after any full stop. If your person needs the link, put it in your note.",
+    );
+  }
+  return text;
 }
 
 /** @param {unknown} value */
@@ -87,20 +110,11 @@ function checkDraft(draft, now) {
   }
   return {
     kind: draft.kind,
-    title: checkPlainText(draft.title, {
-      name: "action's title",
-      maxLength: LIMITS.actionPartLength,
-      isOneLine: true,
-    }),
+    title: checkActionPart(draft.title, { name: "action's title" }),
     startsAt,
     endsAt,
     timeZone: checkTimeZone(draft.timeZone),
-    place: checkPlainText(draft.place, {
-      name: "action's place",
-      maxLength: LIMITS.actionPartLength,
-      isOptional: true,
-      isOneLine: true,
-    }),
+    place: checkActionPart(draft.place, { name: "action's place", isOptional: true }),
   };
 }
 

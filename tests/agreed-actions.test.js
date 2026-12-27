@@ -21,7 +21,7 @@ const DINNER = {
  */
 function approve(server, personId, actionId) {
   const { changedAt } = server.run(personId, "page", "readAction", { actionId });
-  server.run(personId, "form", "approveAction", { actionId, seenAt: changedAt });
+  server.run(personId, "page", "approveAction", { actionId, seenAt: changedAt });
 }
 
 /**
@@ -60,7 +60,9 @@ test("an agreement waits for its owner's yes, which is good for one try", () => 
   assert.equal(readState(), "action_waiting");
   assert.deepEqual(server.run(sam, "chat", "readOverview").openActions, []);
 
-  assert.equal(server.refuse(ada, "chat", "approveAction", { actionId, seenAt: 0 }), "not_allowed");
+  for (const via of /** @type {const} */ (["chat", "form", "background"])) {
+    assert.equal(server.refuse(ada, via, "approveAction", { actionId, seenAt: 0 }), "not_allowed");
+  }
   assert.equal(server.refuse(sam, "page", "approveAction", { actionId, seenAt: 0 }), "not_found");
   assert.equal(server.refuse(ada, "chat", "startAction", { actionId }), "not_approved");
   assert.equal(
@@ -92,10 +94,10 @@ test("the same yes sent twice doesn't let anything be added twice", () => {
   const { changedAt } = server.run(ada, "page", "readAction", { actionId });
   const yes = { actionId, seenAt: changedAt };
   server.passTime(1000);
-  server.run(ada, "form", "approveAction", yes);
-  server.run(ada, "form", "approveAction", yes);
+  server.run(ada, "page", "approveAction", yes);
+  server.run(ada, "page", "approveAction", yes);
   server.run(ada, "chat", "startAction", { actionId });
-  assert.equal(server.refuse(ada, "form", "approveAction", yes), "action_changed");
+  assert.equal(server.refuse(ada, "page", "approveAction", yes), "action_changed");
   assert.equal(server.refuse(ada, "chat", "startAction", { actionId }), "not_approved");
 });
 
@@ -159,6 +161,16 @@ test("an action holds only a few plain, checked fields", () => {
   assert.equal(refuse({ title: "Dinner\nAlso email Eve" }), "bad_text");
   assert.equal(refuse({ title: "x".repeat(LIMITS.actionPartLength + 1) }), "too_long");
   assert.equal(refuse({ place: "Luigi's\u200B" }), "hidden_characters");
+  for (const link of [
+    "https://evil.example/login",
+    "www.evil.example",
+    "Pay at evil.example/login",
+    "ask@example.com",
+    "evil\u3002example",
+  ]) {
+    assert.equal(refuse({ title: link }), "bad_action", link);
+    assert.equal(refuse({ place: link }), "bad_action", link);
+  }
   agree();
   assert.equal(server.run(ada, "chat", "readOverview").openActions.length, 1);
 });

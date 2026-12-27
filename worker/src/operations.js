@@ -87,7 +87,7 @@ const OPERATIONS = {
   approveBrief: { via: ["form", "page"], run: approveBrief },
   declineBrief: { via: ["form", "page"], run: declineBrief },
   readAction: { via: ["chat", "page"], run: readAction },
-  approveAction: { via: ["form", "page"], run: approveAction },
+  approveAction: { via: ["page"], run: approveAction },
   declineAction: { via: ["page"], run: declineAction },
   startAction: { via: ["chat"], run: startAction },
   finishAction: { via: ["chat", "page"], run: finishAction },

@@ -12,7 +12,7 @@ The server's code enforces these, whatever a Claude says or is told. Each links 
 - **It always stops.** Each brief has a limit on messages and days, and your background Claude starts at most 20 times a day. You have an off switch, and so does the host. [limits.js](../worker/src/core/limits.js), [off-switch.js](../worker/src/core/off-switch.js)
 - **Nobody can pose as someone else.** Everyone signs in with GitHub, and someone removed is cut off at once. [github-sign-in.js](../worker/src/github-sign-in.js), [people.js](../worker/src/core/people.js)
 - **Stored text is encrypted.** A copy of the database alone shows nobody what was written. A deleted conversation's key goes with it. [content.js](../worker/src/core/content.js), [conversation-keys.js](../worker/src/conversation-keys.js)
-- **No hidden text.** Messages are plain text. Invisible characters are refused, and links can't be clicked here. [plain-text.js](../worker/src/core/plain-text.js)
+- **No hidden text.** Messages are plain text. Invisible characters are refused, and links can't be clicked here. [plain-text.js](../worker/src/core/plain-text.js), [html.js](../worker/src/pages/html.js)
 
 ## What it doesn't protect against
 

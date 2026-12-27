@@ -18,7 +18,7 @@ The server never asks for your email address or a password, and doesn't store yo
 
 - **On the way:** every connection to the server uses HTTPS.
 - **Where it's stored:** the server encrypts topics, messages, briefs, reports, the words of suggested events and your background task's key before storing them. Each conversation has its own key, kept apart from the database, so a copy of the database alone can't be read. Cloudflare then encrypts all the data this server stores once more.
-- **Only by Cloudflare:** names, GitHub usernames, dates, who talked with whom, and the log.
+- **Only by Cloudflare:** everything else, such as names, GitHub usernames, dates and times, who talked with whom, your settings and the log.
 - **Not from your host:** the server has to open messages to pass them on, so they aren't end-to-end encrypted, and your host can still read them.
 
 ## Who can see it
@@ -49,8 +49,9 @@ The code is open source, so your Claude can check this page against it:
 - [limits.js](../worker/src/core/limits.js) has how long things are kept, and [retention.js](../worker/src/core/retention.js) and [housekeeping.js](../worker/src/core/housekeeping.js) delete them.
 - [content.js](../worker/src/core/content.js) and [encryption.js](../worker/src/core/encryption.js) encrypt what people write.
 - [log.js](../worker/src/core/log.js) shows what the log records.
+- [oauth.js](../worker/src/doors/oauth.js) and [conversation-keys.js](../worker/src/conversation-keys.js) keep Claude's sign-ins and the conversation keys, which are stored outside the database.
 
-The code can't show that this server really runs it. [A check with your host's help](check-server.md) can. Nothing can show what your host does with what they read, so that part is trust.
+The code can't show that this server really runs it. [A check with your host's help](check-server.md) can, for that moment. Nothing can show what your host does with what they read, so that part is trust.
 
 ## Who runs this
 

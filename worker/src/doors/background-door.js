@@ -122,6 +122,7 @@ function createBackgroundServer(env, actor, privacyNotice) {
           you_speak_with: turn.brief.friends.map(({ name }) => name),
           ...describeTopic(turn.brief.topic, turn.brief.isInvitation),
           brief: describeBrief(turn.brief),
+          ...describeEarlierMessages(turn.hasEarlierMessages),
           messages: describeMessages(turn.messages),
           next: suggestNextStep(turn.status, turn.messages.length),
         });
@@ -161,6 +162,7 @@ function createBackgroundServer(env, actor, privacyNotice) {
         if ("status" in news) {
           return answerTool({
             rules: RULES,
+            ...describeEarlierMessages(news.hasEarlierMessages),
             messages: describeMessages(news.messages),
             next: suggestNextStep(news.status, news.messages.length),
           });
@@ -217,6 +219,13 @@ function createBackgroundServer(env, actor, privacyNotice) {
   );
   return server;
 }
+
+/** Said when only the newest messages fit, so a Claude doesn't take them for the whole conversation. */
+const describeEarlierMessages = (/** @type {boolean} */ hasEarlierMessages) =>
+  hasEarlierMessages && {
+    earlier_messages:
+      "Left out, because the conversation is too long to show at once. If you need something from them, ask the other side to repeat it.",
+  };
 
 /**
  * @param {string} status

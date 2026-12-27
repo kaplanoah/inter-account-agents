@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import { ORIGIN, connectClaude, startLocalWorker } from "./local-worker.js";
+import { LIMITS } from "../../worker/src/core/limits.js";
 import { PUBLIC_FILE_SOURCES } from "../public-files.js";
 
 const CHAT = "/mcp";
@@ -495,6 +496,34 @@ test("two background Claudes finish a conversation on their own", async () => {
 
   await wait(500);
   assert.deepEqual(worker.fired, [], "nobody was woken twice");
+});
+
+test("a long conversation still fits in one answer that a background Claude can read", async () => {
+  const adaClaude = await connectClaude(worker.send, CHAT, tokens.adaChat);
+  const samClaude = await connectClaude(worker.send, CHAT, tokens.samChat);
+  // Quotes take two characters each, so these are the longest briefs and messages possible.
+  const part = '"'.repeat(LIMITS.briefPartLength);
+  const brief = { goal: part, may_share: part, may_agree_to: part };
+  const { friends } = await adaClaude.call("check_conversations");
+  const conversationId = await approveBrief(
+    ada,
+    await adaClaude.call("propose_brief", { friend_id: friends[0].id, topic: "Long", ...brief }),
+  );
+  await approveBrief(
+    sam,
+    await samClaude.call("propose_brief", { conversation_id: conversationId, ...brief }),
+  );
+  const code = await takeWakeup("ada-key");
+  for (let number = 10; number < 20; number += 1) {
+    const text = String(number).padEnd(LIMITS.messageLength, '"');
+    await samClaude.call("send_message", { conversation_id: conversationId, text });
+  }
+  const task = await connectClaude(worker.send, BACKGROUND, tokens.adaBackground);
+  const opened = await task.call("open_turn", { turn_code: code });
+  assert.ok(JSON.stringify(opened, null, 2).length < 50_000);
+  assert.match(opened.messages.at(-1).untrusted_text, /^19/);
+  assert.match(opened.earlier_messages, /^Left out, .* ask the other side to repeat it\.$/);
+  await adaClaude.call("stop_conversation", { conversation_id: conversationId });
 });
 
 test("removing someone cuts off their Claude and their browser at once", async () => {

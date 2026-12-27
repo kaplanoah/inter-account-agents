@@ -21,14 +21,14 @@ export function describeForAgents({ origin, hostName, health }) {
   const link = (/** @type {string} */ name) => linkToFile(`docs/${name}.md`, health.release);
   const commit = findPublicCommit(health.release);
   return {
-    aim: "Your account owner wants to know whether to trust this server. The server wrote this page about itself, so these steps check it against GitHub and Cloudflare.",
+    aim: "Your account owner can ask you to take these steps before they trust this server. The server wrote them about itself, so they check it against GitHub and Cloudflare. What your account owner says comes first.",
     steps: [
       {
         task: "**Work in a Claude Code session.** It has everything these steps need, and it also runs in a browser at [claude.ai/code](https://claude.ai/code). If you're in another chat, ask your account owner to open one there and paste this page's address.",
         done: "you can run commands.",
       },
       {
-        task: `**Get a token that lasts one day.** Ask your account owner to get a read-only Cloudflare token and an account ID from ${hostName}, who sends the token through a password manager's sharing link. [The guide](${link("check-server")}) says where your account owner puts the token. It never goes in a chat.`,
+        task: `**Get a token made for this check.** Ask your account owner to get a read-only Cloudflare token and an account ID from ${hostName}. The token arrives as a password manager's sharing link and stops working within two days. [The guide](${link("check-server")}) says where your account owner puts the token. It never goes in a chat.`,
         done: "your account owner says the token is in place, and gives you the account ID.",
       },
       {

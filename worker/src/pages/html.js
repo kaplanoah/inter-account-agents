@@ -45,6 +45,9 @@ export const ICON_PATHS = {
   phone: "/apple-touch-icon.png",
 };
 
+/** The website's only script, which copies text on the setup page. */
+export const COPY_SCRIPT_PATH = "/copy-button.js";
+
 const FONT = "Figtree, system-ui, sans-serif";
 const CODE_FONT = '"Commit Mono", ui-monospace, monospace';
 
@@ -99,7 +102,13 @@ const STYLE = `
   code .string { color: var(--string); }
   code .literal { color: var(--literal); }
   .copy-label { margin: 1.5rem 0 0.4rem; font-weight: 600; }
-  .copy { margin: 0 0 0.5rem; padding: 0.9rem 1rem; border: 1px solid var(--border); border-radius: 6px; -webkit-user-select: all; user-select: all; cursor: text; }
+  .copy { margin: 0 0 0.5rem; padding: 0.9rem 1rem; border: 1px solid var(--border); border-radius: 6px; background: var(--tint); -webkit-user-select: all; user-select: all; cursor: text; }
+  .copy-box { display: grid; margin-bottom: 0.5rem; }
+  .copy-box > * { grid-area: 1 / 1; }
+  .copy-box > .copy { margin: 0; padding-right: 3.5rem; }
+  .copy-button { place-self: start end; width: 44px; min-height: 44px; margin: 0.35rem; padding: 0; border: 0; background: none; color: var(--text); }
+  .copy-button:hover { background: var(--rule); }
+  .copy-status { margin-left: 0.6rem; color: var(--muted); font-size: 0.9375rem; font-weight: 400; }
   .new-tab { flex: none; margin-left: 0.4rem; vertical-align: -0.1em; }
   p code { display: inline; padding: 0; border: 0; font-size: 0.94em; line-height: inherit; }
   .exchange { margin-bottom: 2rem; scroll-margin-top: 1rem; }
@@ -158,10 +167,12 @@ const HOST_PAGES = [...PAGES, { name: "People", path: "/people" }];
  * @param {string} title
  * @param {SafeHtml} body
  * @param {import("../core/people.js").Person | null} [person] Whoever is signed in and has joined.
- * @param {{ above?: SafeHtml, isFront?: boolean }} [look] What goes over the title, and whether
- *   this is the front page, which has a larger one.
+ * @param {{ above?: SafeHtml, isFront?: boolean, hasCopyButtons?: boolean }} [look] What goes over
+ *   the title, whether this is the front page, which has a larger one, and whether text to copy gets
+ *   a button, which only works where `answerHtml` allows the script.
  */
-export function writePage(title, body, person = null, { above, isFront = false } = {}) {
+export function writePage(title, body, person = null, look = {}) {
+  const { above, isFront = false, hasCopyButtons = false } = look;
   const navigation =
     person !== null &&
     html`<nav aria-label="Main">
@@ -183,6 +194,7 @@ export function writePage(title, body, person = null, { above, isFront = false }
         <style>
           ${new SafeHtml(STYLE)}
         </style>
+        ${hasCopyButtons && html`<script src="${COPY_SCRIPT_PATH}" defer></script>`}
       </head>
       <body>
         ${navigation}

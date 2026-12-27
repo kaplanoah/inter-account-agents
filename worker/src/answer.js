@@ -5,7 +5,7 @@ import { DOORS, answerDoor, answerOAuth } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
 import { linkToFile } from "./repository.js";
 import { writeAgentPage } from "./pages/agent-page.js";
-import { makeClockWriter, makeTimeWriter } from "./pages/html.js";
+import { COPY_SCRIPT_PATH, makeClockWriter, makeTimeWriter } from "./pages/html.js";
 import {
   writeActionPage,
   writeBriefPage,
@@ -272,6 +272,7 @@ async function answerSetup(request, env, person) {
   const isChecking = isWaitingElsewhere(overview.setupStep) && searchParams.get("check") !== "off";
   const writeTime = makeTimeWriter(readTimeZone(request));
   return answerHtml(writeSetupPage(overview, { origin, writeTime, isChecking }), {
+    script: `${origin}${COPY_SCRIPT_PATH}`,
     ...(isChecking && { refresh: { seconds: SETUP_CHECK_SECONDS } }),
   });
 }

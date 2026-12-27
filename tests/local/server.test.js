@@ -82,7 +82,7 @@ const saveTask = (name) => ({
   key: `${name}-key`,
 });
 
-test("the bundle carries the website's fonts and icons, byte for byte", async () => {
+test("the bundle carries the website's fonts, icons, and script, byte for byte", async () => {
   for (const [path, source] of Object.entries(PUBLIC_FILE_SOURCES)) {
     const response = await worker.openBrowser().visit(path);
     assert.equal(response.status, 200);

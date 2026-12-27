@@ -72,7 +72,7 @@ const REFRESH_ICON = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-h
 </svg>`;
 
 /**
- * A call the server just made and its answer. The website has no scripts, so the link loads the page
+ * A call the server just made and its answer. This page has no scripts, so the link loads the page
  * again. Its address differs each time, because a browser wouldn't reload the one it is already on.
  * @param {string} release
  * @param {Exchange} exchange
@@ -420,7 +420,7 @@ export function writeSetupPage(overview, { origin, writeTime, isChecking }) {
         </section>`
       }`,
     overview.you,
-    { above: writeProgress(guide.number) },
+    { above: writeProgress(guide.number), hasCopyButtons: true },
   );
 }
 

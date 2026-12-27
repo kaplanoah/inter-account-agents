@@ -65,19 +65,26 @@ test("a stranger sees only the public pages, and is sent to sign in from anywher
   }
 });
 
-test("every page forbids scripts, framing, and caching", async () => {
+test("every page but setup forbids scripts, and every page forbids framing and caching", async () => {
   const { browse, ada } = createTestWebsite();
   for (const [person, path] of /** @type {const} */ ([
     [null, "/"],
     [ada, "/"],
     [ada, "/settings"],
+    [ada, "/people"],
+    [ada, "/conversations/any"],
     [ada, "/missing"],
+    [ada, "/setup"],
   ])) {
-    const { headers } = await browse(person, path);
+    const response = await browse(person, path);
+    const { headers } = response;
+    const isSetup = path === "/setup";
+    assert.equal((await response.text()).includes("<script"), isSetup, path);
     const policy = headers.get("Content-Security-Policy") ?? "";
     assert.equal(
       policy,
-      "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      `default-src 'none'; ${isSetup ? "script-src https://inter-account-agents.example.com/copy-button.js; " : ""}style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+      path,
     );
     assert.equal(headers.get("Cache-Control"), "no-store");
     assert.equal(headers.get("X-Content-Type-Options"), "nosniff");

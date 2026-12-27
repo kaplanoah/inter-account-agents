@@ -2,7 +2,7 @@ import { html } from "./html.js";
 
 /**
  * Text that people copy, which looks different from code they only read. One click selects all of
- * it, because a website without scripts can't have a copy button.
+ * it, because only the setup page has a script, which adds a copy button.
  * @param {string} label What it is, and where it goes.
  * @param {unknown} text
  */

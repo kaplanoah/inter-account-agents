@@ -38,6 +38,8 @@ const PUBLIC_FILE_HEADERS = {
     "Content-Type": "font/woff2",
     "Cache-Control": "public, max-age=31536000, immutable",
   },
+  // Not kept, so that a page never runs an older version of it.
+  js: { "Content-Type": "text/javascript; charset=utf-8" },
   svg: {
     "Content-Type": "image/svg+xml",
     "Cache-Control": "public, max-age=86400",
@@ -50,8 +52,8 @@ const PUBLIC_FILE_HEADERS = {
 };
 
 /**
- * A font or an icon the pages use. It is public and the same for everyone, so browsers may keep it:
- * a font for a year, and an icon for a day, because a new icon keeps its address.
+ * A font, an icon, or the script the pages use. It is public and the same for everyone, so browsers
+ * may keep a font for a year, and an icon for a day, because a new icon keeps its address.
  * @param {string} path
  * @param {Uint8Array<ArrayBuffer>} bytes
  */
@@ -61,17 +63,20 @@ export function answerPublicFile(path, bytes) {
 }
 
 /**
- * A page of the website. It has no scripts, and its forms can go only to this server.
+ * A page of the website. It runs no scripts unless `script` names one, and its forms can go
+ * only to this server.
  * @param {string} html
- * @param {{ status?: number, cookies?: string[], refresh?: { seconds: number, address?: string } }} [options]
- *   `refresh` loads the page again after a while, or goes on to another address.
+ * @param {{ status?: number, cookies?: string[], refresh?: { seconds: number, address?: string }, script?: string }} [options]
+ *   `refresh` loads the page again after a while, or goes on to another address. `script` is the
+ *   whole address of the one script that the page may run.
  */
-export function answerHtml(html, { status = 200, cookies = [], refresh } = {}) {
+export function answerHtml(html, { status = 200, cookies = [], refresh, script } = {}) {
   const headers = new Headers({
     ...SAFE_HEADERS,
     "Content-Type": "text/html; charset=utf-8",
     "Content-Security-Policy": [
       "default-src 'none'",
+      ...(script === undefined ? [] : [`script-src ${new URL(script).href}`]),
       "style-src 'unsafe-inline'",
       "font-src 'self'",
       // Browsers count a tab's icon as an image.

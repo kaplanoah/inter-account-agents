@@ -67,9 +67,9 @@ const REFRESH_ICON = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-h
  * again. Its address differs each time, because a browser wouldn't reload the one it is already on.
  * @param {string} release
  * @param {Exchange} exchange
- * @param {WriteTime} writeTime
+ * @param {WriteTime} writeClock
  */
-function writeExchange(release, { address, body, answeredAt }, writeTime) {
+function writeExchange(release, { address, body, answeredAt }, writeClock) {
   const commit = findPublicCommit(release);
   const version = html`<code>${release}</code>`;
   return html`<div class="exchange" id="live">
@@ -88,7 +88,7 @@ function writeExchange(release, { address, body, answeredAt }, writeTime) {
       </div>
     </div>
     <p class="answered muted">
-      Answered ${writeTime(answeredAt)}
+      Answered at ${writeClock(answeredAt)}
       <a class="refresh" href="/?at=${answeredAt}#live">${REFRESH_ICON} Ask again</a>
     </p>
   </div>`;
@@ -112,12 +112,12 @@ const writeDeployRequest = (origin) => `(
  * this says what each step tells them.
  * @param {import("./agent-page.js").ServerFacts} server
  * @param {Exchange} exchange
- * @param {WriteTime} writeTime
+ * @param {WriteTime} writeClock
  */
-function writeHumanCheck({ origin, hostName, health }, exchange, writeTime) {
+function writeHumanCheck({ origin, hostName, health }, exchange, writeClock) {
   const commit = findPublicCommit(health.release);
   return html`<h3>For humans</h3>
-    ${writeExchange(health.release, exchange, writeTime)}
+    ${writeExchange(health.release, exchange, writeClock)}
     <ol>
       <li>
         <strong>See which version the server says it runs.</strong>
@@ -187,9 +187,9 @@ function writeAgentCheck(server) {
 /**
  * @param {import("./agent-page.js").ServerFacts} server
  * @param {Exchange} exchange What `/health` just answered.
- * @param {WriteTime} writeTime
+ * @param {WriteTime} writeClock
  */
-export const writeWelcomePage = (server, exchange, writeTime) =>
+export const writeWelcomePage = (server, exchange, writeClock) =>
   writePage(
     "Your Claude and a friend's Claude can talk to each other.",
     html`<p class="lead">
@@ -209,7 +209,7 @@ export const writeWelcomePage = (server, exchange, writeTime) =>
       </section>
       <section>
         <h2>Verify that the server is truly running the open source code</h2>
-        ${writeHumanCheck(server, exchange, writeTime)} ${writeAgentCheck(server)}
+        ${writeHumanCheck(server, exchange, writeClock)} ${writeAgentCheck(server)}
       </section>`,
     null,
     { isFront: true },

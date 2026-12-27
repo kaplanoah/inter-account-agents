@@ -1,0 +1,229 @@
+import { randomUUID } from "node:crypto";
+import { LIMITS } from "./limits.js";
+import { recordInLog } from "./log.js";
+import { checkPlainText } from "./plain-text.js";
+import { RuleError } from "./rule-error.js";
+
+/**
+ * @typedef {import("./log.js").Context} Context
+ * @typedef {import("./log.js").Actor} Actor
+ * @typedef {{ id: string, signInId: string, name: string, isHost: boolean, status: "invited" | "active" | "removed", isPaused: boolean }} Person
+ */
+
+/**
+ * @param {import("./schema.js").Row} row
+ * @returns {Person}
+ */
+function readPersonRow(row) {
+  return {
+    id: row.id,
+    signInId: row.sign_in_id,
+    name: row.name,
+    isHost: row.is_host === 1,
+    status: row.status,
+    isPaused: row.is_paused === 1,
+  };
+}
+
+/**
+ * @param {Context} context
+ * @param {string} personId
+ */
+export function findPerson({ sql }, personId) {
+  const [row] = sql.exec("SELECT * FROM people WHERE id = ?", personId).toArray();
+  return row === undefined ? null : readPersonRow(row);
+}
+
+/**
+ * The person signing in, or null for a stranger or someone removed.
+ * @param {Context} context
+ * @param {string} signInId
+ */
+export function findPersonBySignIn({ sql }, signInId) {
+  const [row] = sql
+    .exec("SELECT * FROM people WHERE sign_in_id = ? AND status <> 'removed'", signInId)
+    .toArray();
+  return row === undefined ? null : readPersonRow(row);
+}
+
+/**
+ * Every request passes here first, so removing someone takes effect on their next one.
+ * @param {Context} context
+ * @param {string} personId
+ */
+export function requireActivePerson(context, personId) {
+  const person = findPerson(context, personId);
+  if (person?.status !== "active") {
+    throw new RuleError("not_a_member", "You are not a member of this server.");
+  }
+  return person;
+}
+
+/**
+ * @param {Context} context
+ * @param {Actor} actor
+ */
+export function requireHost(context, actor) {
+  if (!requireActivePerson(context, actor.personId).isHost) {
+    throw new RuleError("host_only", "Only the person who runs this server can do that.");
+  }
+}
+
+/** @param {Context} context */
+export function readHostName({ sql }) {
+  const [row] = sql.exec("SELECT name FROM people WHERE is_host = 1").toArray();
+  return /** @type {string} */ (row?.name ?? "the person who runs this server");
+}
+
+/** @param {string} name */
+const checkHostName = (name) =>
+  checkPlainText(name, { name: "host's name", maxLength: LIMITS.nameLength, isOneLine: true });
+
+/**
+ * Makes the person named in the server's settings its host. Runs at every start.
+ * @param {Context} context
+ * @param {{ signInId: string, name: string }} host
+ */
+export function ensureHost(context, { signInId, name }) {
+  const { sql, now } = context;
+  const [row] = sql.exec("SELECT sign_in_id FROM people WHERE is_host = 1").toArray();
+  if (row?.sign_in_id === signInId) {
+    // A new name in the settings takes hold unless someone else here already has it.
+    sql.exec("UPDATE OR IGNORE people SET name = ? WHERE is_host = 1", checkHostName(name));
+    return;
+  }
+  sql.exec("UPDATE people SET is_host = 0 WHERE is_host = 1");
+  sql.exec(
+    `INSERT INTO people (id, sign_in_id, name, is_host, status, invited_at)
+     VALUES (?, ?, ?, 1, 'invited', ?)
+     ON CONFLICT (sign_in_id) DO UPDATE SET is_host = 1,
+       status = CASE status WHEN 'removed' THEN 'invited' ELSE status END`,
+    randomUUID(),
+    signInId,
+    checkHostName(name),
+    now,
+  );
+}
+
+/**
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ signInId: string, name: string }} input
+ */
+export function invitePerson(context, actor, input) {
+  requireHost(context, actor);
+  const { sql, now } = context;
+  const name = checkPlainText(input.name, {
+    name: "name",
+    maxLength: LIMITS.nameLength,
+    isOneLine: true,
+  });
+  const [taken] = sql
+    .exec("SELECT 1 FROM people WHERE name = ? AND sign_in_id <> ?", name, input.signInId)
+    .toArray();
+  if (taken !== undefined) {
+    throw new RuleError("name_taken", `Someone here is already called ${name}. Pick another name.`);
+  }
+  const [known] = sql
+    .exec("SELECT status FROM people WHERE sign_in_id = ?", input.signInId)
+    .toArray();
+  if (known !== undefined && known.status !== "removed") {
+    throw new RuleError("already_invited", "That account is already invited.");
+  }
+  sql.exec(
+    `INSERT INTO people (id, sign_in_id, name, status, invited_at) VALUES (?, ?, ?, 'invited', ?)
+     ON CONFLICT (sign_in_id) DO UPDATE SET name = excluded.name, status = 'invited',
+       invited_at = excluded.invited_at, privacy_accepted_at = NULL, is_paused = 0`,
+    randomUUID(),
+    input.signInId,
+    name,
+    now,
+  );
+  recordInLog(context, actor, "invite_person");
+}
+
+/**
+ * Joins an invited person, once they have read who can see their messages.
+ * @param {Context} context
+ * @param {Actor} actor
+ */
+export function acceptPrivacy(context, actor) {
+  const person = findPerson(context, actor.personId);
+  if (person === null || person.status === "removed") {
+    throw new RuleError("not_a_member", "You are not a member of this server.");
+  }
+  context.sql.exec(
+    "UPDATE people SET status = 'active', privacy_accepted_at = ? WHERE id = ?",
+    context.now,
+    person.id,
+  );
+  recordInLog(context, actor, "accept_privacy");
+}
+
+/**
+ * Cuts someone off: no sign-in, no Claude, no wake-ups, and their conversations end.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ personId: string }} input
+ */
+export function removePerson(context, actor, { personId }) {
+  requireHost(context, actor);
+  const { sql, now } = context;
+  const person = findPerson(context, personId);
+  if (person === null || person.status === "removed") {
+    throw new RuleError("not_found", "There is no such person here.");
+  }
+  if (person.isHost) throw new RuleError("host_stays", "The host can't be removed.");
+  sql.exec("UPDATE people SET status = 'removed' WHERE id = ?", personId);
+  for (const table of ["web_sessions", "wake_settings", "alert_settings", "alerts"]) {
+    sql.exec(`DELETE FROM ${table} WHERE person_id = ?`, personId);
+  }
+  const theirs = `(SELECT conversation_id FROM participants WHERE person_id = ?)`;
+  sql.exec(`DELETE FROM turns WHERE conversation_id IN ${theirs}`, personId);
+  sql.exec(
+    `DELETE FROM wakeups WHERE status = 'waiting' AND conversation_id IN ${theirs}`,
+    personId,
+  );
+  sql.exec(
+    `UPDATE briefs SET status = 'ended'
+     WHERE status IN ('approved', 'proposed') AND conversation_id IN ${theirs}`,
+    personId,
+  );
+  sql.exec(
+    `UPDATE conversations SET status = 'ended', ended_at = ?
+     WHERE status <> 'ended' AND id IN ${theirs}`,
+    now,
+    personId,
+  );
+  recordInLog(context, actor, "remove_person");
+}
+
+/**
+ * The people someone can start a conversation with.
+ * @param {Context} context
+ * @param {Actor} actor
+ */
+export function listPeople({ sql }, actor) {
+  return sql
+    .exec(
+      "SELECT id, name FROM people WHERE status = 'active' AND id <> ? ORDER BY name",
+      actor.personId,
+    )
+    .toArray()
+    .map((row) => ({ id: /** @type {string} */ (row.id), name: /** @type {string} */ (row.name) }));
+}
+
+/**
+ * Everyone, for the host's page.
+ * @param {Context} context
+ * @param {Actor} actor
+ */
+export function listEveryone(context, actor) {
+  requireHost(context, actor);
+  return context.sql.exec("SELECT * FROM people ORDER BY name").toArray().map(readPersonRow);
+}
+
+/** @param {Context} context */
+export function isServerPaused({ sql }) {
+  return sql.exec("SELECT 1 FROM settings WHERE name = 'server_paused'").toArray().length > 0;
+}

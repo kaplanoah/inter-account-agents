@@ -1,0 +1,56 @@
+{
+  "name": "inter-account-agents",
+  "private": true,
+  "type": "module",
+  "description": "Lets two people's Claudes talk to each other directly, inside a brief each person approves.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kaplanoah/inter-account-agents"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.21"
+  },
+  "scripts": {
+    "dev": "wrangler dev --config worker/wrangler.toml",
+    "test": "node --test --disable-warning=ExperimentalWarning 'tests/*.test.js'",
+    "test:local": "node --test --disable-warning=ExperimentalWarning 'tests/local/*.test.js'",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc -p .",
+    "deadcode": "knip",
+    "build": "wrangler deploy --config worker/wrangler.toml --dry-run --outdir ../dist",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run deadcode && npm test && npm run test:local && npm run build",
+    "settings": "node scripts/github-settings.js",
+    "check-server": "node --use-env-proxy scripts/check-server.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@types/node": "26.6.12",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "knip": "6.56.2",
+    "miniflare": "5.20261216.0",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2",
+    "wrangler": "4.176.0"
+  },
+  "prettier": {
+    "printWidth": 100,
+    "overrides": [
+      {
+        "files": "*.md",
+        "options": {
+          "proseWrap": "never"
+        }
+      }
+    ]
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.5.0",
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.7"
+  }
+}

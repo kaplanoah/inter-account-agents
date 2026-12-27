@@ -1,0 +1,191 @@
+import { addAlert } from "./alerts.js";
+import { findApprovedBrief } from "./brief-lookup.js";
+import { finishSide, listMessages } from "./conversations.js";
+import { LIMITS } from "./limits.js";
+import { recordInLog } from "./log.js";
+import { requireConversation } from "./membership.js";
+import { sendMessage } from "./messages.js";
+import { findPerson, isServerPaused } from "./people.js";
+import { checkPlainText } from "./plain-text.js";
+import { RuleError } from "./rule-error.js";
+import { hashSecret } from "./secrets.js";
+
+/**
+ * A turn is one wake-up of a background Claude: it opens one conversation, for one person, for a
+ * short time. Its code is all that session can use, so it can reach nothing else.
+ * @typedef {import("./log.js").Context} Context
+ * @typedef {import("./log.js").Actor} Actor
+ */
+
+/**
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {string} code
+ */
+function requireTurn(context, actor, code) {
+  const { sql, now } = context;
+  if (isServerPaused(context) || findPerson(context, actor.personId)?.isPaused) {
+    throw new RuleError("paused", "The off switch is on. Stop here.");
+  }
+  const [turn] = sql
+    .exec(
+      "SELECT * FROM turns WHERE code_hash = ? AND person_id = ? AND expires_at > ?",
+      hashSecret(code),
+      actor.personId,
+      now,
+    )
+    .toArray();
+  const brief =
+    turn === undefined ? null : findApprovedBrief(context, turn.conversation_id, actor.personId);
+  if (turn === undefined || brief === null || brief.endsAt <= now) {
+    throw new RuleError("turn_over", "This turn is over. Stop here; nothing more is needed.");
+  }
+  sql.exec("UPDATE turns SET last_seen_at = ? WHERE code_hash = ?", now, turn.code_hash);
+  return {
+    codeHash: /** @type {string} */ (turn.code_hash),
+    conversationId: /** @type {string} */ (turn.conversation_id),
+    isOpened: turn.is_opened === 1,
+    emptyWaits: /** @type {number} */ (turn.empty_waits),
+    brief,
+  };
+}
+
+/**
+ * @param {Context} context
+ * @param {string} conversationId
+ * @param {string} personId
+ * @param {import("./conversations.js").Message[]} messages
+ */
+function markReadByBackground({ sql }, conversationId, personId, messages) {
+  sql.exec(
+    `UPDATE participants SET background_read_to = MAX(background_read_to, ?)
+     WHERE conversation_id = ? AND person_id = ?`,
+    messages.at(-1)?.number ?? 0,
+    conversationId,
+    personId,
+  );
+}
+
+/**
+ * Everything a woken Claude may know: one conversation and its owner's brief for it.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ code: string }} input
+ */
+export function openTurn(context, actor, { code }) {
+  const { codeHash, conversationId, isOpened, brief } = requireTurn(context, actor, code);
+  if (!isOpened) {
+    context.sql.exec(
+      "UPDATE turns SET is_opened = 1, expires_at = ? WHERE code_hash = ?",
+      context.now + LIMITS.turnLengthMs,
+      codeHash,
+    );
+    // It is about to read everything, so a wake-up still on its way has nothing left to do.
+    context.sql.exec(
+      `UPDATE wakeups SET status = 'sent'
+       WHERE status = 'waiting' AND person_id = ? AND conversation_id = ?`,
+      actor.personId,
+      conversationId,
+    );
+    recordInLog(context, actor, "open_turn", { conversationId, briefId: brief.id });
+  }
+  const { status } = requireConversation(context, actor, conversationId);
+  const messages = listMessages(context, conversationId, actor.personId);
+  markReadByBackground(context, conversationId, actor.personId, messages);
+  return { ownerName: findPerson(context, actor.personId)?.name, brief, status, messages };
+}
+
+/**
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ code: string, text: string }} input
+ */
+export function sendTurnMessage(context, actor, { code, text }) {
+  const { codeHash, conversationId } = requireTurn(context, actor, code);
+  context.sql.exec("UPDATE turns SET empty_waits = 0 WHERE code_hash = ?", codeHash);
+  return sendMessage(context, actor, { conversationId, text });
+}
+
+/**
+ * New messages from the others since this Claude last looked.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ code: string }} input
+ */
+export function readNewMessages(context, actor, { code }) {
+  const { conversationId } = requireTurn(context, actor, code);
+  const { status, participant } = requireConversation(context, actor, conversationId);
+  const messages = listMessages(
+    context,
+    conversationId,
+    actor.personId,
+    participant.backgroundReadTo,
+  ).filter((message) => !message.isFromYou);
+  markReadByBackground(context, conversationId, actor.personId, messages);
+  return { status, messages, conversationId };
+}
+
+/**
+ * Counts a wait that heard nothing. After a few, the session should end and be woken later.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ code: string }} input
+ */
+export function countEmptyWait(context, actor, { code }) {
+  const { codeHash, emptyWaits } = requireTurn(context, actor, code);
+  const count = emptyWaits + 1;
+  context.sql.exec("UPDATE turns SET empty_waits = ? WHERE code_hash = ?", count, codeHash);
+  const canWaitAgain = count < LIMITS.maxEmptyWaitsPerTurn;
+  if (!canWaitAgain) endTurn(context, codeHash);
+  return { canWaitAgain };
+}
+
+/**
+ * Ends a turn, and lets a message that came in during it wake a new session at once.
+ * @param {Context} context
+ * @param {string} codeHash
+ */
+function endTurn({ sql, now }, codeHash) {
+  const [turn] = sql
+    .exec("DELETE FROM turns WHERE code_hash = ? RETURNING person_id, conversation_id", codeHash)
+    .toArray();
+  if (turn === undefined) return;
+  sql.exec(
+    `UPDATE wakeups SET due_at = ? WHERE status = 'waiting' AND person_id = ? AND conversation_id = ?`,
+    now,
+    turn.person_id,
+    turn.conversation_id,
+  );
+}
+
+/**
+ * How a background Claude ends its session: waiting for the friend, asking its owner, or finished.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", note?: string }} input
+ */
+export function finishTurn(context, actor, { code, outcome, note: rawNote }) {
+  const { codeHash, conversationId, brief } = requireTurn(context, actor, code);
+  const note = checkPlainText(rawNote, {
+    name: "note",
+    maxLength: LIMITS.noteLength,
+    isOptional: outcome === "waiting",
+  });
+  recordInLog(context, actor, `finish_turn_${outcome}`, { conversationId, briefId: brief.id });
+  if (outcome === "done") {
+    finishSide(context, actor, conversationId, note);
+    addAlert(context, actor.personId, "finished");
+    return;
+  }
+  if (outcome === "needs_owner") {
+    context.sql.exec(
+      `UPDATE participants SET status = 'needs_owner', note = ?
+       WHERE conversation_id = ? AND person_id = ?`,
+      note,
+      conversationId,
+      actor.personId,
+    );
+    addAlert(context, actor.personId, "needs_you");
+  }
+  endTurn(context, codeHash);
+}

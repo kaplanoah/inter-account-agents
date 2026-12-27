@@ -1,0 +1,256 @@
+import { addAlert } from "./alerts.js";
+import { findApprovedBrief } from "./brief-lookup.js";
+import { LIMITS } from "./limits.js";
+import { recordInLog } from "./log.js";
+import { findParticipant, listOtherParticipants, requireConversation } from "./membership.js";
+import { RuleError } from "./rule-error.js";
+import { queueWakeup } from "./wakeups.js";
+
+/**
+ * @typedef {import("./log.js").Context} Context
+ * @typedef {import("./log.js").Actor} Actor
+ * @typedef {ReturnType<typeof describeConversation>} ConversationSummary
+ * @typedef {{ number: number, senderName: string, isFromYou: boolean, via: string, text: string, sentAt: number }} Message
+ */
+
+/**
+ * Opens a conversation once everyone in it has an approved brief, and wakes whoever speaks next:
+ * its starter at first, and later the person whose new brief lets it carry on.
+ * @param {Context} context
+ * @param {string} conversationId
+ * @param {string} approverId
+ */
+export function openIfEveryoneApproved(context, conversationId, approverId) {
+  const { sql } = context;
+  const [{ missing }] = sql
+    .exec(
+      `SELECT COUNT(*) AS missing FROM participants WHERE conversation_id = ?1 AND NOT EXISTS (
+         SELECT 1 FROM briefs WHERE briefs.conversation_id = ?1
+           AND briefs.person_id = participants.person_id AND briefs.status = 'approved')`,
+      conversationId,
+    )
+    .toArray();
+  if (missing > 0) return;
+  sql.exec("UPDATE conversations SET status = 'open' WHERE id = ?", conversationId);
+  const [conversation] = sql
+    .exec(
+      `SELECT created_by, EXISTS (SELECT 1 FROM messages WHERE conversation_id = ?1) AS has_messages
+       FROM conversations WHERE id = ?1`,
+      conversationId,
+    )
+    .toArray();
+  const nextSpeaker = conversation.has_messages ? approverId : conversation.created_by;
+  queueWakeup(context, nextSpeaker, conversationId, { isForMessagesOnly: false });
+}
+
+/**
+ * Finishes one person's side. The others get a last wake-up to report to their own people, and
+ * the conversation ends once every side is done, or a day later.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {string} conversationId
+ * @param {string} note
+ */
+export function finishSide(context, actor, conversationId, note) {
+  const { sql, now } = context;
+  sql.exec(
+    `UPDATE participants SET status = 'done', note = ? WHERE conversation_id = ? AND person_id = ?`,
+    note,
+    conversationId,
+    actor.personId,
+  );
+  sql.exec(
+    `UPDATE briefs SET status = 'ended' WHERE conversation_id = ? AND person_id = ?
+       AND status IN ('approved', 'proposed')`,
+    conversationId,
+    actor.personId,
+  );
+  sql.exec(
+    "DELETE FROM turns WHERE conversation_id = ? AND person_id = ?",
+    conversationId,
+    actor.personId,
+  );
+  sql.exec(
+    "DELETE FROM wakeups WHERE conversation_id = ? AND person_id = ? AND status = 'waiting'",
+    conversationId,
+    actor.personId,
+  );
+  const [{ unfinished }] = sql
+    .exec(
+      `SELECT COUNT(*) AS unfinished FROM participants
+       WHERE conversation_id = ? AND status IN ('active', 'needs_owner')`,
+      conversationId,
+    )
+    .toArray();
+  if (unfinished === 0) {
+    endConversation(context, conversationId);
+    return;
+  }
+  const [{ status }] = sql
+    .exec("SELECT status FROM conversations WHERE id = ?", conversationId)
+    .toArray();
+  if (status === "closing") return;
+  sql.exec(
+    "UPDATE conversations SET status = 'closing', closing_at = ? WHERE id = ?",
+    now,
+    conversationId,
+  );
+  for (const other of listOtherParticipants(context, conversationId, actor.personId)) {
+    if (findParticipant(context, conversationId, other.id)?.status === "needs_owner") {
+      addAlert(context, other.id, "finished");
+    } else {
+      queueWakeup(context, other.id, conversationId, { isForMessagesOnly: false });
+    }
+  }
+}
+
+/**
+ * @param {Context} context
+ * @param {string} conversationId
+ */
+export function endConversation({ sql, now }, conversationId) {
+  sql.exec(
+    "UPDATE conversations SET status = 'ended', ended_at = ? WHERE id = ? AND status <> 'ended'",
+    now,
+    conversationId,
+  );
+  sql.exec(
+    `UPDATE briefs SET status = 'ended'
+     WHERE conversation_id = ? AND status IN ('approved', 'proposed')`,
+    conversationId,
+  );
+  sql.exec("DELETE FROM turns WHERE conversation_id = ?", conversationId);
+  sql.exec("DELETE FROM wakeups WHERE conversation_id = ? AND status = 'waiting'", conversationId);
+}
+
+/**
+ * A person ending a conversation, or turning down an invitation. Anyone in it may, at any time.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ conversationId: string }} input
+ */
+export function stopConversation(context, actor, { conversationId }) {
+  const { status, participant } = requireConversation(context, actor, conversationId);
+  if (status === "ended" || participant.status === "done") {
+    throw new RuleError("conversation_over", "That conversation is already over for you.");
+  }
+  if (status === "open" || status === "closing") {
+    finishSide(context, actor, conversationId, "");
+  } else {
+    endConversation(context, conversationId);
+  }
+  recordInLog(context, actor, "stop_conversation", { conversationId });
+  for (const other of listOtherParticipants(context, conversationId, actor.personId)) {
+    if (status !== "draft") addAlert(context, other.id, "finished");
+  }
+}
+
+/**
+ * Deletes a conversation for everyone in it: messages, briefs and reports. The log keeps only that
+ * it happened.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ conversationId: string }} input
+ */
+export function deleteConversation(context, actor, { conversationId }) {
+  requireConversation(context, actor, conversationId);
+  context.sql.exec("DELETE FROM conversations WHERE id = ?", conversationId);
+  recordInLog(context, actor, "delete_conversation", { conversationId });
+}
+
+/**
+ * The newest messages, oldest first, or those after `after`.
+ * @param {Context} context
+ * @param {string} conversationId
+ * @param {string} readerId
+ * @param {number} [after]
+ * @returns {Message[]}
+ */
+export function listMessages({ sql }, conversationId, readerId, after = 0) {
+  return sql
+    .exec(
+      `SELECT messages.*, name FROM messages JOIN people ON people.id = sender_id
+       WHERE conversation_id = ? AND number > ? ORDER BY number DESC LIMIT ?`,
+      conversationId,
+      after,
+      LIMITS.messagesPerRead,
+    )
+    .toArray()
+    .reverse()
+    .map((row) => ({
+      number: row.number,
+      senderName: row.name,
+      isFromYou: row.sender_id === readerId,
+      via: row.via,
+      text: row.text,
+      sentAt: row.sent_at,
+    }));
+}
+
+/**
+ * Everything one person may see of a conversation: its messages, and their own brief and report.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ conversationId: string }} input
+ */
+export function readConversation(context, actor, { conversationId }) {
+  const conversation = requireConversation(context, actor, conversationId);
+  const messages = listMessages(context, conversationId, actor.personId);
+  context.sql.exec(
+    `UPDATE participants SET person_read_to = MAX(person_read_to, ?)
+     WHERE conversation_id = ? AND person_id = ?`,
+    messages.at(-1)?.number ?? 0,
+    conversationId,
+    actor.personId,
+  );
+  return {
+    ...describeConversation(context, actor, conversation),
+    brief: findApprovedBrief(context, conversationId, actor.personId),
+    messages,
+  };
+}
+
+/**
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {ReturnType<typeof requireConversation>} conversation
+ */
+function describeConversation(context, actor, { id, topic, createdBy, status, participant }) {
+  const [{ unread }] = context.sql
+    .exec(
+      `SELECT COUNT(*) AS unread FROM messages
+       WHERE conversation_id = ? AND sender_id <> ? AND number > ?`,
+      id,
+      actor.personId,
+      participant.personReadTo,
+    )
+    .toArray();
+  return {
+    id,
+    topic,
+    status,
+    isStartedByYou: createdBy === actor.personId,
+    friendNames: listOtherParticipants(context, id, actor.personId).map(({ name }) => name),
+    yourStatus: participant.status,
+    note: participant.note,
+    unreadCount: /** @type {number} */ (unread),
+  };
+}
+
+/**
+ * @param {Context} context
+ * @param {Actor} actor
+ */
+export function listConversations(context, actor) {
+  return context.sql
+    .exec(
+      `SELECT id FROM conversations JOIN participants ON conversation_id = id
+       WHERE person_id = ?1 AND (conversations.status <> 'draft' OR created_by = ?1)
+       ORDER BY created_at DESC LIMIT 100`,
+      actor.personId,
+    )
+    .toArray()
+    .map((row) =>
+      describeConversation(context, actor, requireConversation(context, actor, row.id)),
+    );
+}

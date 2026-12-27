@@ -1,0 +1,37 @@
+name = "inter-account-agents"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+# The second flag keeps the sign-in library's look-ups on the public internet.
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+send_metrics = false
+workers_dev = true
+# Preview addresses are public and would run unreviewed versions against live data.
+preview_urls = false
+
+# Friends who check the live code can also read these logs (docs/security.md), so nothing about who
+# visited is saved: only errors, and never the end of an address.
+[observability]
+enabled = true
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "ServerStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ServerStore"]
+
+# Holds sign-ins, as hashes. Wrangler creates it on the first deploy and keeps it after that, so its
+# id doesn't need to be here.
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+
+# A deploy fails while a secret listed here isn't set on the Worker, rather than going live
+# without it. docs/setup.md says what each one is.
+[secrets]
+required = ["HOST_GITHUB_ID", "HOST_NAME", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "SERVER_SECRET"]

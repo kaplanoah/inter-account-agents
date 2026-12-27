@@ -1,0 +1,131 @@
+import { addAlert } from "./alerts.js";
+import { endConversation } from "./conversations.js";
+import { DAY_MS, LIMITS } from "./limits.js";
+import { recordInLog } from "./log.js";
+
+/** @typedef {import("./log.js").Context} Context */
+
+/**
+ * Applies everything that happens because time passed: briefs and turns end, and old data goes.
+ * @param {Context} context
+ */
+export function tidyUp(context) {
+  endOldBriefs(context);
+  endOldTurns(context);
+  endOldConversations(context);
+  deleteOldData(context);
+}
+
+/** @param {Context} context */
+function endOldBriefs(context) {
+  const { sql, now } = context;
+  const ended = sql
+    .exec(
+      `UPDATE briefs SET status = 'ended' WHERE status = 'approved' AND ends_at <= ?
+       RETURNING id, person_id, conversation_id`,
+      now,
+    )
+    .toArray();
+  for (const brief of ended) {
+    addAlert(context, brief.person_id, "limit");
+    recordInLog(context, { personId: brief.person_id, via: "server" }, "end_brief", {
+      conversationId: brief.conversation_id,
+      briefId: brief.id,
+    });
+  }
+  // A conversation nobody has renewed in time is over.
+  const abandoned = sql
+    .exec(
+      `SELECT id FROM conversations WHERE status IN ('invited', 'open', 'closing') AND NOT EXISTS (
+         SELECT 1 FROM briefs WHERE conversation_id = conversations.id
+           AND (briefs.status IN ('approved', 'proposed')
+             OR (briefs.status = 'ended' AND ends_at > ?)))`,
+      now - LIMITS.renewalGraceMs,
+    )
+    .toArray();
+  for (const { id } of abandoned) endConversation(context, id);
+}
+
+/** @param {Context} context */
+function endOldTurns(context) {
+  const { sql, now } = context;
+  const expired = sql
+    .exec(
+      "DELETE FROM turns WHERE expires_at <= ? RETURNING person_id, conversation_id, is_opened",
+      now,
+    )
+    .toArray();
+  for (const turn of expired) {
+    // A session that never opened its turn, or broke off before answering, leaves the friend
+    // waiting, so its owner should know.
+    const [last] = sql
+      .exec(
+        "SELECT sender_id FROM messages WHERE conversation_id = ? ORDER BY number DESC LIMIT 1",
+        turn.conversation_id,
+      )
+      .toArray();
+    if (turn.is_opened === 0 || last?.sender_id !== turn.person_id) {
+      addAlert(context, turn.person_id, "no_answer");
+    }
+  }
+}
+
+/** @param {Context} context */
+function endOldConversations(context) {
+  const closed = context.sql
+    .exec(
+      "SELECT id FROM conversations WHERE status = 'closing' AND closing_at <= ?",
+      context.now - LIMITS.closingMs,
+    )
+    .toArray();
+  for (const { id } of closed) endConversation(context, id);
+}
+
+/** @param {Context} context */
+function deleteOldData({ sql, now }) {
+  sql.exec("DELETE FROM messages WHERE sent_at <= ?", now - LIMITS.messageLifeMs);
+  sql.exec(
+    "DELETE FROM conversations WHERE status = 'ended' AND ended_at <= ?",
+    now - LIMITS.messageLifeMs,
+  );
+  sql.exec(
+    "DELETE FROM briefs WHERE status = 'proposed' AND created_at <= ?",
+    now - LIMITS.proposalLifeMs,
+  );
+  sql.exec(
+    "DELETE FROM briefs WHERE status IN ('replaced', 'declined', 'ended') AND created_at <= ?",
+    now - LIMITS.messageLifeMs,
+  );
+  sql.exec(
+    "DELETE FROM conversations WHERE status = 'draft' AND created_at <= ?",
+    now - LIMITS.proposalLifeMs,
+  );
+  sql.exec("DELETE FROM log WHERE at <= ?", now - LIMITS.logLifeMs);
+  sql.exec("DELETE FROM web_sessions WHERE expires_at <= ?", now);
+  sql.exec("DELETE FROM wakeup_counts WHERE sent_at <= ?", now - LIMITS.deliveryRecordLifeMs);
+  sql.exec(
+    "DELETE FROM wakeups WHERE status = 'sent' AND due_at <= ?",
+    now - LIMITS.deliveryRecordLifeMs,
+  );
+}
+
+/**
+ * When the server next has something to do on its own. At least daily, so old data always goes.
+ * @param {Context} context
+ */
+export function findNextDueTime({ sql, now }) {
+  const [{ due }] = sql
+    .exec(
+      `SELECT MIN(due) AS due FROM (
+         SELECT MIN(due_at) AS due FROM wakeups JOIN people ON people.id = person_id
+           WHERE wakeups.status = 'waiting' AND is_paused = 0
+             AND NOT EXISTS (SELECT 1 FROM settings WHERE name = 'server_paused')
+         UNION ALL SELECT MIN(due_at) FROM alerts
+         UNION ALL SELECT MIN(expires_at) FROM turns
+         UNION ALL SELECT MIN(ends_at) FROM briefs WHERE status = 'approved'
+         UNION ALL SELECT MIN(closing_at) + ? FROM conversations WHERE status = 'closing')`,
+      LIMITS.closingMs,
+    )
+    .toArray();
+  return Math.min(due ?? Infinity, now + DAY_MS);
+}

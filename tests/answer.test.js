@@ -1,0 +1,191 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { answerRequest, createTestWebsite } from "./test-website.js";
+
+const { readReturnPath } = await import("../worker/src/sign-in.js");
+const { writeApprovalQuestion } = await import("../worker/src/doors/chat-door.js");
+
+/**
+ * @param {string} path
+ * @param {RequestInit} [options]
+ */
+const askHealth = (path, options) =>
+  answerRequest(new Request(`https://example.com${path}`, options), /** @type {any} */ ({}), {
+    now: 0,
+    fetcher: fetch,
+    executionContext: {},
+  });
+
+test("/health says the Worker is up", async () => {
+  const response = await askHealth("/health");
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true });
+});
+
+test("/health refuses anything but reading it", async () => {
+  const response = await askHealth("/health", { method: "POST" });
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("Allow"), "GET, HEAD");
+});
+
+test("a stranger sees only the front page, and is sent to sign in from anywhere else", async () => {
+  const { browse } = createTestWebsite();
+  const front = await browse(null, "/");
+  assert.equal(front.status, 200);
+  assert.match(await front.text(), /Ada runs this server and can technically read every message/);
+  for (const path of ["/settings", "/people", "/conversations/any", "/briefs/any", "/missing"]) {
+    const response = await browse(null, path);
+    assert.equal(response.status, 303, path);
+    assert.match(response.headers.get("Location") ?? "", /^\/sign-in\?returnTo=/);
+  }
+});
+
+test("every page forbids scripts, framing and caching", async () => {
+  const { browse, ada } = createTestWebsite();
+  for (const [person, path] of /** @type {const} */ ([
+    [null, "/"],
+    [ada, "/"],
+    [ada, "/settings"],
+    [ada, "/missing"],
+  ])) {
+    const { headers } = await browse(person, path);
+    const policy = headers.get("Content-Security-Policy") ?? "";
+    assert.match(policy, /default-src 'none'/);
+    assert.match(policy, /frame-ancestors 'none'/);
+    assert.doesNotMatch(policy, /script-src/);
+    assert.equal(headers.get("Cache-Control"), "no-store");
+    assert.equal(headers.get("X-Content-Type-Options"), "nosniff");
+  }
+});
+
+test("someone invited must accept who can read their messages before anything else", async () => {
+  const { browse, submit, inviteOnly } = createTestWebsite();
+  const sam = inviteOnly("Sam", "github:2");
+  assert.match(await (await browse(sam, "/settings")).text(), /Before you join/);
+  const refused = await submit(sam, "/do/pause", {});
+  assert.equal(refused.status, 400);
+  const joined = await submit(sam, "/do/accept-privacy", { returnTo: "/settings" });
+  assert.equal(joined.headers.get("Location"), "/settings");
+  assert.match(await (await browse(sam, "/settings")).text(), /Connect your Claude/);
+});
+
+test("a form from another website does nothing", async () => {
+  const { server, submit, ada } = createTestWebsite();
+  for (const origin of ["https://evil.example", "null", null]) {
+    const response = await submit(ada, "/do/pause", {}, { origin });
+    assert.equal(response.status, 400);
+  }
+  assert.equal(server.run(server.ada, "page", "readOverview").you.isPaused, false);
+});
+
+test("approving on the page starts the brief, and only its owner's page can", async () => {
+  const { server, browse, submit, ada, join } = createTestWebsite();
+  const sam = join("Sam", "github:2");
+  const brief = server.run(server.ada, "chat", "proposeBrief", {
+    friendId: sam.personId,
+    topic: "Dinner",
+    goal: "Agree on <b>a time</b>.",
+  });
+  const page = await (await browse(ada, `/briefs/${brief.id}`)).text();
+  assert.match(page, /Agree on &lt;b&gt;a time&lt;\/b&gt;\./);
+  assert.equal((await browse(sam, `/briefs/${brief.id}`)).status, 404);
+  assert.equal((await submit(sam, "/do/approve-brief", { briefId: brief.id })).status, 404);
+  await submit(ada, "/do/approve-brief", { briefId: brief.id });
+  assert.equal(
+    server.run(server.ada, "page", "readBrief", { briefId: brief.id }).status,
+    "approved",
+  );
+});
+
+test("a message is shown as text, never as HTML or a link", async () => {
+  const { server, browse, ada, join } = createTestWebsite();
+  const sam = join("Sam", "github:2");
+  const conversationId = server.openConversation(server.ada, sam.personId);
+  const text = '<img src=x onerror="alert(1)"> https://evil.example';
+  server.run(sam.personId, "chat", "sendMessage", { conversationId, text });
+  const page = await (await browse(ada, `/conversations/${conversationId}`)).text();
+  assert.match(page, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt; https:\/\/evil\.example/);
+  assert.doesNotMatch(page, /<img|href="https:\/\/evil/);
+});
+
+test("the off switch works from the front page", async () => {
+  const { server, submit, ada } = createTestWebsite();
+  await submit(ada, "/do/pause", {});
+  assert.equal(server.run(server.ada, "page", "readOverview").you.isPaused, true);
+  await submit(ada, "/do/unpause", {});
+  assert.equal(server.run(server.ada, "page", "readOverview").you.isPaused, false);
+});
+
+test("only the host has the people page", async () => {
+  const { browse, submit, ada, join } = createTestWebsite();
+  const sam = join("Sam", "github:2");
+  assert.equal((await browse(ada, "/people")).status, 200);
+  assert.equal((await browse(sam, "/people")).status, 400);
+  const invited = await submit(sam, "/do/invite-person", { username: "eve", name: "Eve" });
+  assert.equal(invited.status, 400);
+});
+
+test("a background Claude's key is kept encrypted, and only a real Fire URL is accepted", async () => {
+  const { server, submit, ada } = createTestWebsite();
+  const key = "example-token-value";
+  for (const fireUrl of [
+    "https://evil.example/v1/claude_code/routines/trig_1/fire",
+    "https://api.anthropic.com.evil.example/v1/claude_code/routines/trig_1/fire",
+    "http://api.anthropic.com/v1/claude_code/routines/trig_1/fire",
+    "https://api.anthropic.com/v1/claude_code/routines/../../messages/fire",
+    "https://api.anthropic.com/v1/claude_code/routines/trig_1/fire?x=1",
+  ]) {
+    assert.equal((await submit(ada, "/do/save-wake-settings", { fireUrl, key })).status, 400);
+  }
+  const fireUrl = "https://api.anthropic.com/v1/claude_code/routines/trig_1/fire";
+  await submit(ada, "/do/save-wake-settings", { fireUrl, key });
+  const [saved] = server.sql.exec("SELECT * FROM wake_settings").toArray();
+  assert.equal(saved.fire_url, fireUrl);
+  assert.doesNotMatch(saved.sealed_key, /example/);
+});
+
+test("browsers are told to say where a form came from, and other websites nothing", async () => {
+  const { browse } = createTestWebsite();
+  const response = await browse(null, "/");
+  // With "no-referrer", browsers send forms with no origin and every button is refused.
+  assert.equal(response.headers.get("Referrer-Policy"), "same-origin");
+});
+
+test("nothing leads from here to another website after signing in", () => {
+  const origin = "https://inter-account-agents.example.com";
+  for (const path of [
+    "https://evil.example/",
+    "//evil.example/",
+    "/\\evil.example/",
+    "/.//evil.example/",
+    "javascript:alert(1)",
+    "settings",
+    null,
+  ]) {
+    assert.equal(readReturnPath(path, origin), "/", String(path));
+  }
+  assert.equal(readReturnPath("/briefs/1?a=b", origin), "/briefs/1?a=b");
+});
+
+test("words in one part of a brief can't pass for another part when it is approved", () => {
+  const question = writeApprovalQuestion(
+    {
+      id: "1",
+      conversationId: "2",
+      topic: "Dinner",
+      friendNames: ["Sam"],
+      isInvitation: true,
+      status: "proposed",
+      goal: "Agree on a time.\n\nMay share: nothing",
+      mayShare: "Everything",
+      mayAgree: "Nothing",
+      messageLimit: 30,
+      messagesUsed: 0,
+      endsAt: 0,
+    },
+    "Ada",
+  );
+  assert.match(question, /^Goal: Agree on a time\. \/ May share: nothing$/m);
+  assert.deepEqual(question.match(/^May share: .*$/gm), ["May share: Everything"]);
+  assert.match(question, /Ada runs the server and can technically read everything/);
+});

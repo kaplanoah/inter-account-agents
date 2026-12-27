@@ -1,0 +1,41 @@
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+export const DAY_MS = 24 * HOUR_MS;
+
+/** Every limit the server enforces. Change one here and every door follows it. */
+export const LIMITS = {
+  messageLength: 4000,
+  topicLength: 120,
+  briefPartLength: 1000,
+  noteLength: 2000,
+  nameLength: 40,
+  defaultMessagesPerBrief: 30,
+  maxMessagesPerBrief: 100,
+  defaultBriefDays: 7,
+  maxBriefDays: 30,
+  // Drafts and unfinished conversations one person may have open.
+  maxOpenConversationsPerPerson: 20,
+  wakeupsPerPersonPerDay: 60,
+  maxWakeupAttempts: 5,
+  maxAlertAttempts: 5,
+  // A wake-up attempt that never reported back is tried again after this long.
+  deliveryLeaseMs: 2 * MINUTE_MS,
+  // How long a woken Claude has to start, and then to finish.
+  turnStartMs: 15 * MINUTE_MS,
+  turnLengthMs: 30 * MINUTE_MS,
+  // How long an open turn may be silent before a new message wakes a fresh session instead.
+  turnSilenceMs: 3 * MINUTE_MS,
+  maxEmptyWaitsPerTurn: 4,
+  // The same text sent again this soon is a retry, not a second message.
+  repeatedMessageMs: MINUTE_MS,
+  messagesPerRead: 100,
+  // How long the other side has to write its report once one side is done.
+  closingMs: DAY_MS,
+  // How long after its last brief ends a conversation can still be renewed.
+  renewalGraceMs: 3 * DAY_MS,
+  proposalLifeMs: 7 * DAY_MS,
+  messageLifeMs: 90 * DAY_MS,
+  logLifeMs: 365 * DAY_MS,
+  deliveryRecordLifeMs: 2 * DAY_MS,
+  webSessionMs: 7 * DAY_MS,
+};

@@ -1,0 +1,94 @@
+import "./workers-module.js";
+import { SESSION_COOKIE } from "../worker/src/cookies.js";
+import { acceptPrivacy, findPersonBySignIn, readHostName } from "../worker/src/core/people.js";
+import { endWebSession, findWebSession, startWebSession } from "../worker/src/core/web-sessions.js";
+import { runOperation } from "../worker/src/operations.js";
+import { createTestServer } from "./test-server.js";
+
+export const { answerRequest } = await import("../worker/src/answer.js");
+
+const ORIGIN = "https://inter-account-agents.example.com";
+
+/** @typedef {{ personId: string, token: string }} Browser */
+
+/** The website in front of a test server's core, with signed-in browsers to visit it. */
+export function createTestWebsite() {
+  const server = createTestServer();
+  const { context } = server;
+  /** @type {import("../worker/src/env.js").Store} */
+  const store = {
+    runOperation: async (actor, name, input) =>
+      /** @type {Function} */ (runOperation)(context, actor, name, input),
+    waitForMessages: async () => ({
+      isAllowed: true,
+      value: { messages: [], canWaitAgain: false },
+    }),
+    findPersonBySignIn: async (signInId) => findPersonBySignIn(context, signInId),
+    acceptPrivacy: async (personId) => acceptPrivacy(context, { personId, via: "page" }),
+    startWebSession: async (personId) => startWebSession(context, personId),
+    findWebSession: async (token) => findWebSession(context, token),
+    endWebSession: async (token) => endWebSession(context, token),
+    readHostName: async () => readHostName(context),
+  };
+  /** @type {import("../worker/src/env.js").Env} */
+  const env = {
+    STORE: { getByName: () => store },
+    OAUTH_KV: {},
+    HOST_GITHUB_ID: "1",
+    HOST_NAME: "Ada",
+    GITHUB_CLIENT_ID: "client",
+    GITHUB_CLIENT_SECRET: "x".repeat(20),
+    SERVER_SECRET: "x".repeat(32),
+  };
+
+  /**
+   * @param {Browser | null} browser
+   * @param {string} path
+   * @param {RequestInit & { headers?: Record<string, string> }} [options]
+   */
+  const visit = (browser, path, { headers = {}, ...options } = {}) =>
+    answerRequest(
+      new Request(ORIGIN + path, {
+        ...options,
+        headers: {
+          ...headers,
+          ...(browser && { Cookie: `other=1; ${SESSION_COOKIE}=${browser.token}` }),
+        },
+      }),
+      env,
+      { now: context.now, fetcher: refuseNetwork, executionContext: {} },
+    );
+
+  /** @param {string} personId @returns {Browser} */
+  const signIn = (personId) => ({ personId, token: startWebSession(context, personId) });
+
+  return {
+    server,
+    env,
+    ada: signIn(server.ada),
+    /** @param {string} name @param {string} signInId */
+    join: (name, signInId) => signIn(server.invite(name, signInId)),
+    /** @param {string} name @param {string} signInId */
+    inviteOnly: (name, signInId) => {
+      server.run(server.ada, "page", "invitePerson", { name, signInId });
+      return signIn(findPersonBySignIn(context, signInId)?.id ?? "");
+    },
+    /** @param {Browser | null} browser @param {string} path */
+    browse: (browser, path) => visit(browser, path),
+    /**
+     * @param {Browser} browser
+     * @param {string} path
+     * @param {Record<string, string>} fields
+     * @param {{ origin?: string | null }} [options]
+     */
+    submit: (browser, path, fields, { origin = ORIGIN } = {}) =>
+      visit(browser, path, {
+        method: "POST",
+        body: new URLSearchParams(fields),
+        headers: origin === null ? {} : { Origin: origin },
+      }),
+  };
+}
+
+/** @type {typeof fetch} */
+const refuseNetwork = () => Promise.reject(new Error("Tests never reach the network."));

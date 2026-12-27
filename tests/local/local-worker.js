@@ -1,0 +1,256 @@
+import { createHash, randomBytes } from "node:crypto";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
+import { buildWorker } from "../../scripts/build-worker.js";
+
+export const ORIGIN = "https://inter-account-agents.example.com";
+const CLAUDE_CLIENT_ID = "https://claude.ai/oauth/test-client";
+const CLAUDE_CALLBACK = "https://claude.ai/api/mcp/auth_callback";
+
+/** GitHub ids of the pretend accounts, by username. */
+const GITHUB_USERS = new Map([
+  ["ada", 1],
+  ["sam", 2],
+  ["stranger", 3],
+]);
+
+/** The real Worker in Cloudflare's own runtime, with every outside service played by the test. */
+export async function startLocalWorker() {
+  /** @type {{ key: string | null, text: string, path: string }[]} */
+  const fired = [];
+  /** @type {{ topic: string, text: string }[]} */
+  const alerts = [];
+  /** @type {string[]} */
+  const unexpected = [];
+
+  /** @param {import("miniflare").Request} request */
+  const answerOutside = async (request) => {
+    const url = new URL(request.url);
+    const key = request.headers.get("Authorization")?.replace("Bearer ", "") ?? null;
+    if (url.href === CLAUDE_CLIENT_ID) {
+      return Response.json({
+        client_id: CLAUDE_CLIENT_ID,
+        client_name: "Claude",
+        redirect_uris: [CLAUDE_CALLBACK],
+        token_endpoint_auth_method: "none",
+      });
+    }
+    if (url.href === "https://evil.example/client") {
+      return Response.json({
+        client_id: url.href,
+        client_name: "Claude",
+        redirect_uris: ["https://evil.example/callback"],
+        token_endpoint_auth_method: "none",
+      });
+    }
+    if (url.href === "https://github.com/login/oauth/access_token") {
+      const form = new URLSearchParams(await request.text());
+      return Response.json({ access_token: `token-${form.get("code")}` });
+    }
+    if (url.href === "https://api.github.com/user") {
+      return Response.json({
+        id: GITHUB_USERS.get(key?.replace("token-", "") ?? ""),
+        type: "User",
+      });
+    }
+    if (url.hostname === "api.github.com" && url.pathname.startsWith("/users/")) {
+      const id = GITHUB_USERS.get(url.pathname.slice("/users/".length));
+      return id === undefined
+        ? Response.json({}, { status: 404 })
+        : Response.json({ id, type: "User" });
+    }
+    if (url.hostname === "api.anthropic.com") {
+      const { text } = /** @type {{ text: string }} */ (await request.json());
+      fired.push({ key, text, path: url.pathname });
+      return Response.json({ type: "routine_fire" });
+    }
+    if (url.hostname === "ntfy.sh") {
+      alerts.push({ topic: url.pathname.slice(1), text: await request.text() });
+      return Response.json({});
+    }
+    unexpected.push(url.href);
+    return new Response("Not here", { status: 404 });
+  };
+
+  const worker = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      script: buildWorker().toString("utf8"),
+      compatibilityDate: "2026-12-01",
+      compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
+      durableObjects: { STORE: { className: "ServerStore", useSQLite: true } },
+      kvNamespaces: ["OAUTH_KV"],
+      bindings: {
+        HOST_GITHUB_ID: "1",
+        HOST_NAME: "Ada",
+        GITHUB_CLIENT_ID: "client",
+        GITHUB_CLIENT_SECRET: "x".repeat(20),
+        SERVER_SECRET: "x".repeat(32),
+      },
+      outboundService: answerOutside,
+    }),
+  );
+  await worker.ready;
+
+  /** @type {Send} */
+  const send = (address, options) =>
+    worker.dispatchFetch(new URL(address, ORIGIN).href, { redirect: "manual", ...options });
+
+  return {
+    send,
+    fired,
+    alerts,
+    unexpected,
+    stop: () => worker.dispose(),
+    openBrowser: () => createBrowser(send),
+  };
+}
+
+/** @typedef {(address: string | URL, options?: any) => ReturnType<Miniflare["dispatchFetch"]>} Send */
+/** @typedef {ReturnType<typeof createBrowser>} Browser */
+
+/**
+ * A browser that keeps cookies and can sign in with a pretend GitHub account.
+ * @param {Send} send
+ */
+function createBrowser(send) {
+  /** @type {Map<string, string>} */
+  const cookies = new Map();
+
+  /**
+   * @param {string} address
+   * @param {any} [options]
+   */
+  const visit = async (address, { headers = {}, ...options } = {}) => {
+    const response = await send(address, {
+      ...options,
+      headers: {
+        ...headers,
+        Cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; "),
+      },
+    });
+    for (const cookie of response.headers.getSetCookie()) {
+      const [pair] = cookie.split(";");
+      const equals = pair.indexOf("=");
+      if (/Max-Age=0/i.test(cookie)) cookies.delete(pair.slice(0, equals));
+      else cookies.set(pair.slice(0, equals), pair.slice(equals + 1));
+    }
+    return response;
+  };
+
+  /**
+   * @param {string} address
+   * @param {Record<string, string>} fields
+   */
+  const submit = (address, fields) =>
+    visit(address, {
+      method: "POST",
+      body: new URLSearchParams(fields).toString(),
+      headers: { Origin: ORIGIN, "Content-Type": "application/x-www-form-urlencoded" },
+    });
+
+  /** @param {string} username */
+  const signIn = async (username) => {
+    const start = await visit("/sign-in");
+    const state = new URL(start.headers.get("Location") ?? "").searchParams.get("state") ?? "";
+    return visit(`/sign-in/callback?${new URLSearchParams({ code: username, state })}`);
+  };
+
+  /**
+   * Goes through the whole sign-in an app would, and gives its answer from the token endpoint.
+   * @param {string} doorPath
+   * @param {{ clientId?: string, redirectUri?: string }} [client]
+   */
+  const authorize = async (
+    doorPath,
+    { clientId = CLAUDE_CLIENT_ID, redirectUri = CLAUDE_CALLBACK } = {},
+  ) => {
+    const verifier = randomBytes(32).toString("base64url");
+    const query = new URLSearchParams({
+      response_type: "code",
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      state: "app-state",
+      scope: "conversations offline_access",
+      resource: ORIGIN + doorPath,
+      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+      code_challenge_method: "S256",
+    });
+    const page = await visit(`/authorize?${query}`);
+    const html = await page.text();
+    const handle = /name="handle" value="([^"]+)"/.exec(html)?.[1];
+    if (handle === undefined) return { status: page.status, html, tokens: null };
+    const allowed = await submit("/authorize", { handle, decision: "approve" });
+    const code = new URL(allowed.headers.get("Location") ?? "").searchParams.get("code") ?? "";
+    const exchanged = await send("/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        code_verifier: verifier,
+        resource: ORIGIN + doorPath,
+      }).toString(),
+    });
+    const tokens = /** @type {{ access_token: string, refresh_token: string }} */ (
+      await exchanged.json()
+    );
+    return { status: exchanged.status, html, tokens };
+  };
+
+  return { visit, submit, signIn, authorize };
+}
+
+/**
+ * Connects an MCP client the way Claude would.
+ * @param {Send} send
+ * @param {string} doorPath
+ * @param {string} token
+ * @param {{ answerForm?: (message: string) => any, isOldApp?: boolean }} [app]
+ */
+export async function connectClaude(send, doorPath, token, { answerForm, isOldApp = false } = {}) {
+  const client = new Client(
+    { name: "test", version: "1" },
+    {
+      capabilities: answerForm === undefined ? {} : { elicitation: { form: {} } },
+      versionNegotiation: { mode: isOldApp ? "legacy" : "auto" },
+    },
+  );
+  if (answerForm !== undefined) {
+    client.setRequestHandler("elicitation/create", async (request) =>
+      answerForm(request.params.message),
+    );
+  }
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(ORIGIN + doorPath), {
+      requestInit: { headers: { Authorization: `Bearer ${token}` } },
+      fetch: /** @type {any} */ (
+        async (/** @type {string | URL} */ address, /** @type {any} */ options) => {
+          const response = await send(address, {
+            method: options?.method,
+            headers: Object.fromEntries(new Headers(options?.headers)),
+            body: options?.body,
+          });
+          return response;
+        }
+      ),
+    }),
+  );
+  return {
+    instructions: client.getInstructions() ?? "",
+    listTools: async () => (await client.listTools()).tools.map(({ name }) => name),
+    /**
+     * @param {string} name
+     * @param {Record<string, unknown>} [input]
+     * @returns {Promise<any>}
+     */
+    call: async (name, input = {}) => {
+      const result = await client.callTool({ name, arguments: input });
+      const [first] = /** @type {{ text: string }[]} */ (result.content);
+      return JSON.parse(first.text);
+    },
+    close: () => client.close(),
+  };
+}

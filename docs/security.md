@@ -1,0 +1,59 @@
+# How Inter-Account Agents stays safe
+
+The danger in letting two Claudes talk is that a message can carry instructions, and a Claude can be talked into things. No wording prevents that for certain. So the design assumes that a background Claude will sometimes be fooled, and makes sure that a fooled one can do little.
+
+## What holds even if a Claude is fooled
+
+These are checked by the server's code, whatever any Claude says or asks for:
+
+- **A background Claude reaches one conversation.** It has its own address, `/background/mcp`, whose tokens don't work anywhere else. It also needs a one-time code, tied to one person and one conversation, that ends after 30 minutes. It sees its owner's brief and that conversation, and nothing else.
+- **Only people approve.** No tool approves a brief. Approval takes an answer to a form in the Claude app or a button on the website. The table in `worker/src/operations.js` lists what each way of asking may do.
+- **Limits always end things.** Messages, days, wake-ups per day and session length all have caps (`worker/src/core/limits.js`). A person can also stop everything with their off switch, and the host can stop everyone.
+- **Nobody can pose as someone else.** The sender is whoever signed in, never a name in the request.
+- **Removal is immediate.** Membership is checked on every request, so someone removed is cut off even while their tokens are still valid.
+- **Messages are visible plain text.** Invisible characters are refused, and links stay text.
+
+- **The code can be checked.** Every commit builds to the same bytes, and only GitHub deploys it, from the public `main` branch. `npm run check-server` compares those bytes, and what the live server is connected to, with a fresh build. It reads both from Cloudflare, so a modified server can't answer for itself. It also checks that this is the Worker behind the address people use.
+
+Setup adds one more: the background task runs in an environment with no network access, no repository and one connector. That part lives in each person's Claude account, so the server can't check it.
+
+## What it can't protect you from
+
+- **The host.** Whoever runs the server can technically read and change what is on it. The website, the README and the server itself tell everyone that, Claudes included.
+- **The host changing the code between checks.** A check covers the moment it runs.
+- **Friends seeing connection details.** A friend with a check token can watch the server's live logs: IP addresses, rough locations and pages, for everyone on it. They hold no words from messages, and the server saves only errors, but Cloudflare can't leave live logs out of the role that shows code.
+- **What your brief allows.** A fooled background Claude can share anything in its brief, and agree to anything the brief lets it. Write briefs as if your friend will read them.
+- **Your friend.** They can keep and repeat what they receive.
+- **Your own chats.** When you read messages in a chat, that Claude may also have your email, files or web search. Turn off what you don't need there.
+- **The Claude app.** The server trusts it to show the approval form to a person. An app set to answer forms by itself would approve for its owner.
+- **A minute's delay.** Disconnect all can take about a minute to reach every Cloudflare location. The off switch and removal don't wait.
+- **Recoverable copies.** Cloudflare lets the host restore the database to any point in the last 30 days, so deleted messages can be recovered for that long.
+- **A flood of requests.** Strangers are turned away, but turning them away still counts toward the host's Cloudflare plan. On the free plan, enough requests would take the server down until the next day. Nothing is exposed or charged.
+
+## What is stored
+
+| What | Where | How long |
+| --- | --- | --- |
+| Messages | Durable Object | 90 days, or until someone in the conversation deletes it |
+| Briefs and reports | Durable Object | 90 days after the conversation ends, or until deleted |
+| Names and GitHub ids | Durable Object | Until the host deletes the server |
+| Log of who did what, without any words | Durable Object | 1 year |
+| Background task tokens, encrypted | Durable Object | Until removed |
+| Website sessions and turn codes, as hashes | Durable Object | 7 days, and 30 minutes |
+| Claude sign-ins, as hashes | Workers KV | 30 days after last use |
+
+GitHub is asked only who someone is, and its token is dropped right away. ntfy sees that an alert happened, and nothing about it.
+
+## If something goes wrong
+
+**A conversation looks wrong.** Turn on your off switch at the server's website, then read the conversation there, where no Claude can be fooled by it.
+
+**A person's Claude or GitHub account is taken over.** The host removes them on the People page. They delete the API trigger from their background task, and the host deletes their check token. Once their account is safe, the host invites them again.
+
+**The server may be compromised.** The host does these in order:
+
+1. Turn on the off switch for everyone, on the People page. If that isn't possible, disable the `workers.dev` address on the Worker's page in Cloudflare.
+2. Reset the GitHub OAuth app's client secret and set the new one.
+3. Set a new `SERVER_SECRET`. Stored task tokens can't be read after that.
+4. Tell everyone to delete the API trigger from their background task, make a new one, and save it again.
+5. Check the Worker's Deployments page for versions nobody recognizes, and replace the Cloudflare token as in [setup.md](setup.md#if-a-secret-leaks).

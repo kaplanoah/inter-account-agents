@@ -1,0 +1,144 @@
+import { approveBrief, declineBrief, listProposedBriefs, proposeBrief } from "./core/briefs.js";
+import { readBrief } from "./core/brief-lookup.js";
+import {
+  deleteConversation,
+  listConversations,
+  readConversation,
+  stopConversation,
+} from "./core/conversations.js";
+import { recordInLog } from "./core/log.js";
+import { sendMessage } from "./core/messages.js";
+import { setPaused, setServerPaused } from "./core/off-switch.js";
+import {
+  invitePerson,
+  isServerPaused,
+  listEveryone,
+  listPeople,
+  readHostName,
+  removePerson,
+  requireActivePerson,
+} from "./core/people.js";
+import { RuleError } from "./core/rule-error.js";
+import {
+  countEmptyWait,
+  finishTurn,
+  openTurn,
+  readNewMessages,
+  sendTurnMessage,
+} from "./core/turns.js";
+import {
+  forgetWakeSettings,
+  hasWakeSettings,
+  saveAlertChannel,
+  saveWakeSettings,
+} from "./core/wakeups.js";
+
+/**
+ * @typedef {import("./core/log.js").Context} Context
+ * @typedef {import("./core/log.js").Actor} Actor
+ * @typedef {import("./core/log.js").Via} Via
+ */
+
+/**
+ * What a person or their Claude sees first: who runs the server, who is here, and what is waiting.
+ * @param {Context} context
+ * @param {Actor} actor
+ */
+function readOverview(context, actor) {
+  const person = requireActivePerson(context, actor.personId);
+  const [alerts] = context.sql
+    .exec("SELECT channel FROM alert_settings WHERE person_id = ?", person.id)
+    .toArray();
+  return {
+    you: person,
+    hostName: readHostName(context),
+    people: listPeople(context, actor),
+    proposedBriefs: listProposedBriefs(context, actor),
+    conversations: listConversations(context, actor),
+    isServerPaused: isServerPaused(context),
+    hasBackgroundClaude: hasWakeSettings(context, person.id),
+    alertChannel: /** @type {string | null} */ (alerts?.channel ?? null),
+  };
+}
+
+/**
+ * Everything a door can ask for, and which ways of asking are allowed. This table is what keeps
+ * approvals with people and a background Claude inside its one conversation: a request that comes
+ * any other way is refused before it runs.
+ */
+const OPERATIONS = {
+  readOverview: { via: ["chat", "page"], run: readOverview },
+  proposeBrief: { via: ["chat"], run: proposeBrief },
+  readBrief: { via: ["chat", "form", "page"], run: readBrief },
+  approveBrief: { via: ["form", "page"], run: approveBrief },
+  declineBrief: { via: ["form", "page"], run: declineBrief },
+  readConversation: { via: ["chat", "page"], run: readConversation },
+  sendMessage: { via: ["chat", "page"], run: sendMessage },
+  stopConversation: { via: ["chat", "page"], run: stopConversation },
+  deleteConversation: { via: ["page"], run: deleteConversation },
+  pause: {
+    via: ["chat", "page"],
+    run: (/** @type {Context} */ context, /** @type {Actor} */ actor) =>
+      setPaused(context, actor, { isPaused: true }),
+  },
+  unpause: {
+    via: ["page"],
+    run: (/** @type {Context} */ context, /** @type {Actor} */ actor) =>
+      setPaused(context, actor, { isPaused: false }),
+  },
+  setServerPaused: { via: ["page"], run: setServerPaused },
+  saveWakeSettings: { via: ["page"], run: saveWakeSettings },
+  forgetWakeSettings: { via: ["page"], run: forgetWakeSettings },
+  saveAlertChannel: { via: ["page"], run: saveAlertChannel },
+  listEveryone: { via: ["page"], run: listEveryone },
+  invitePerson: { via: ["page"], run: invitePerson },
+  removePerson: { via: ["page"], run: removePerson },
+  openTurn: { via: ["background"], run: openTurn },
+  sendTurnMessage: { via: ["background"], run: sendTurnMessage },
+  readNewMessages: { via: ["background"], run: readNewMessages },
+  countEmptyWait: { via: ["background"], run: countEmptyWait },
+  finishTurn: { via: ["background"], run: finishTurn },
+};
+
+/**
+ * @typedef {typeof OPERATIONS} Operations
+ * @typedef {keyof Operations} OperationName
+ */
+
+/**
+ * @template {OperationName} Name
+ * @typedef {Parameters<Operations[Name]["run"]> extends [any, any, infer Input] ? [Input] : []} OperationInput
+ */
+
+/**
+ * @template {OperationName} Name
+ * @typedef {{ isAllowed: true, value: ReturnType<Operations[Name]["run"]> } | { isAllowed: false, code: string, message: string }} OperationAnswer
+ */
+
+/**
+ * Runs one operation as a single transaction. A refusal undoes it, is logged, and comes back as
+ * an answer, since errors lose their type on the way out of a Durable Object.
+ * @template {OperationName} Name
+ * @param {Context & { transact: <Value>(run: () => Value) => Value }} context
+ * @param {Actor} actor
+ * @param {Name} name
+ * @param {OperationInput<Name>} input
+ * @returns {OperationAnswer<Name>}
+ */
+export function runOperation(context, actor, name, ...input) {
+  try {
+    const { via, run } = OPERATIONS[name];
+    if (!(/** @type {Via[]} */ (via).includes(actor.via))) {
+      throw new RuleError("not_allowed", "That can't be done from here.");
+    }
+    const value = context.transact(() => {
+      requireActivePerson(context, actor.personId);
+      return /** @type {Function} */ (run)(context, actor, ...input);
+    });
+    return { isAllowed: true, value };
+  } catch (error) {
+    if (!(error instanceof RuleError)) throw error;
+    recordInLog(context, actor, `refused_${name}_${error.code}`);
+    return { isAllowed: false, code: error.code, message: error.message };
+  }
+}

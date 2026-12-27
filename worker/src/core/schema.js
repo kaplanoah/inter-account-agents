@@ -1,0 +1,121 @@
+/**
+ * The storage the core needs: what a SQLite Durable Object gives, and what node:sqlite plays in
+ * the tests.
+ * @typedef {string | number | null} SqlValue
+ * @typedef {Record<string, any>} Row
+ * @typedef {{ exec: (query: string, ...bindings: SqlValue[]) => { toArray: () => Row[] } }} Sql
+ */
+
+const TABLES = [
+  `CREATE TABLE IF NOT EXISTS people (
+    id TEXT PRIMARY KEY,
+    sign_in_id TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    is_host INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL CHECK (status IN ('invited', 'active', 'removed')),
+    is_paused INTEGER NOT NULL DEFAULT 0,
+    invited_at INTEGER NOT NULL,
+    privacy_accepted_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS conversations (
+    id TEXT PRIMARY KEY,
+    topic TEXT NOT NULL,
+    created_by TEXT NOT NULL REFERENCES people (id),
+    created_at INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('draft', 'invited', 'open', 'closing', 'ended')),
+    closing_at INTEGER,
+    ended_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS participants (
+    conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES people (id),
+    status TEXT NOT NULL CHECK (status IN ('invited', 'active', 'needs_owner', 'done')),
+    note TEXT NOT NULL DEFAULT '',
+    person_read_to INTEGER NOT NULL DEFAULT 0,
+    background_read_to INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (conversation_id, person_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS briefs (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES people (id),
+    status TEXT NOT NULL CHECK (status IN ('proposed', 'approved', 'replaced', 'declined', 'ended')),
+    goal TEXT NOT NULL,
+    may_share TEXT NOT NULL,
+    may_agree TEXT NOT NULL,
+    message_limit INTEGER NOT NULL,
+    messages_used INTEGER NOT NULL DEFAULT 0,
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS one_approved_brief
+    ON briefs (conversation_id, person_id) WHERE status = 'approved'`,
+  `CREATE TABLE IF NOT EXISTS messages (
+    number INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+    sender_id TEXT NOT NULL REFERENCES people (id),
+    via TEXT NOT NULL,
+    text TEXT NOT NULL,
+    sent_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS messages_by_conversation ON messages (conversation_id, number)`,
+  `CREATE TABLE IF NOT EXISTS wake_settings (
+    person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,
+    fire_url TEXT NOT NULL,
+    sealed_key TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS alert_settings (
+    person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,
+    channel TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS wakeups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+    status TEXT NOT NULL CHECK (status IN ('waiting', 'sent')),
+    is_for_messages_only INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    due_at INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS one_waiting_wakeup
+    ON wakeups (person_id, conversation_id) WHERE status = 'waiting'`,
+  // Kept apart from wakeups, so deleting a conversation doesn't give its wake-ups back.
+  `CREATE TABLE IF NOT EXISTS wakeup_counts (person_id TEXT NOT NULL, sent_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS turns (
+    code_hash TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+    is_opened INTEGER NOT NULL DEFAULT 0,
+    empty_waits INTEGER NOT NULL DEFAULT 0,
+    last_seen_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    UNIQUE (person_id, conversation_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS alerts (
+    person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    due_at INTEGER NOT NULL,
+    PRIMARY KEY (person_id, kind)
+  )`,
+  `CREATE TABLE IF NOT EXISTS log (
+    number INTEGER PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    person_id TEXT,
+    via TEXT NOT NULL,
+    action TEXT NOT NULL,
+    conversation_id TEXT,
+    brief_id TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS web_sessions (
+    token_hash TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+  )`,
+];
+
+/** @param {Sql} sql */
+export function createTables(sql) {
+  for (const table of TABLES) sql.exec(table);
+}

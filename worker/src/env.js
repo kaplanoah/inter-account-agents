@@ -1,0 +1,62 @@
+import { RuleError } from "./core/rule-error.js";
+
+/**
+ * What the Worker is given: its storage, and the secrets `worker/wrangler.toml` names.
+ * @typedef {object} Env
+ * @property {{ getByName: (name: string) => Store }} STORE
+ * @property {unknown} OAUTH_KV
+ * @property {string} HOST_GITHUB_ID The numeric GitHub id of the person who runs the server.
+ * @property {string} HOST_NAME What that person is called here.
+ * @property {string} GITHUB_CLIENT_ID
+ * @property {string} GITHUB_CLIENT_SECRET
+ * @property {string} SERVER_SECRET Random. Every other key the server uses is derived from it.
+ */
+
+/**
+ * @typedef {import("./core/log.js").Actor} Actor
+ * @typedef {import("./core/people.js").Person} Person
+ */
+
+/**
+ * What the Worker asks of its store, `ServerStore`.
+ * @typedef {object} Store
+ * @property {(actor: Actor, name: import("./operations.js").OperationName, input: any) => Promise<import("./operations.js").OperationAnswer<any>>} runOperation
+ * @property {(actor: Actor, code: string) => Promise<WaitAnswer>} waitForMessages
+ * @property {(signInId: string) => Promise<Person | null>} findPersonBySignIn
+ * @property {(personId: string) => Promise<void>} acceptPrivacy
+ * @property {(personId: string) => Promise<string>} startWebSession
+ * @property {(token: string) => Promise<Person | null>} findWebSession
+ * @property {(token: string) => Promise<void>} endWebSession
+ * @property {() => Promise<string>} readHostName
+ */
+
+/**
+ * What a waiting session hears: something new, or that nothing came.
+ * @typedef {ReturnType<typeof import("./core/turns.js").readNewMessages> | { messages: [], canWaitAgain: boolean }} News
+ * @typedef {{ isAllowed: true, value: News } | { isAllowed: false, code: string, message: string }} WaitAnswer
+ */
+
+/** @param {Env} env */
+export const openStore = (env) => env.STORE.getByName("main");
+
+/**
+ * Runs an operation in the store, throwing its refusal as the `RuleError` it was there.
+ * @template {import("./operations.js").OperationName} Name
+ * @param {Env} env
+ * @param {Actor} actor
+ * @param {Name} name
+ * @param {import("./operations.js").OperationInput<Name>} input
+ * @returns {Promise<ReturnType<import("./operations.js").Operations[Name]["run"]>>}
+ */
+export async function askStore(env, actor, name, ...input) {
+  return readAnswer(await openStore(env).runOperation(actor, name, input[0]));
+}
+
+/**
+ * @template Value
+ * @param {{ isAllowed: true, value: Value } | { isAllowed: false, code: string, message: string }} answer
+ */
+export function readAnswer(answer) {
+  if (!answer.isAllowed) throw new RuleError(answer.code, answer.message);
+  return answer.value;
+}

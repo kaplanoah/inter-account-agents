@@ -11,7 +11,7 @@ import { RuleError, refuseOverConversation } from "./rule-error.js";
 /**
  * @typedef {import("./log.js").Context} Context
  * @typedef {import("./log.js").Actor} Actor
- * @typedef {{ friendId?: string, friendUsername?: string, topic?: string, conversationId?: string, goal: string, mayShare?: string, mayAgree?: string, messageLimit?: number, days?: number }} BriefDraft
+ * @typedef {{ friendId?: string, friendAccount?: { signInId: string, username: string }, topic?: string, conversationId?: string, goal: string, mayShare?: string, mayAgree?: string, messageLimit?: number, days?: number }} BriefDraft
  */
 
 /**
@@ -37,7 +37,7 @@ function checkOpenConversations({ sql }, personId) {
 /**
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ friendId?: string, friendUsername?: string, topic?: string }} input
+ * @param {{ friendId?: string, friendAccount?: { signInId: string, username: string }, topic?: string }} input
  */
 function draftConversation(context, actor, { topic, ...friend }) {
   const friendId = requireFriend(context, actor, friend);

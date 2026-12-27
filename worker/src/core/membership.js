@@ -64,11 +64,16 @@ export function requireConversation(context, actor, conversationId) {
 export function listOtherParticipants({ sql }, conversationId, personId) {
   return sql
     .exec(
-      `SELECT people.id, name FROM participants JOIN people ON people.id = person_id
-       WHERE conversation_id = ? AND person_id <> ? ORDER BY name`,
+      `SELECT people.id, name, username FROM participants JOIN people ON people.id = participants.person_id
+         LEFT JOIN usernames ON usernames.person_id = people.id
+       WHERE conversation_id = ? AND people.id <> ? ORDER BY name`,
       conversationId,
       personId,
     )
     .toArray()
-    .map((row) => ({ id: /** @type {string} */ (row.id), name: /** @type {string} */ (row.name) }));
+    .map((row) => ({
+      id: /** @type {string} */ (row.id),
+      name: /** @type {string} */ (row.name),
+      username: /** @type {string | null} */ (row.username),
+    }));
 }

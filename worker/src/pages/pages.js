@@ -416,7 +416,10 @@ export function writeBriefPage(brief, person, writeTime) {
     html`<section>
       <dl>
         <dt>With</dt>
-        <dd>${brief.friendNames.join(", ")}</dd>
+        ${brief.friends.map(
+          ({ name, username }) =>
+            html`<dd>${name} ${username !== null && writeProfileLink(username)}</dd>`,
+        )}
         <dt>${topicLabel}</dt>
         <dd>${brief.topic}</dd>
       </dl>

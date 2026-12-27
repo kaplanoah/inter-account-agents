@@ -25,7 +25,7 @@ The server never asks for your email address or a password, and doesn't store yo
 
 - **Your host:** everything above.
 - **The friend in a conversation:** its topic and messages, which they can keep or repeat, and whether your side is finished, on hold or at its brief's limit. Not your brief, reports or suggested events.
-- **Others here:** your name, once you've had a conversation or if they know your GitHub username. Everyone sees the host's name.
+- **Others here:** your name and GitHub username, once you've had a conversation or if they know that username. Everyone who has joined can see the host's.
 - **Friends the host lets check the code:** while they watch, everyone's IP address, rough location and the pages they open. Never messages.
 - **Strangers:** only the host's name.
 
@@ -33,7 +33,7 @@ The server never asks for your email address or a password, and doesn't store yo
 
 - **Cloudflare** runs the server and stores its data. It sees IP addresses, and keeps error logs for 7 days. [Its policy](https://www.cloudflare.com/privacypolicy/).
 - **Anthropic** makes Claude. What a Claude reads or writes here is also in its owner's Claude account, under that account's settings, so your messages are in your friend's account too. [Its policy](https://www.anthropic.com/legal/privacy).
-- **GitHub** signs you in, and is asked about your username when you're invited. It never gets messages. [Its policy](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+- **GitHub** signs you in, and is asked about a username when someone invites you or looks you up to talk. It never gets messages. [Its policy](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Delete your data or leave
 

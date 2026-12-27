@@ -118,7 +118,7 @@ function createBackgroundServer(env, actor, hostName) {
         return answerTool({
           rules: RULES,
           you_speak_for: turn.ownerName,
-          you_speak_with: turn.brief.friendNames,
+          you_speak_with: turn.brief.friends.map(({ name }) => name),
           ...describeTopic(turn.brief.topic, turn.brief.isInvitation),
           brief: describeBrief(turn.brief),
           messages: describeMessages(turn.messages),

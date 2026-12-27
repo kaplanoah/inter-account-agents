@@ -19,6 +19,7 @@ import { recordInLog } from "./core/log.js";
 import { sendMessage } from "./core/messages.js";
 import { setPaused, setServerPaused } from "./core/off-switch.js";
 import {
+  countFriendLookup,
   invitePerson,
   isServerPaused,
   listEveryone,
@@ -74,6 +75,7 @@ function readOverview(context, actor) {
  */
 const OPERATIONS = {
   readOverview: { via: ["chat", "page"], run: readOverview },
+  countFriendLookup: { via: ["chat"], run: countFriendLookup },
   proposeBrief: { via: ["chat"], run: proposeBrief },
   readBrief: { via: ["chat", "page"], run: readBrief },
   approveBrief: { via: ["page"], run: approveBrief },

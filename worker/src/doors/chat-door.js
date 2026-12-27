@@ -1,7 +1,10 @@
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { LIMITS } from "../core/limits.js";
+import { refuseUnknownFriend } from "../core/people.js";
+import { RuleError } from "../core/rule-error.js";
 import { askStore, openStore } from "../env.js";
+import { findGitHubAccount } from "../github-sign-in.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
 import { registerActionTools } from "./action-tools.js";
 import { describeSetup, suggestAfterOverview } from "./next-steps.js";
@@ -18,7 +21,7 @@ import {
 
 /**
  * @typedef {import("../env.js").Env} Env
- * @typedef {{ env: Env, personId: string, origin: string, hostName: string }} ChatDoor
+ * @typedef {{ env: Env, personId: string, origin: string, hostName: string, fetcher: typeof fetch }} ChatDoor
  */
 
 /**
@@ -30,14 +33,32 @@ import {
 const askForApproval = (brief, origin) =>
   answerTool({
     approved: false,
-    next: "Only your person can approve this brief, on the website. Show them what it says and give them this link. Once they say they approved it, call check_conversations.",
+    next: "Only your person can approve this brief, on the website. Show them what it says, check that the GitHub username is their friend's, and give them this link. Once they say they approved it, call check_conversations.",
     approval_link: `${origin}/briefs/${brief.id}`,
     brief: {
-      with: brief.friendNames,
+      with: brief.friends.map(({ name, username }) => ({ name, github_username: username })),
       ...describeTopic(brief.topic, brief.isInvitation),
       ...describeBrief(brief),
     },
   });
+
+/**
+ * The GitHub account behind a username as it is today, since a stored one may have changed hands.
+ * A name GitHub doesn't know gets the same answer as someone who isn't here.
+ * @param {ChatDoor} door
+ * @param {string} username
+ */
+async function findFriendAccount({ env, personId, hostName, fetcher }, username) {
+  await askStore(env, { personId, via: "chat" }, "countFriendLookup");
+  try {
+    return await findGitHubAccount(env, username.trim().replace(/^@/, ""), fetcher);
+  } catch (error) {
+    if (error instanceof RuleError && error.code !== "github_failed") {
+      throw refuseUnknownFriend(hostName);
+    }
+    throw error;
+  }
+}
 
 /**
  * What a person's own Claude can do while they are in the chat.
@@ -151,7 +172,10 @@ function createChatServer(door) {
       answerRefusals(async () => {
         const brief = await askStore(env, actor, "proposeBrief", {
           friendId: draft.friend_id,
-          friendUsername: draft.friend_username,
+          friendAccount:
+            draft.friend_username === undefined || draft.conversation_id !== undefined
+              ? undefined
+              : await findFriendAccount(door, draft.friend_username),
           topic: draft.topic,
           conversationId: draft.conversation_id,
           goal: draft.goal,
@@ -275,13 +299,15 @@ function describeConversation(conversation, origin) {
  * @param {Request} request
  * @param {Env} env
  * @param {{ personId: string }} signedIn
+ * @param {typeof fetch} [fetcher]
  */
-export async function answerChatDoor(request, env, { personId }) {
+export async function answerChatDoor(request, env, { personId }, fetcher = fetch) {
   const door = {
     env,
     personId,
     origin: new URL(request.url).origin,
     hostName: await openStore(env).readHostName(),
+    fetcher,
   };
   return createMcpHandler(() => createChatServer(door)).fetch(request);
 }

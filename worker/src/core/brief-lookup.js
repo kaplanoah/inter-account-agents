@@ -4,7 +4,7 @@ import { RuleError } from "./rule-error.js";
 /**
  * @typedef {import("./log.js").Context} Context
  * @typedef {import("./log.js").Actor} Actor
- * @typedef {{ id: string, conversationId: string, topic: string, friendNames: string[], isInvitation: boolean, status: string, goal: string, mayShare: string, mayAgree: string, messageLimit: number, messagesUsed: number, endsAt: number }} Brief
+ * @typedef {{ id: string, conversationId: string, topic: string, friends: { name: string, username: string | null }[], isInvitation: boolean, status: string, goal: string, mayShare: string, mayAgree: string, messageLimit: number, messagesUsed: number, endsAt: number }} Brief
  */
 
 /**
@@ -35,8 +35,8 @@ export function readBrief(context, actor, { briefId }) {
     id: row.id,
     conversationId: row.conversation_id,
     topic: row.topic,
-    friendNames: listOtherParticipants(context, row.conversation_id, actor.personId).map(
-      ({ name }) => name,
+    friends: listOtherParticipants(context, row.conversation_id, actor.personId).map(
+      ({ name, username }) => ({ name, username }),
     ),
     isInvitation: row.created_by !== actor.personId,
     status: row.status,

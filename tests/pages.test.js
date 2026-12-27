@@ -92,30 +92,63 @@ test("the front page's request to Cloudflare asks for the token, and says what t
   ]);
 });
 
-test("the front page gives an agent the same steps, commands and links as /llms.txt", async () => {
+test("the front page and /llms.txt give an agent the same instructions, word for word", async () => {
   const { env, browse } = createTestWebsite();
   env.VERSION.tag = "0123456789ab";
   const front = await (await browse(null, "/")).text();
-  const section = front.slice(front.indexOf("<h3>For agents</h3>"));
-  const text = await (await browse(null, "/llms.txt")).text();
-  const guide = text.slice(text.indexOf("## Steps"));
-  const lines = guide.split("\n").filter((line) => line !== "" && line !== "## Steps");
-  assert.ok(lines.includes("## Ideas for what to share with your account owner"));
-  assert.ok(
-    lines.includes(
-      "       npm run check-server -- https://inter-account-agents.example.com ACCOUNT_ID",
-    ),
+  const section = front.slice(
+    front.indexOf("<h3>For agents</h3>"),
+    front.lastIndexOf("</section>"),
   );
-  assert.match(guide, /\n {7}git checkout 0123456789ab\n/);
-  for (const line of lines) {
-    const words = line
-      .replace(/^(## |- |\d\. | +)/, "")
-      .replaceAll("**", "")
-      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
-    assert.ok(readWords(section).includes(words), words);
+  assert.match(section, /<a href="\/llms\.txt">Read this as plain text<\/a>/);
+  const text = await (await browse(null, "/llms.txt")).text();
+  const guide = text.slice(text.indexOf("## Steps") + "## Steps".length);
+  assert.match(
+    guide,
+    /\n {7}git checkout 0123456789ab\n {7}npm ci\n {7}npm run check-server -- https:\/\/inter-account-agents\.example\.com ACCOUNT_ID\n/,
+  );
+
+  const removeSpaces = (/** @type {string} */ words) => words.replace(/\s+/g, "");
+  const steps = section.slice(section.indexOf("<ol>"));
+  const guideWords = guide
+    .replace(/^(## |- |\d\. )/gm, "")
+    .replaceAll("**", "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  assert.equal(removeSpaces(readWords(steps)), removeSpaces(guideWords));
+  const [, aim] = /<\/p>\s*<p>([^<]+)<\/p>\s*<ol>/.exec(section) ?? [];
+  assert.ok(aim && text.includes(aim), aim);
+  assert.deepEqual(
+    [...steps.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map(([, address, label]) => [
+      label,
+      address,
+    ]),
+    [...guide.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].map(([, label, address]) => [label, address]),
+  );
+});
+
+test("the front page and /llms.txt hide nothing from the person whose agent reads them", async () => {
+  const { browse } = createTestWebsite();
+  const front = await (await browse(null, "/")).text();
+  const text = await (await browse(null, "/llms.txt")).text();
+  for (const content of [front, text]) {
+    // Plain ASCII leaves no room for invisible characters, written out or as codes.
+    assert.match(content, /^[\n\x20-\x7e]*$/);
+    assert.doesNotMatch(content.replaceAll("&#39;", "'"), /&#/);
+    assert.doesNotMatch(content, /<!--/);
   }
-  for (const [, label, address] of guide.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)) {
-    assert.ok(section.includes(`<a href="${address}">${label}</a>`), label);
+  assert.doesNotMatch(
+    front,
+    /display:\s*none|visibility:|opacity:|font-size:\s*0[;\s}]|text-indent:|clip(-path)?:|position:|color:\s*transparent|<(template|noscript|script|details)\b|\shidden[\s>=]/,
+  );
+  const unseenWords = [
+    ...front.matchAll(/\s(?:aria-label|aria-description|title|alt|data-[\w-]+)="([^"]*)"/g),
+  ];
+  assert.deepEqual(
+    unseenWords.map(([, words]) => words),
+    ["Ask the server again", "Ask the server again"],
+  );
+  for (const [, inside] of front.matchAll(/<svg[^>]*aria-hidden="true">([\s\S]*?)<\/svg>/g)) {
+    assert.equal(readWords(inside).trim(), "");
   }
 });
 

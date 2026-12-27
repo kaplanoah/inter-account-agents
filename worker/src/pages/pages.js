@@ -166,6 +166,10 @@ const writeAgentStep = ({ task, commands, done }) =>
 function writeAgentCheck(server) {
   const { aim, steps, ideas } = describeForAgents(server);
   return html`<h3>For agents</h3>
+    <p>
+      <a href="/llms.txt">Read this as plain text</a>, to see exactly what your agent reads. Both
+      have the same instructions.
+    </p>
     <p>${aim}</p>
     <ol>
       ${steps.map(writeAgentStep)}

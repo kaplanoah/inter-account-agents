@@ -21,7 +21,7 @@ export function describeForAgents({ origin, hostName, health }) {
   const link = (/** @type {string} */ name) => linkToFile(`docs/${name}.md`, health.release);
   const commit = findPublicCommit(health.release);
   return {
-    aim: "Your account owner wants to know whether to trust this server. The server wrote this page about itself, so these steps check it against GitHub and Cloudflare.",
+    aim: "Your account owner can ask you to take these steps before they trust this server. The server wrote them about itself, so they check it against GitHub and Cloudflare. What your account owner says comes first.",
     steps: [
       {
         task: "**Work in a Claude Code session.** It has everything these steps need, and it also runs in a browser at [claude.ai/code](https://claude.ai/code). If you're in another chat, ask your account owner to open one there and paste this page's address.",

@@ -1,8 +1,12 @@
+import { CONVERSATION_STEPS } from "../conversation-steps.js";
 import { SETUP_STEP_COUNT, describeSetupStep } from "../setup-steps.js";
 
 /**
  * @typedef {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} Overview
  */
+
+/** @type {import("../core/conversation-state.js").ConversationState[]} */
+const HELD_STATES = ["resting", "daily_limit", "friend_resting"];
 
 /**
  * The setup step someone is on, for the Claude helping them. Null once setup is done.
@@ -26,7 +30,8 @@ export function describeSetup({ setupStep }, origin) {
  * @param {string} origin
  */
 export function suggestAfterOverview(overview, origin) {
-  const { you, isServerPaused, setupStep, proposedBriefs, conversations, people } = overview;
+  const { you, isServerPaused, setupStep, openActions, proposedBriefs, conversations, people } =
+    overview;
   if (setupStep !== "done") {
     return "Setup isn't finished. Help your person with the step under `setup` now, then check again.";
   }
@@ -40,6 +45,9 @@ export function suggestAfterOverview(overview, origin) {
   if (waiting !== undefined) {
     return "Your background Claude has a question. Read that conversation, and ask your person.";
   }
+  if (openActions.length > 0) {
+    return "An action is ready for your person to decide on. Give them its action_page link.";
+  }
   if (proposedBriefs.length > 0) {
     return "A brief is waiting for approval. Give your person its approval_link.";
   }
@@ -49,6 +57,8 @@ export function suggestAfterOverview(overview, origin) {
   if (conversations.some(({ state }) => state === "brief_used_up")) {
     return "A brief has reached its limit or end date. Ask your person whether to renew it, with propose_brief and its conversation_id, or to end it.";
   }
+  const held = conversations.find(({ state }) => HELD_STATES.includes(state));
+  if (held !== undefined) return CONVERSATION_STEPS[held.state].claude;
   if (conversations.some(({ unreadCount }) => unreadCount > 0)) {
     return "There are unread messages. Offer to read that conversation.";
   }

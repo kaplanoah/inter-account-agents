@@ -1,5 +1,4 @@
 import {
-  CLIENT_CAPABILITIES_META_KEY,
   McpServer,
   acceptedContent,
   createMcpHandler,
@@ -12,6 +11,8 @@ import { LIMITS } from "../core/limits.js";
 import { askStore, openStore } from "../env.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
 import { deriveSigningKey } from "../server-keys.js";
+import { registerActionTools } from "./action-tools.js";
+import { approvalAnswer, canShowForms, writePart } from "./forms.js";
 import { describeSetup, suggestAfterOverview } from "./next-steps.js";
 import {
   UNTRUSTED_NOTICE,
@@ -25,20 +26,12 @@ import {
 } from "./tool-answers.js";
 
 const APPROVAL_FORM_SECONDS = 10 * 60;
-const approvalAnswer = z.object({ approve: z.boolean().optional() });
 
 /**
  * @typedef {import("../env.js").Env} Env
- * @typedef {{ briefId: string }} ApprovalState
+ * @typedef {{ briefId?: string, actionId?: string, seenAt?: number }} ApprovalState
  * @typedef {{ env: Env, personId: string, origin: string, hostName: string, forms: import("@modelcontextprotocol/server").RequestStateCodec<ApprovalState> }} ChatDoor
  */
-
-/**
- * One line of the approval question, so words in one part can't pass for another part.
- * @param {string} label
- * @param {string} text
- */
-const writePart = (label, text) => `${label}: ${text.replace(/\s*\n\s*/g, " / ")}`;
 
 /**
  * The exact brief, as its owner is asked to approve it.
@@ -55,14 +48,6 @@ export function writeApprovalQuestion(brief, hostName) {
     `Stops after ${brief.messageLimit} messages, counting both sides, or on ${writeTime(brief.endsAt).slice(0, 16).replace("T", " ")} UTC.`,
     `${hostName} runs the server and can technically read everything on it.`,
   ].join("\n\n");
-}
-
-/** @param {import("@modelcontextprotocol/server").ServerContext} context */
-function canShowForms(context) {
-  const envelope = /** @type {Record<string, any>} */ (context.mcpReq.envelope ?? {});
-  const elicitation = envelope[CLIENT_CAPABILITIES_META_KEY]?.elicitation;
-  // An app that declares neither kind shows forms; one that declares only links doesn't.
-  return elicitation !== undefined && (elicitation.form !== undefined || !elicitation.url);
 }
 
 /**
@@ -148,6 +133,7 @@ function createChatServer(door) {
         "Inter-Account Agents lets your person's Claude talk with a friend's Claude. Your person approves a brief once, and a background Claude then carries the conversation inside it.",
         privacyNotice,
         UNTRUSTED_NOTICE,
+        "When the two sides agree on a calendar event or a reminder, it waits as an action. Your person approves it, and their Claude adds it in a new session that hasn't read the conversation.",
         "Every answer has a `next`. Do it, or tell your person, so they always know their next step.",
         "Before reading a conversation, suggest your person use a chat with web search and other connectors turned off.",
       ].join("\n\n"),
@@ -183,8 +169,13 @@ function createChatServer(door) {
             ...describeTopic(brief.topic, brief.isInvitation),
             approval_link: `${origin}/briefs/${brief.id}`,
           })),
+          actions_ready: overview.openActions.map(({ id, kind, status }) => ({
+            kind,
+            status,
+            action_page: `${origin}/actions/${id}`,
+          })),
           conversations: overview.conversations.map((conversation) =>
-            describeConversation(conversation),
+            describeConversation(conversation, origin),
           ),
         });
       }),
@@ -203,7 +194,11 @@ function createChatServer(door) {
           .optional()
           .describe(`What it is about, in up to ${LIMITS.topicLength} characters.`),
         conversation_id: z.string().optional(),
-        goal: z.string().describe("What your person wants out of it."),
+        goal: z
+          .string()
+          .describe(
+            "What your person wants out of it. To arrange a time, name their time zone, like America/New_York.",
+          ),
         may_share: z.string().optional().describe("What may be told to the friend."),
         may_agree_to: z.string().optional().describe("What may be agreed without asking."),
         message_limit: z
@@ -226,7 +221,7 @@ function createChatServer(door) {
     (draft, context) =>
       answerRefusals(async () => {
         const state = /** @type {ApprovalState | undefined} */ (context.mcpReq.requestState());
-        if (state !== undefined) return finishApproval(door, state.briefId, context);
+        if (state?.briefId !== undefined) return finishApproval(door, state.briefId, context);
         const brief = await askStore(env, actor, "proposeBrief", {
           friendId: draft.friend_id,
           topic: draft.topic,
@@ -256,12 +251,14 @@ function createChatServer(door) {
         return answerTool({
           next: CONVERSATION_STEPS[conversation.state].claude,
           about_untrusted_text: UNTRUSTED_NOTICE,
-          ...describeConversation(conversation),
+          ...describeConversation(conversation, origin),
           your_brief: conversation.brief === null ? null : describeBrief(conversation.brief),
           messages: describeMessages(conversation.messages),
         });
       }),
   );
+
+  registerActionTools(server, door);
 
   server.registerTool(
     "send_message",
@@ -321,8 +318,11 @@ function createChatServer(door) {
   return server;
 }
 
-/** @param {import("../core/conversations.js").ConversationSummary} conversation */
-function describeConversation(conversation) {
+/**
+ * @param {import("../core/conversations.js").ConversationSummary} conversation
+ * @param {string} origin
+ */
+function describeConversation(conversation, origin) {
   return {
     conversation_id: conversation.id,
     with: conversation.friendNames,
@@ -330,6 +330,10 @@ function describeConversation(conversation) {
     status: conversation.status,
     your_side: conversation.yourStatus,
     unread_messages: conversation.unreadCount,
+    ...(conversation.resumesAt !== null && { resumes_at: writeTime(conversation.resumesAt) }),
+    ...(conversation.openActionId !== null && {
+      action_page: `${origin}/actions/${conversation.openActionId}`,
+    }),
     ...(conversation.note === ""
       ? {}
       : { note_from_your_background_claude: { untrusted_text: conversation.note } }),

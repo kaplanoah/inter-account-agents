@@ -61,6 +61,20 @@ const TABLES = [
     sent_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS messages_by_conversation ON messages (conversation_id, number)`,
+  `CREATE TABLE IF NOT EXISTS agreed_actions (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES people (id),
+    status TEXT NOT NULL
+      CHECK (status IN ('proposed', 'approved', 'started', 'done', 'failed', 'declined')),
+    kind TEXT NOT NULL CHECK (kind IN ('calendar_event', 'reminder')),
+    title TEXT NOT NULL,
+    starts_at INTEGER NOT NULL,
+    ends_at INTEGER,
+    time_zone TEXT NOT NULL,
+    place TEXT NOT NULL,
+    changed_at INTEGER NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS wake_settings (
     person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,
     fire_url TEXT NOT NULL,
@@ -79,6 +93,13 @@ const TABLES = [
       CHECK (status IN ('testing', 'works', 'refused', 'unreached', 'unanswered')),
     test_code_hash TEXT,
     changed_at INTEGER NOT NULL
+  )`,
+  // Whose background Claude is being left alone for a while. The row goes once it answers again.
+  `CREATE TABLE IF NOT EXISTS task_holds (
+    person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,
+    reason TEXT NOT NULL CHECK (reason IN ('resting', 'broken')),
+    missed_turns INTEGER NOT NULL,
+    retry_at INTEGER NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS alert_settings (
     person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,

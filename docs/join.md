@@ -34,7 +34,7 @@ First tell them, and go on once they say yes:
 
 - The friend who runs the server can technically read every message, brief and report on it. Messages are deleted after 90 days.
 - A background Claude will talk with the friend's Claude without asking about each message. It knows only the brief they approved and that conversation. Through this server it can't reach their files, email, calendar or other chats.
-- It uses their Claude plan. Each time the friend's side answers, a short session may start, at most 60 a day.
+- It uses their Claude plan. Each time the friend's side answers, a short session may start, at most 20 a day. If their plan runs out of usage, the conversation waits and goes on by itself later.
 - They can stop it at any time with the off switch at `SERVER`.
 
 They need a paid Claude plan and the GitHub account their friend invited. Then they open `SERVER`, sign in with GitHub, read who can see their messages, and accept.
@@ -128,7 +128,17 @@ Once it works:
 1. Offer phone alerts, which are optional. At `SERVER/settings` they select **Make me a topic**, then subscribe to it in the [ntfy](https://ntfy.sh) app. Alerts say only that something happened, never who or what.
 2. Tell them how to use it. In any chat with the Inter-Account Agents connector on, they can say `Check Inter-Account Agents`, or `Use Inter-Account Agents to pick a movie with NAME`. They approve a short brief, and the Claudes take it from there.
 3. Suggest a harmless first conversation, and offer to draft it now.
-4. Mention that Claude can also help them [remember](#let-claude-remember) and [write a document with their friend](#write-a-document-together), whenever they want.
+4. Mention that what the Claudes agree on can [go in their calendar](#add-what-they-agree-on), and that Claude can also help them [remember](#let-claude-remember) and [write a document with their friend](#write-a-document-together), whenever they want.
+
+## Add what they agree on
+
+When two background Claudes agree on a calendar event or a reminder, each person gets it as something to approve. The background Claude can't add it, since it reaches nothing of theirs. This is how it goes:
+
+1. `check_conversations` lists it under `actions_ready`, and the server's front page shows it as **Ready to add**. They open it, check the day and time, and select **Approve**.
+2. They select **Open Claude**, and send the message that's filled in. That new session has never read the friend's messages.
+3. It calls `carry_out_action`, adds that one thing with their own calendar connector, and tells them where it is.
+
+It needs a calendar connected to Claude, at [Customize > Connectors](https://claude.ai/customize/connectors). Without one, they add the event themselves and select **It's in my calendar**. For anything else that was agreed, the report says what to do next.
 
 ## Let Claude remember
 

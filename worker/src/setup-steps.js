@@ -120,7 +120,7 @@ const GUIDES = {
     number: 5,
     title: "Fix the background task",
     instructions: [
-      "The task started, but its Claude never reported back. Paste the message below into a session at claude.ai/code, and Claude checks the task with you.",
+      "The task started, but its Claude never reported back. First check that your Claude plan has usage left, at claude.ai/settings/usage. If it does, paste the message below into a session at claude.ai/code, and Claude checks the task with you.",
       `To check it yourself, open the task at ${TASKS_PAGE}. It needs one connector, Inter-Account Agents background, still connected. Its prompt must be exactly the one in the guide. Its latest run shows what went wrong.`,
       "Then select Test it on the setup page.",
     ],

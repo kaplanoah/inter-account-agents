@@ -121,3 +121,17 @@ export function createTestServer() {
   };
   return server;
 }
+
+/**
+ * Connects everything, and has the background task answer its test.
+ * @param {ReturnType<typeof createTestServer>} server
+ * @param {string} personId
+ */
+export function finishSetup(server, personId) {
+  for (const door of /** @type {const} */ (["chat", "background"])) {
+    server.run(personId, "page", "saveConnection", { door });
+  }
+  server.connectBackground(personId);
+  const { turnCode: code } = server.run(personId, "page", "startTaskTest");
+  server.run(personId, "background", "answerTaskTest", { code });
+}

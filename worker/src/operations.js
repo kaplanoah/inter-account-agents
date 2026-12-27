@@ -1,3 +1,11 @@
+import {
+  approveAction,
+  declineAction,
+  finishAction,
+  listOpenActions,
+  readAction,
+  startAction,
+} from "./core/agreed-actions.js";
 import { approveBrief, declineBrief, listProposedBriefs, proposeBrief } from "./core/briefs.js";
 import { readBrief } from "./core/brief-lookup.js";
 import {
@@ -6,6 +14,7 @@ import {
   readConversation,
   stopConversation,
 } from "./core/conversations.js";
+import { findHold } from "./core/holds.js";
 import { recordInLog } from "./core/log.js";
 import { sendMessage } from "./core/messages.js";
 import { setPaused, setServerPaused } from "./core/off-switch.js";
@@ -56,9 +65,11 @@ function readOverview(context, actor) {
     hostName: readHostName(context),
     people: listPeople(context, actor),
     proposedBriefs: listProposedBriefs(context, actor),
+    openActions: listOpenActions(context, actor),
     conversations: listConversations(context, actor),
     isServerPaused: isServerPaused(context),
     setupStep: findSetupStep(context, person.id),
+    hold: findHold(context, person.id),
     hasBackgroundClaude: hasWakeSettings(context, person.id),
     alertChannel: /** @type {string | null} */ (alerts?.channel ?? null),
   };
@@ -75,6 +86,11 @@ const OPERATIONS = {
   readBrief: { via: ["chat", "form", "page"], run: readBrief },
   approveBrief: { via: ["form", "page"], run: approveBrief },
   declineBrief: { via: ["form", "page"], run: declineBrief },
+  readAction: { via: ["chat", "page"], run: readAction },
+  approveAction: { via: ["form", "page"], run: approveAction },
+  declineAction: { via: ["page"], run: declineAction },
+  startAction: { via: ["chat"], run: startAction },
+  finishAction: { via: ["chat", "page"], run: finishAction },
   readConversation: { via: ["chat", "page"], run: readConversation },
   sendMessage: { via: ["chat", "page"], run: sendMessage },
   stopConversation: { via: ["chat", "page"], run: stopConversation },

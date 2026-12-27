@@ -1,5 +1,6 @@
 import { addAlert } from "./alerts.js";
-import { DAY_MS, LIMITS } from "./limits.js";
+import { countWakeup, endHold, findHold, forgetHold, holdTask } from "./holds.js";
+import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { findPerson, isServerPaused } from "./people.js";
 import { forgetTaskStatus, saveTaskStatus } from "./task-status.js";
@@ -31,6 +32,15 @@ export function readWakeSettings({ sql }, personId) {
 export const hasWakeSettings = (context, personId) => readWakeSettings(context, personId) !== null;
 
 /**
+ * @param {Context} context
+ * @param {string} personId
+ */
+const hasWaitingWakeup = ({ sql }, personId) =>
+  sql
+    .exec("SELECT 1 FROM wakeups WHERE person_id = ? AND status = 'waiting' LIMIT 1", personId)
+    .toArray().length > 0;
+
+/**
  * Queues one wake-up for someone's background Claude. While a session of theirs is still busy with
  * the conversation, it gets the chance to pick the message up before a new one starts.
  * @param {Context} context
@@ -53,8 +63,15 @@ export function queueWakeup(context, personId, conversationId, { isForMessagesOn
       now,
     )
     .toArray();
-  const dueAt =
-    turn === undefined ? now : Math.min(turn.expires_at, turn.last_seen_at + LIMITS.turnSilenceMs);
+  const hold = findHold(context, personId);
+  if (hold?.reason === "daily_limit" && !hasWaitingWakeup(context, personId)) {
+    addAlert(context, personId, "resting");
+  }
+  const dueAt = Math.max(
+    now,
+    hold?.until ?? 0,
+    turn === undefined ? 0 : Math.min(turn.expires_at, turn.last_seen_at + LIMITS.turnSilenceMs),
+  );
   sql.exec(
     `INSERT INTO wakeups (person_id, conversation_id, status, is_for_messages_only, due_at)
      VALUES (?, ?, 'waiting', ?, ?)
@@ -64,7 +81,7 @@ export function queueWakeup(context, personId, conversationId, { isForMessagesOn
     personId,
     conversationId,
     isForMessagesOnly ? 1 : 0,
-    Math.max(now, dueAt),
+    dueAt,
   );
 }
 
@@ -95,32 +112,6 @@ function isStillNeeded({ sql, now }, wakeup) {
 }
 
 /**
- * When someone may next be woken: now, or once their oldest of today's wake-ups is a day old.
- * @param {Context} context
- * @param {string} personId
- */
-export function findNextAllowedWakeup({ sql, now }, personId) {
-  const sentToday = sql
-    .exec(
-      "SELECT sent_at FROM wakeup_counts WHERE person_id = ? AND sent_at > ? ORDER BY sent_at DESC",
-      personId,
-      now - DAY_MS,
-    )
-    .toArray();
-  const oldestCounted = sentToday[LIMITS.wakeupsPerPersonPerDay - 1];
-  return oldestCounted === undefined ? now : oldestCounted.sent_at + DAY_MS;
-}
-
-/**
- * Counts one start toward the daily limit.
- * @param {Context} context
- * @param {string} personId
- */
-export function countWakeup({ sql, now }, personId) {
-  sql.exec("INSERT INTO wakeup_counts (person_id, sent_at) VALUES (?, ?)", personId, now);
-}
-
-/**
  * Takes the wake-ups that are due and gives each a one-time turn code. A claimed wake-up is tried
  * again later unless it is reported sent.
  * @param {Context} context
@@ -145,14 +136,14 @@ export function claimWakeups(context) {
       sql.exec("DELETE FROM wakeups WHERE id = ?", id);
       continue;
     }
-    if (wakeup.attempts >= LIMITS.maxWakeupAttempts) {
-      failWakeup(context, id);
+    const hold = findHold(context, personId);
+    if (hold !== null) {
+      sql.exec("UPDATE wakeups SET due_at = ? WHERE id = ?", hold.until, id);
+      if (hold.reason === "daily_limit") addAlert(context, personId, "resting");
       continue;
     }
-    const allowedAt = findNextAllowedWakeup(context, personId);
-    if (allowedAt > now) {
-      sql.exec("UPDATE wakeups SET due_at = ? WHERE id = ?", allowedAt, id);
-      addAlert(context, personId, "limit");
+    if (wakeup.attempts >= LIMITS.maxWakeupAttempts) {
+      failWakeup(context, id);
       continue;
     }
     sql.exec(
@@ -183,13 +174,16 @@ export function finishWakeup({ sql }, wakeupId) {
 }
 
 /**
- * Gives up on a wake-up that can't work, such as one with a revoked key, and tells its owner.
+ * Puts a wake-up that didn't start off until later. It is never dropped, so the conversation goes
+ * on by itself once the task works again.
  * @param {Context} context
  * @param {number} wakeupId
+ * @param {"resting" | "broken"} reason
+ * @param {number | null} [retryAfterMs]
  */
-export function failWakeup(context, wakeupId) {
+function holdWakeup(context, wakeupId, reason, retryAfterMs) {
   const [wakeup] = context.sql
-    .exec("DELETE FROM wakeups WHERE id = ? RETURNING person_id, conversation_id", wakeupId)
+    .exec("SELECT * FROM wakeups WHERE id = ? AND status = 'waiting'", wakeupId)
     .toArray();
   if (wakeup === undefined) return;
   context.sql.exec(
@@ -197,18 +191,49 @@ export function failWakeup(context, wakeupId) {
     wakeup.person_id,
     wakeup.conversation_id,
   );
-  saveTaskStatus(context, wakeup.person_id, "refused");
-  addAlert(context, wakeup.person_id, "wake_failed");
+  if (reason === "broken") saveTaskStatus(context, wakeup.person_id, "refused");
+  const isNews = holdTask(context, wakeup.person_id, reason, retryAfterMs);
+  context.sql.exec(
+    "UPDATE wakeups SET attempts = 0, due_at = ? WHERE id = ?",
+    findHold(context, wakeup.person_id)?.until ?? context.now,
+    wakeupId,
+  );
+  if (isNews) {
+    addAlert(context, wakeup.person_id, reason === "broken" ? "wake_failed" : "resting");
+  }
 }
 
 /**
- * Postpones a wake-up Claude is too busy for.
+ * Holds a wake-up that can't work, such as one with a revoked key, and tells its owner.
  * @param {Context} context
  * @param {number} wakeupId
- * @param {number} retryAfterMs
  */
-export function postponeWakeup({ sql, now }, wakeupId, retryAfterMs) {
-  sql.exec("UPDATE wakeups SET due_at = ? WHERE id = ?", now + retryAfterMs, wakeupId);
+export const failWakeup = (context, wakeupId) => holdWakeup(context, wakeupId, "broken");
+
+/**
+ * Holds a wake-up that Claude turned away because a limit was reached.
+ * @param {Context} context
+ * @param {number} wakeupId
+ * @param {number | null} retryAfterMs
+ */
+export const postponeWakeup = (context, wakeupId, retryAfterMs) =>
+  holdWakeup(context, wakeupId, "resting", retryAfterMs);
+
+/**
+ * Records that someone's task works, and lets the turns that were waiting for it start.
+ * @param {Context} context
+ * @param {string} personId
+ */
+export function resumeTask(context, personId) {
+  saveTaskStatus(context, personId, "works");
+  if (!endHold(context, personId)) return;
+  context.sql.exec(
+    `UPDATE wakeups SET due_at = ? WHERE status = 'waiting' AND person_id = ? AND NOT EXISTS (
+       SELECT 1 FROM turns WHERE turns.person_id = wakeups.person_id
+         AND turns.conversation_id = wakeups.conversation_id)`,
+    context.now,
+    personId,
+  );
 }
 
 /**
@@ -241,6 +266,7 @@ export function forgetWakeSettings(context, actor) {
     actor.personId,
   );
   forgetTaskStatus(context, actor.personId);
+  forgetHold(context, actor.personId);
   recordInLog(context, actor, "forget_wake_settings");
 }
 

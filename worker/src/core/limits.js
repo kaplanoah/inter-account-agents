@@ -8,6 +8,11 @@ export const LIMITS = {
   topicLength: 120,
   briefPartLength: 1000,
   noteLength: 2000,
+  actionPartLength: 100,
+  maxActionAheadMs: 366 * DAY_MS,
+  maxActionLengthMs: DAY_MS,
+  // How long a yes to an action lasts if nobody's Claude picks it up.
+  actionApprovalMs: DAY_MS,
   nameLength: 40,
   defaultMessagesPerBrief: 30,
   maxMessagesPerBrief: 100,
@@ -15,7 +20,8 @@ export const LIMITS = {
   maxBriefDays: 30,
   // Drafts and unfinished conversations one person may have open.
   maxOpenConversationsPerPerson: 20,
-  wakeupsPerPersonPerDay: 60,
+  // Each one uses the person's Claude plan, so this starts low: one full conversation, and a little room.
+  wakeupsPerPersonPerDay: 20,
   maxWakeupAttempts: 5,
   maxAlertAttempts: 5,
   // A wake-up attempt that never reported back is tried again after this long.
@@ -27,6 +33,8 @@ export const LIMITS = {
   taskTestMs: 5 * MINUTE_MS,
   // How long an open turn may be silent before a new message wakes a fresh session instead.
   turnSilenceMs: 3 * MINUTE_MS,
+  // How long to leave a Claude that stopped answering, after its first miss, its second, and so on.
+  missedTurnRetryMs: [HOUR_MS, 5 * HOUR_MS, DAY_MS],
   maxEmptyWaitsPerTurn: 4,
   // The same text sent again this soon is a retry, not a second message.
   repeatedMessageMs: MINUTE_MS,

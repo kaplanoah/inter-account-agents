@@ -2,7 +2,7 @@ import { LIMITS } from "./limits.js";
 
 /**
  * Why someone is alerted. An alert never carries a name, a topic or any words from a message.
- * @typedef {"invitation" | "message" | "needs_you" | "finished" | "limit" | "wake_failed" | "no_answer"} AlertKind
+ * @typedef {"invitation" | "message" | "needs_you" | "finished" | "limit" | "wake_failed" | "no_answer" | "resting" | "action"} AlertKind
  * @typedef {import("./log.js").Context} Context
  */
 

@@ -30,7 +30,7 @@ class_name = "ServerStore"
 tag = "v1"
 new_sqlite_classes = ["ServerStore"]
 
-# Holds sign-ins, as hashes. Wrangler creates it on the first deploy and keeps it after that, so its
+# Holds sign-ins, as hashes, and each conversation's key, encrypted. Wrangler creates it on the first deploy and keeps it after that, so its
 # id doesn't need to be here.
 [[kv_namespaces]]
 binding = "OAUTH_KV"

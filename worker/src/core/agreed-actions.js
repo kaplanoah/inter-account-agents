@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readContent } from "./content.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { findPerson, isServerPaused } from "./people.js";
@@ -147,24 +148,34 @@ export function proposeAction(context, actor, conversationId, draft) {
 }
 
 /**
+ * @param {import("./schema.js").Row} row
+ * @param {"title" | "place"} column
+ */
+const placeAction = (row, column) => ({
+  conversationId: row.conversation_id,
+  column,
+  ownerId: row.id,
+});
+
+/**
  * @param {Context} context
  * @param {import("./schema.js").Row} row
  * @returns {AgreedAction}
  */
-const readRow = ({ now }, row) => ({
+const readRow = (context, row) => ({
   id: row.id,
   conversationId: row.conversation_id,
   status:
-    row.status === "approved" && row.changed_at + LIMITS.actionApprovalMs <= now
+    row.status === "approved" && row.changed_at + LIMITS.actionApprovalMs <= context.now
       ? "proposed"
       : row.status,
-  isExpired: row.starts_at <= now,
+  isExpired: row.starts_at <= context.now,
   kind: row.kind,
-  title: row.title,
+  title: readContent(context, placeAction(row, "title"), row.title),
   startsAt: row.starts_at,
   endsAt: row.ends_at,
   timeZone: row.time_zone,
-  place: row.place,
+  place: readContent(context, placeAction(row, "place"), row.place),
   changedAt: row.changed_at,
 });
 

@@ -223,6 +223,34 @@ test("two people approve briefs and pass messages by hand", async () => {
   assert.equal(refused.refused, "conversation_over");
 });
 
+test("each conversation has a key outside the database, which goes when it is deleted", async () => {
+  const claude = await connectClaude(worker.send, CHAT, tokens.adaChat);
+  const { friends } = await claude.call("check_conversations");
+  const conversationId = await approveBrief(
+    ada,
+    await claude.call("propose_brief", {
+      friend_id: friends[0].id,
+      topic: "Short-lived",
+      goal: "Be deleted.",
+    }),
+  );
+  assert.ok((await worker.listKeys()).includes(conversationId));
+  await ada.submit("/do/delete-conversation", { conversationId });
+  assert.ok(!(await worker.listKeys()).includes(conversationId));
+});
+
+test("a refused proposal stores no key", async () => {
+  const claude = await connectClaude(worker.send, CHAT, tokens.adaChat);
+  const keys = await worker.listKeys();
+  const refused = await claude.call("propose_brief", {
+    friend_id: "nobody",
+    topic: "Hello",
+    goal: "Talk.",
+  });
+  assert.equal(refused.refused, "unknown_friend");
+  assert.deepEqual(await worker.listKeys(), keys);
+});
+
 test("an app that says yes to everything can't approve a brief for its person", async () => {
   let formCount = 0;
   const claude = await connectClaude(worker.send, CHAT, tokens.adaChat, {

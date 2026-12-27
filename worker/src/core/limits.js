@@ -20,6 +20,8 @@ export const LIMITS = {
   maxBriefDays: 30,
   // Drafts and unfinished conversations one person may have open.
   maxOpenConversationsPerPerson: 20,
+  // Each one stores a key, and Cloudflare allows only so many of those a day for the whole server.
+  newConversationsPerPersonPerDay: 20,
   // Enough to fix a few typing mistakes, and too few to find out who is here.
   friendLookupsPerPersonPerDay: 10,
   // Each one uses the person's Claude plan, so this starts low: one full conversation, and a little room.
@@ -46,6 +48,8 @@ export const LIMITS = {
   renewalGraceMs: 3 * DAY_MS,
   proposalLifeMs: 7 * DAY_MS,
   messageLifeMs: 90 * DAY_MS,
+  // How long to wait before trying again to delete a conversation's key.
+  keyRetryMs: 5 * MINUTE_MS,
   logLifeMs: 90 * DAY_MS,
   deliveryRecordLifeMs: 2 * DAY_MS,
   webSessionMs: 7 * DAY_MS,

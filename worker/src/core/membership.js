@@ -1,3 +1,4 @@
+import { readContent } from "./content.js";
 import { refuseUnknownConversation } from "./rule-error.js";
 
 /**
@@ -11,8 +12,8 @@ import { refuseUnknownConversation } from "./rule-error.js";
  * @param {string} conversationId
  * @param {string} personId
  */
-export function findParticipant({ sql }, conversationId, personId) {
-  const [row] = sql
+export function findParticipant(context, conversationId, personId) {
+  const [row] = context.sql
     .exec(
       "SELECT * FROM participants WHERE conversation_id = ? AND person_id = ?",
       conversationId,
@@ -20,14 +21,22 @@ export function findParticipant({ sql }, conversationId, personId) {
     )
     .toArray();
   if (row === undefined) return null;
+  const place = { conversationId, ownerId: personId };
   return {
     status: /** @type {"invited" | "active" | "needs_owner" | "done"} */ (row.status),
-    note: /** @type {string} */ (row.note),
-    nextStep: /** @type {string} */ (row.next_step),
+    note: readContent(context, { ...place, column: "note" }, row.note),
+    nextStep: readContent(context, { ...place, column: "next_step" }, row.next_step),
     personReadTo: /** @type {number} */ (row.person_read_to),
     backgroundReadTo: /** @type {number} */ (row.background_read_to),
   };
 }
+
+/**
+ * @param {Context} context
+ * @param {import("./schema.js").Row} conversation
+ */
+export const openTopic = (context, { id, created_by: ownerId, topic }) =>
+  readContent(context, { conversationId: id, column: "topic", ownerId }, topic);
 
 /**
  * The conversation, for someone in it. A draft is its writer's alone until they approve it.
@@ -49,7 +58,7 @@ export function requireConversation(context, actor, conversationId) {
   }
   return {
     id: /** @type {string} */ (row.id),
-    topic: /** @type {string} */ (row.topic),
+    topic: openTopic(context, row),
     createdBy: /** @type {string} */ (row.created_by),
     status: /** @type {ConversationStatus} */ (row.status),
     participant,

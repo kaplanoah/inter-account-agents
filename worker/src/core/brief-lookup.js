@@ -1,4 +1,5 @@
-import { listOtherParticipants } from "./membership.js";
+import { readContent } from "./content.js";
+import { listOtherParticipants, openTopic } from "./membership.js";
 import { RuleError } from "./rule-error.js";
 
 /**
@@ -31,18 +32,19 @@ export function readBrief(context, actor, { briefId }) {
       "It may have expired unapproved. Ask Claude to draft it again.",
     );
   }
+  const place = { conversationId: row.conversation_id, ownerId: row.id };
   return {
     id: row.id,
     conversationId: row.conversation_id,
-    topic: row.topic,
+    topic: openTopic(context, { ...row, id: row.conversation_id }),
     friends: listOtherParticipants(context, row.conversation_id, actor.personId).map(
       ({ name, username }) => ({ name, username }),
     ),
     isInvitation: row.created_by !== actor.personId,
     status: row.status,
-    goal: row.goal,
-    mayShare: row.may_share,
-    mayAgree: row.may_agree,
+    goal: readContent(context, { ...place, column: "goal" }, row.goal),
+    mayShare: readContent(context, { ...place, column: "may_share" }, row.may_share),
+    mayAgree: readContent(context, { ...place, column: "may_agree" }, row.may_agree),
     messageLimit: row.message_limit,
     messagesUsed: row.messages_used,
     endsAt: row.ends_at,

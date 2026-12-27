@@ -7,6 +7,7 @@ import { requireConversation } from "./membership.js";
 import { requireFriend } from "./people.js";
 import { checkPlainText, checkWholeNumber } from "./plain-text.js";
 import { RuleError, refuseOverConversation } from "./rule-error.js";
+import { forgetUnusedKey } from "./unused-keys.js";
 
 /**
  * @typedef {import("./log.js").Context} Context
@@ -37,13 +38,91 @@ function checkOpenConversations({ sql }, personId) {
 /**
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ friendId?: string, friendAccount?: { signInId: string, username: string }, topic?: string }} input
+ * @param {BriefDraft} draft
  */
-function draftConversation(context, actor, { topic, ...friend }) {
-  const friendId = requireFriend(context, actor, friend);
+function checkNewConversation(context, actor, { topic, friendId, friendAccount }) {
+  const friend = requireFriend(context, actor, { friendId, friendAccount });
   checkOpenConversations(context, actor.personId);
+  return {
+    friendId: friend,
+    topic: checkPlainText(topic, {
+      name: "topic",
+      maxLength: LIMITS.topicLength,
+      isOneLine: true,
+    }),
+  };
+}
+
+/** @param {BriefDraft} draft */
+function checkBrief(draft) {
+  const part = { maxLength: LIMITS.briefPartLength };
+  return {
+    goal: checkPlainText(draft.goal, { ...part, name: "goal" }),
+    mayShare:
+      checkPlainText(draft.mayShare, {
+        ...part,
+        name: "list of what may be shared",
+        isOptional: true,
+      }) || "Nothing private.",
+    mayAgree:
+      checkPlainText(draft.mayAgree, {
+        ...part,
+        name: "list of what may be agreed",
+        isOptional: true,
+      }) || "Nothing. Bring every commitment back to me.",
+    messageLimit: checkWholeNumber(draft.messageLimit, {
+      name: "message limit",
+      min: 1,
+      max: LIMITS.maxMessagesPerBrief,
+      fallback: LIMITS.defaultMessagesPerBrief,
+    }),
+    days: checkWholeNumber(draft.days, {
+      name: "number of days",
+      min: 1,
+      max: LIMITS.maxBriefDays,
+      fallback: LIMITS.defaultBriefDays,
+    }),
+  };
+}
+
+/**
+ * Counts a conversation that is about to start, before its key is made. Storing a key uses up a
+ * daily allowance that signing in needs too, so nothing refused gets one, and nobody gets many.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {BriefDraft} draft
+ */
+export function countNewConversation(context, actor, draft) {
+  checkNewConversation(context, actor, draft);
+  checkBrief(draft);
   const { sql, now } = context;
-  const id = randomUUID();
+  const [{ count }] = sql
+    .exec(
+      "SELECT COUNT(*) AS count FROM log WHERE person_id = ? AND action = 'start_conversation' AND at > ?",
+      actor.personId,
+      now - DAY_MS,
+    )
+    .toArray();
+  if (count >= LIMITS.newConversationsPerPersonPerDay) {
+    throw new RuleError(
+      "too_many_new_conversations",
+      `You have started ${count} conversations in the last day, which is the limit.`,
+      "Try again tomorrow, or carry on one you already have, with its conversation_id.",
+    );
+  }
+  recordInLog(context, actor, "start_conversation");
+}
+
+/**
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {BriefDraft} draft
+ */
+function draftConversation(context, actor, draft) {
+  const { friendId, topic } = checkNewConversation(context, actor, draft);
+  const { sql, now, newConversationId: id } = context;
+  if (id === undefined) throw new Error("No key was made for the new conversation.");
+  forgetUnusedKey(context, id);
   sql.exec(
     `INSERT INTO conversations (id, topic, created_by, created_at, status)
      VALUES (?, ?, ?, ?, 'draft')`,
@@ -85,7 +164,7 @@ export function proposeBrief(context, actor, draft) {
     conversationId,
     actor.personId,
   );
-  const part = { maxLength: LIMITS.briefPartLength };
+  const { goal, mayShare, mayAgree, messageLimit, days } = checkBrief(draft);
   const id = randomUUID();
   sql.exec(
     `INSERT INTO briefs (id, conversation_id, person_id, status, goal, may_share, may_agree,
@@ -94,31 +173,11 @@ export function proposeBrief(context, actor, draft) {
     id,
     conversationId,
     actor.personId,
-    checkPlainText(draft.goal, { ...part, name: "goal" }),
-    checkPlainText(draft.mayShare, {
-      ...part,
-      name: "list of what may be shared",
-      isOptional: true,
-    }) || "Nothing private.",
-    checkPlainText(draft.mayAgree, {
-      ...part,
-      name: "list of what may be agreed",
-      isOptional: true,
-    }) || "Nothing. Bring every commitment back to me.",
-    checkWholeNumber(draft.messageLimit, {
-      name: "message limit",
-      min: 1,
-      max: LIMITS.maxMessagesPerBrief,
-      fallback: LIMITS.defaultMessagesPerBrief,
-    }),
-    now +
-      DAY_MS *
-        checkWholeNumber(draft.days, {
-          name: "number of days",
-          min: 1,
-          max: LIMITS.maxBriefDays,
-          fallback: LIMITS.defaultBriefDays,
-        }),
+    goal,
+    mayShare,
+    mayAgree,
+    messageLimit,
+    now + days * DAY_MS,
     now,
   );
   recordInLog(context, actor, "propose_brief", { conversationId, briefId: id });

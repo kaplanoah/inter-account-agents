@@ -117,6 +117,14 @@ const TABLES = [
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS one_waiting_wakeup
     ON wakeups (person_id, conversation_id) WHERE status = 'waiting'`,
+  // Conversation keys to delete, which live outside this database. Each waits here until it is gone.
+  `CREATE TABLE IF NOT EXISTS unused_keys (
+    conversation_id TEXT PRIMARY KEY,
+    delete_at INTEGER NOT NULL
+  )`,
+  `CREATE TRIGGER IF NOT EXISTS conversation_deleted AFTER DELETE ON conversations BEGIN
+    INSERT OR REPLACE INTO unused_keys (conversation_id, delete_at) VALUES (OLD.id, 0);
+  END`,
   // Kept apart from wakeups, so deleting a conversation doesn't give its wake-ups back.
   `CREATE TABLE IF NOT EXISTS wakeup_counts (person_id TEXT NOT NULL, sent_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS turns (

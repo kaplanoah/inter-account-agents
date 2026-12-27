@@ -10,12 +10,21 @@ import {
 import { createTables } from "./core/schema.js";
 import { claimWakeups, failWakeup, finishWakeup, postponeWakeup } from "./core/wakeups.js";
 import { endWebSession, findWebSession, startWebSession } from "./core/web-sessions.js";
+import { ConversationKeys } from "./conversation-keys.js";
 import { sendWakeup } from "./delivery.js";
 import { makeGitHubSignInId } from "./github-sign-in.js";
-import { runOperation } from "./operations.js";
+import { deleteUnusedKeys, loadKeys, prepareConversation } from "./key-upkeep.js";
+import { needsKeys, runOperation } from "./operations.js";
 
 // Shorter than the minute after which Claude gives up on a tool call.
 const WAIT_MS = 40_000;
+
+const NO_KEY_ANSWER = {
+  isAllowed: false,
+  code: "no_key",
+  message: "The server couldn't make an encryption key for a new conversation.",
+  next: "Try again in a few minutes. Nothing was saved.",
+};
 
 /**
  * The server's one store, a SQLite Durable Object. It runs one request at a time, so no two can
@@ -25,6 +34,7 @@ const WAIT_MS = 40_000;
 export class ServerStore extends DurableObject {
   /** Sessions waiting for something to happen. @type {Set<() => void>} */
   #waiting = new Set();
+  #keys;
 
   /**
    * @param {import("cloudflare:workers").DurableObjectState} ctx
@@ -32,6 +42,7 @@ export class ServerStore extends DurableObject {
    */
   constructor(ctx, env) {
     super(ctx, env);
+    this.#keys = new ConversationKeys(env.OAUTH_KV, env.SERVER_SECRET);
     ctx.storage.transactionSync(() => {
       createTables(ctx.storage.sql);
       ensureHost(this.#open(), {
@@ -46,8 +57,26 @@ export class ServerStore extends DurableObject {
     return {
       sql: storage.sql,
       now: Date.now(),
+      findKey: this.#keys.find,
       transact: (/** @type {() => any} */ run) => storage.transactionSync(run),
     };
+  }
+
+  // Without its keys the server still answers, so the off switch and deleting always work.
+  async #loadKeys() {
+    try {
+      await loadKeys(this.#open(), this.#keys);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  async #deleteUnusedKeys() {
+    try {
+      await deleteUnusedKeys(this.#open(), this.#keys);
+    } catch (error) {
+      console.error(error);
+    }
   }
 
   async #scheduleAlarm() {
@@ -62,8 +91,22 @@ export class ServerStore extends DurableObject {
    * @param {any} input
    */
   async runOperation(actor, name, input) {
-    const answer = /** @type {Function} */ (runOperation)(this.#open(), actor, name, input);
+    if (needsKeys(name)) await this.#loadKeys();
+    let newConversationId;
+    if (name === "proposeBrief" && input.conversationId === undefined) {
+      const count = runOperation(this.#open(), actor, "countNewConversation", input);
+      if (!count.isAllowed) return count;
+      try {
+        newConversationId = await prepareConversation(this.#open(), this.#keys);
+      } catch (error) {
+        console.error(error);
+        return NO_KEY_ANSWER;
+      }
+    }
+    const context = { ...this.#open(), newConversationId };
+    const answer = /** @type {Function} */ (runOperation)(context, actor, name, input);
     for (const wake of this.#waiting) wake();
+    await this.#deleteUnusedKeys();
     await this.#scheduleAlarm();
     return answer;
   }
@@ -75,6 +118,7 @@ export class ServerStore extends DurableObject {
    * @returns {Promise<import("./env.js").WaitAnswer>}
    */
   async waitForMessages(actor, code) {
+    await this.#loadKeys();
     const deadline = Date.now() + WAIT_MS;
     while (Date.now() < deadline) {
       const answer = runOperation(this.#open(), actor, "readNewMessages", { code });
@@ -110,6 +154,7 @@ export class ServerStore extends DurableObject {
       tidyUp(context);
       return claimWakeups(context);
     });
+    await this.#deleteUnusedKeys();
     await Promise.all(claimedWakeups.map((wakeup) => this.#deliverWakeup(wakeup)));
     await this.#scheduleAlarm();
   }

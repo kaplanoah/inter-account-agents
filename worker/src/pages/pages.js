@@ -30,8 +30,8 @@ const writePrivacyText = (hostName) =>
 
 /** @param {string} hostName */
 const writePrivacyReminder = (hostName) =>
-  html`<p class="muted">
-    ${hostName} runs this server and can read everything on it. More about
+  html`<p>
+    <strong>${hostName} runs this server and can read everything on it.</strong> More about
     <a href="/privacy">privacy</a> and <a href="/security">security</a>.
   </p>`;
 

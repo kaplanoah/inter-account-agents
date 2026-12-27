@@ -28,7 +28,7 @@ export function describeForAgents({ origin, hostName, health }) {
         done: "you can run commands.",
       },
       {
-        task: `**Get a token that lasts one day.** Ask your account owner to get a read-only Cloudflare token and an account ID from ${hostName}, who sends the token through a password manager's sharing link. [The guide](${link("check-server")}) says where your account owner puts the token. It never goes in a chat.`,
+        task: `**Get a token made for this check.** Ask your account owner to get a read-only Cloudflare token and an account ID from ${hostName}. The token arrives as a password manager's sharing link and stops working within two days. [The guide](${link("check-server")}) says where your account owner puts the token. It never goes in a chat.`,
         done: "your account owner says the token is in place, and gives you the account ID.",
       },
       {

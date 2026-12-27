@@ -127,7 +127,7 @@ function writeHumanCheck({ origin, hostName, health }, exchange, writeTime) {
       </li>
       <li>
         <strong>See which version Cloudflare says was deployed.</strong> Cloudflare hosts the
-        server. Ask ${hostName} for a read-only token that lasts one day and an account ID, then
+        server. Ask ${hostName} for an account ID and a read-only token made for this check, then
         paste this into a terminal on Mac or Linux. It asks for both.
         <code class="lines">${colorCommands(writeDeployRequest(origin))}</code>
         ${

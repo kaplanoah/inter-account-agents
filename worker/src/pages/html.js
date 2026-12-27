@@ -29,60 +29,103 @@ function renderValue(value) {
   return String(value).replace(/[&<>"']/g, (character) => ESCAPES[character]);
 }
 
+/**
+ * Where the server gives out the website's font, so that no other company learns who visits. Browsers
+ * keep it for a year, so a changed font needs a new address.
+ */
+export const FONT_PATH = "/figtree.woff2";
+
+const FONT = "Figtree, system-ui, sans-serif";
+
 const STYLE = `
-  :root { color-scheme: light dark; --background: #eff2f7; --card: #ffffff; --text: #17253c; --muted: #4d5b73; --rule: #ced8e8; --border: #73819b; --accent: #2149a5; --on-accent: #ffffff; --tint: #eaf0fc; --danger: #9b242a; }
-  @media (prefers-color-scheme: dark) { :root { --background: #111722; --card: #1a2332; --text: #eaf0fd; --muted: #b5c2da; --rule: #3b4a62; --border: #8596b3; --accent: #a9c3ff; --on-accent: #14213d; --tint: #273955; --danger: #ffaaa9; } }
+  @font-face { font-family: Figtree; src: url("${FONT_PATH}") format("woff2"); font-weight: 300 900; font-display: swap; }
+  :root { color-scheme: light dark; --background: #ffffff; --text: #161616; --muted: #5c5c5c; --rule: #e3e3e3; --border: #858585; --accent: #161616; --on-accent: #ffffff; --tint: #f5f5f5; --danger: #a3262a; }
+  @media (prefers-color-scheme: dark) { :root { --background: #121212; --text: #f2f2f2; --muted: #ababab; --rule: #333333; --border: #8a8a8a; --accent: #f2f2f2; --on-accent: #121212; --tint: #1e1e1e; --danger: #ff9f9c; } }
   *, *::before, *::after { box-sizing: border-box; }
-  body { margin: 0; padding: clamp(1rem, 4vw, 2rem); font: 1rem/1.5 system-ui, sans-serif; color: var(--text); background: var(--background); overflow-wrap: anywhere; }
+  body { margin: 0; padding: 1rem clamp(1.25rem, 5vw, 2.5rem) 3rem; font: 1.0625rem/1.55 ${FONT}; color: var(--text); background: var(--background); overflow-wrap: anywhere; }
   main, nav { max-width: 40rem; margin-inline: auto; }
-  nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin-bottom: 0.5rem; }
-  nav a, nav button { display: inline-flex; align-items: center; min-height: 44px; }
-  h1 { font-size: 1.6rem; line-height: 1.2; }
-  h2 { font-size: 1.15rem; margin: 0 0 0.5rem; }
-  a { color: var(--accent); }
+  main { padding-top: clamp(1.5rem, 6vw, 3.5rem); }
+  nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; font-size: 1rem; }
+  nav a, nav button { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+  nav [aria-current] { font-weight: 600; text-decoration: underline; text-underline-offset: 0.4em; }
+  h1 { margin: 0 0 1rem; font-size: clamp(2rem, 6vw, 2.5rem); line-height: 1.12; letter-spacing: -0.025em; font-weight: 600; text-wrap: balance; }
+  h2 { margin: 0 0 0.75rem; font-size: 1.1875rem; line-height: 1.3; font-weight: 600; }
+  h3 { margin: 2.25rem 0 0.5rem; font-size: 1.0625rem; font-weight: 600; }
+  p { margin: 0 0 0.9rem; }
+  a { color: var(--accent); text-underline-offset: 0.2em; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-  section { margin-top: 1rem; padding: 1rem 1.25rem; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; }
-  section > :first-child { margin-top: 0; }
+  section { padding-block: 2.25rem; border-top: 1px solid var(--rule); }
   section > :last-child { margin-bottom: 0; }
-  dt { color: var(--muted); font-size: 0.875rem; }
-  dd { margin: 0 0 0.75rem; white-space: pre-wrap; }
-  ul.plain { padding: 0; list-style: none; }
-  ul.plain li { padding-block: 0.6rem; border-top: 1px solid var(--rule); }
-  .muted { color: var(--muted); font-size: 0.875rem; }
-  .words { margin: 0.2rem 0 0; white-space: pre-wrap; }
-  .notice { padding: 0.75rem 0.9rem; border-radius: 8px; background: var(--tint); }
-  .problem { border: 2px solid var(--danger); }
-  label { display: block; margin-top: 0.9rem; font-weight: 600; }
-  input, textarea { display: block; width: 100%; min-height: 44px; margin-top: 0.25rem; padding: 0.5rem 0.65rem; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 7px; }
+  h1 + section, section.notice { padding-top: 0.25rem; border-top: 0; }
+  h1 + section > h2:first-child { margin-top: 1rem; }
+  dl { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: 0.85rem 1.5rem; margin: 0 0 1.25rem; }
+  dt { color: var(--muted); font-size: 0.9375rem; line-height: 1.75; }
+  dd { margin: 0; white-space: pre-wrap; }
+  ul.plain { margin: 0; padding: 0; list-style: none; }
+  ul.plain li { padding-block: 0.9rem; border-top: 1px solid var(--rule); }
+  ul.plain li:first-child { padding-top: 0; border-top: 0; }
+  ul.plain li > a:first-child { font-weight: 600; }
+  .lead { color: var(--muted); font-size: 1.125rem; line-height: 1.5; }
+  .muted { color: var(--muted); font-size: 0.9375rem; }
+  .words { margin: 0.2rem 0 0.9rem; white-space: pre-wrap; }
+  li > .words { margin-bottom: 0; }
+  .words + h2 { margin-top: 1.75rem; }
+  p.notice { padding: 0.75rem 0.9rem; border-radius: 6px; background: var(--tint); }
+  .progress { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.4rem; margin-bottom: 0.6rem; }
+  .progress span { height: 4px; border-radius: 2px; background: var(--rule); }
+  .progress .reached { background: var(--accent); }
+  label { display: block; margin-top: 1rem; font-weight: 600; }
+  input, textarea { display: block; width: 100%; min-height: 48px; margin-top: 0.35rem; padding: 0.6rem 0.85rem; font: inherit; font-weight: 400; color: var(--text); background: var(--background); border: 1px solid var(--border); border-radius: 6px; }
   textarea { min-height: 7rem; }
-  code { display: block; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--tint); font: 0.9rem ui-monospace, monospace; user-select: all; }
-  .document h2 { margin-top: 1.75rem; }
+  code { display: block; margin-bottom: 0.9rem; padding: 0.75rem 0.85rem; border-radius: 6px; background: var(--tint); font: 0.875rem/1.55 ui-monospace, monospace; user-select: all; }
+  .document h2 { margin-top: 2.5rem; padding-top: 2.25rem; border-top: 1px solid var(--rule); }
   .document li { margin-block: 0.4rem; }
   .document code { display: inline; padding: 0.1rem 0.3rem; border-radius: 4px; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 0.5rem 0.75rem 0.5rem 0; border-top: 1px solid var(--rule); text-align: left; vertical-align: top; }
+  table { width: 100%; overflow-wrap: break-word; margin-bottom: 0.9rem; border-collapse: collapse; }
+  th, td { padding: 0.6rem 1rem 0.6rem 0; border-top: 1px solid var(--rule); text-align: left; vertical-align: top; }
+  thead th { border-top: 0; }
   form { margin: 0; }
-  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
-  button, .button { min-height: 46px; padding: 0.55rem 1.1rem; border: 1px solid transparent; border-radius: 8px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
-  form > button { margin-top: 1rem; }
-  .actions form > button { margin-top: 0; }
-  .button { display: inline-flex; align-items: center; }
-  button.quiet { background: none; border-color: var(--border); color: var(--accent); }
-  button.danger { background: none; border-color: var(--danger); color: var(--danger); }
-  nav form > button { margin: 0; border: 0; padding: 0; background: none; color: var(--accent); font-weight: 400; text-decoration: underline; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.25rem; }
+  button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0.6rem 1.5rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: var(--on-accent); font: inherit; line-height: 1.3; font-weight: 600; text-decoration: none; cursor: pointer; }
+  label + button { margin-top: 1.25rem; }
+  form + p { margin-top: 1.5rem; }
+  .quiet { background: none; border-color: var(--border); color: var(--accent); }
+  .danger { background: none; border-color: var(--danger); color: var(--danger); }
+  nav form > button { margin: 0; border: 0; padding: 0; background: none; color: var(--accent); font-weight: 400; }
+  .front { padding-top: clamp(2rem, 14vw, 8.5rem); }
+  .front h1 { font-size: clamp(2.375rem, 8vw, 3.25rem); }
+  .front .lead { margin-bottom: 1.5rem; }
+  .front section { margin-top: clamp(2.5rem, 12vw, 6rem); }
+  @media (max-width: 34rem) {
+    nav { gap: 0 1rem; font-size: 0.9375rem; }
+    dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    dd { margin-bottom: 0.85rem; }
+    table { font-size: 0.9375rem; }
+    th, td { padding-right: 0.6rem; }
+  }
 `;
+
+const PAGES = [
+  { name: "Conversations", path: "/" },
+  { name: "Settings", path: "/settings" },
+];
+const HOST_PAGES = [...PAGES, { name: "People", path: "/people" }];
 
 /**
  * @param {string} title
  * @param {SafeHtml} body
  * @param {import("../core/people.js").Person | null} [person] Whoever is signed in and has joined.
+ * @param {{ above?: SafeHtml, isFront?: boolean }} [look] What goes over the title, and whether
+ *   this is the front page, which has a larger one.
  */
-export function writePage(title, body, person = null) {
+export function writePage(title, body, person = null, { above, isFront = false } = {}) {
   const navigation =
     person !== null &&
     html`<nav aria-label="Main">
-      <a href="/">Conversations</a> <a href="/settings">Settings</a>
-      ${person.isHost && html`<a href="/people">People</a>`}
+      ${(person.isHost ? HOST_PAGES : PAGES).map(
+        ({ name, path }) =>
+          html`<a href="${path}" ${name === title && html`aria-current="page"`}>${name}</a>`,
+      )}
       ${writeAction("sign-out", {}, "Sign out")}
     </nav>`;
   return html`<!doctype html>
@@ -97,7 +140,8 @@ export function writePage(title, body, person = null) {
       </head>
       <body>
         ${navigation}
-        <main>
+        <main class="${isFront && "front"}">
+          ${above}
           <h1>${title}</h1>
           ${body}
         </main>

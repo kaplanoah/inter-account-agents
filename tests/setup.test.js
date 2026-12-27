@@ -4,7 +4,7 @@ import { createTables } from "../worker/src/core/schema.js";
 import { tidyUp } from "../worker/src/core/housekeeping.js";
 import { LIMITS } from "../worker/src/core/limits.js";
 import { failWakeup, claimWakeups } from "../worker/src/core/wakeups.js";
-import { suggestAfterOverview } from "../worker/src/doors/next-steps.js";
+import { describeSetup, suggestAfterOverview } from "../worker/src/doors/next-steps.js";
 import { describeSetupStep } from "../worker/src/setup-steps.js";
 import { createTestServer } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
@@ -170,6 +170,12 @@ test("every setup step says what to do, and links only to Claude or this server"
   }
   const link = new URL(describeSetupStep("connect_background", ORIGIN)?.link?.href ?? "");
   assert.equal(link.searchParams.get("connectorUrl"), `${ORIGIN}/background/mcp`);
+});
+
+test("a Claude helping with setup hears what to try when someone gets stuck", () => {
+  const server = createTestServer();
+  const setup = describeSetup(server.run(server.ada, "chat", "readOverview"), ORIGIN);
+  assert.match(setup?.instructions.join(" ") ?? "", /If no form opens/);
 });
 
 test("every problem page says what to do next, and has a button that goes there", async () => {

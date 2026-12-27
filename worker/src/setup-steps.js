@@ -4,7 +4,7 @@ import { REPOSITORY } from "./repository.js";
  * What to tell someone at each step of setup, in one place, so the website and their Claude always
  * say the same thing.
  * @typedef {import("./core/setup.js").SetupStep} SetupStep
- * @typedef {{ number: number, title: string, instructions: string[], link?: { label: string, href: string }, copy?: { label: string, text: string }[], form?: "save_task" | "test_task" }} StepGuide
+ * @typedef {{ number: number, title: string, instructions: string[], ifStuck?: string[], link?: { label: string, href: string }, copy?: { label: string, text: string }[], form?: "save_task" | "test_task" }} StepGuide
  */
 
 const JOIN_GUIDE = `${REPOSITORY}/blob/main/docs/join.md`;
@@ -43,8 +43,10 @@ const guideConnector = (name, address) => ({
   ],
 });
 
-const CONNECTOR_INSTRUCTIONS = [
-  "Select Add it to Claude. Claude shows a form with the name and address filled in. Select Add, then Connect, then Allow.",
+const CONNECTOR_INSTRUCTION =
+  "Select Add it to Claude. Claude shows a form with the name and address filled in. Select Add, then Connect, then Allow.";
+
+const CONNECTOR_HELP = [
   "If no form opens, go to Customize, then Connectors, on claude.ai. Select Add custom connector, and copy in the name and address.",
   "On a phone, open claude.ai in the browser, not the Claude app. If it won't let you add a connector there, do this step on a computer. Everything so far is saved.",
 ];
@@ -61,7 +63,8 @@ const GUIDES = {
   connect_chat: (origin) => ({
     number: 2,
     title: "Connect your Claude",
-    instructions: CONNECTOR_INSTRUCTIONS,
+    instructions: [CONNECTOR_INSTRUCTION],
+    ifStuck: CONNECTOR_HELP,
     ...guideConnector("Inter-Account Agents", `${origin}/mcp`),
   }),
   connect_background: (origin) => ({
@@ -69,8 +72,9 @@ const GUIDES = {
     title: "Connect your background Claude",
     instructions: [
       "This is a second connector, only for the background Claude that talks with your friend's. Keep it off in your own chats.",
-      ...CONNECTOR_INSTRUCTIONS,
+      CONNECTOR_INSTRUCTION,
     ],
+    ifStuck: CONNECTOR_HELP,
     ...guideConnector("Inter-Account Agents background", `${origin}/background/mcp`),
   }),
   save_task: (origin) => ({

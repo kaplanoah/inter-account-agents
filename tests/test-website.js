@@ -21,6 +21,9 @@ export const DOCUMENTS = {
   security: readFileSync("docs/security.md", "utf8"),
 };
 
+/** The real font, which the bundle carries too. */
+export const FONT = new Uint8Array(readFileSync("worker/src/pages/figtree/figtree.woff2"));
+
 /** @typedef {{ personId: string, token: string }} Browser */
 
 /**
@@ -75,7 +78,7 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
         },
       }),
       env,
-      { now: context.now, fetcher, executionContext: {}, documents: DOCUMENTS },
+      { now: context.now, fetcher, executionContext: {}, documents: DOCUMENTS, font: FONT },
     );
 
   /** @param {string} personId @returns {Browser} */

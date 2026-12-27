@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { startWebSession } from "../worker/src/core/web-sessions.js";
-import { DOCUMENTS, answerRequest, createTestWebsite } from "./test-website.js";
+import { DOCUMENTS, FONT, answerRequest, createTestWebsite } from "./test-website.js";
 
 const { readReturnPath } = await import("../worker/src/sign-in.js");
 
@@ -18,6 +18,7 @@ const askHealth = (path, options) =>
       fetcher: fetch,
       executionContext: {},
       documents: DOCUMENTS,
+      font: FONT,
     },
   );
 
@@ -37,6 +38,7 @@ test("plain HTTP is sent to HTTPS, and anything it carried is refused", async ()
         fetcher: fetch,
         executionContext: {},
         documents: DOCUMENTS,
+        font: FONT,
       },
     );
   const page = await ask({});

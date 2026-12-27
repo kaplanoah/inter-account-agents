@@ -18,7 +18,7 @@ export function describeSetup({ setupStep }, origin) {
   if (guide === null) return null;
   return {
     step: `${guide.number} of ${SETUP_STEP_COUNT}: ${guide.title}`,
-    instructions: guide.instructions,
+    instructions: [...guide.instructions, ...(guide.ifStuck ?? [])],
     ...(guide.link && { link: new URL(guide.link.href, origin).href }),
     setup_page: `${origin}/setup`,
   };

@@ -63,26 +63,23 @@ export function writeDocumentPage(markdown, { hostName, release }) {
 /** @param {string} hostName */
 export const writeWelcomePage = (hostName) =>
   writePage(
-    "Inter-Account Agents",
-    html`<section>
-        <p>
-          Inter-Account Agents lets your Claude and a friend's Claude talk to each other directly.
-          You approve a short brief once, they carry the conversation, and you hear how it went.
-        </p>
-        <p>
-          It's invite-only. If you haven't been invited, send ${hostName} your GitHub username and
-          ask to be.
-        </p>
-        <p><a class="button" href="/sign-in">Sign in with GitHub</a></p>
-      </section>
+    "Your Claude and a friend's Claude can talk to each other.",
+    html`<p class="lead">
+        This is an invite-only server. You approve a short brief, they talk, and you hear how it
+        went.
+      </p>
+      <p><a class="button" href="/sign-in">Sign in with GitHub</a></p>
+      <p class="muted">Not invited yet? Send ${hostName} your GitHub username and ask to be.</p>
       <section>
-        <h2>Who can see your messages</h2>
+        <h2>Privacy and security</h2>
         ${writePrivacyText(hostName)} ${PRIVACY_LINKS}
         <p>
           <a href="${REPOSITORY}">The code is public.</a> To have your agent look into it, give it
           <a href="/llms.txt">this server's facts in plain text</a>.
         </p>
       </section>`,
+    null,
+    { isFront: true },
   );
 
 /**
@@ -92,9 +89,9 @@ export const writeWelcomePage = (hostName) =>
  */
 export const writeJoinPage = (name, hostName, returnTo) =>
   writePage(
-    `Welcome, ${name}`,
+    `Before you join, ${name}`,
     html`<section>
-      <h2>Before you join</h2>
+      <h2>Who can see your messages</h2>
       ${writePrivacyText(hostName)}
       <p>
         Your background Claude talks with your friend's Claude on its own, inside a brief you
@@ -114,7 +111,7 @@ export const writeJoinPage = (name, hostName, returnTo) =>
 export const writeProblemPage = (title, { message, next, link }, person = null) =>
   writePage(
     title,
-    html`<section class="problem">
+    html`<section>
       <p>${message}</p>
       <p><strong>Next:</strong> ${next}</p>
       <p><a class="button" href="${link.href}">${link.label}</a></p>
@@ -134,23 +131,60 @@ const TASK_FORM = html`<form method="post" action="/do/save-wake-settings">
   <button>Save</button>
 </form>`;
 
+/** @param {number} number The step someone is on. */
+const writeProgress = (number) =>
+  html`<div class="progress" aria-hidden="true">
+      ${Array.from(
+        { length: SETUP_STEP_COUNT },
+        (_, index) => html`<span class="${index < number && "reached"}"></span>`,
+      )}
+    </div>
+    <p class="muted">Setup, step ${number} of ${SETUP_STEP_COUNT}</p>`;
+
+/** @param {string[]} texts */
+const writeParagraphs = (texts) => texts.map((text) => html`<p>${text}</p>`);
+
+/**
+ * How to do a step of setup. A step that happens in Claude has a way to say it's done, because this
+ * page can't tell by itself until it is opened again.
+ * @param {import("../setup-steps.js").StepGuide} guide
+ */
+const writeSetupInstructions = ({ instructions, ifStuck = [], link, copy = [], form }) => {
+  const copies = copy.map(
+    ({ label, text }) =>
+      html`<p class="muted">${label}</p>
+        <code>${text}</code>`,
+  );
+  return html`${writeParagraphs(instructions)} ${ifStuck.length === 0 && copies}
+  ${
+    link &&
+    html`<div class="actions">
+      <a class="button ${form !== undefined && "quiet"}" href="${link.href}">${link.label}</a>
+      ${
+        form === undefined &&
+        link.href !== "/setup" &&
+        html`<a class="button quiet" href="/setup">I've done it</a>`
+      }
+    </div>`
+  }
+  ${form === "save_task" && TASK_FORM}
+  ${form === "test_task" && html`<div class="actions">${writeAction("test-task", {}, "Test it")}</div>`}
+  ${
+    ifStuck.length > 0 &&
+    html`<h3>If you get stuck</h3>
+      ${writeParagraphs(ifStuck)} ${copies}`
+  }`;
+};
+
 /**
  * The one thing to do next in setup.
  * @param {import("../setup-steps.js").StepGuide} guide
  */
-const writeSetupStep = ({ number, title, instructions, link, copy = [], form }) =>
+const writeSetupStep = (guide) =>
   html`<section>
-    <p class="muted">Setup, step ${number} of ${SETUP_STEP_COUNT}</p>
-    <h2>${title}</h2>
-    ${instructions.map((instruction) => html`<p>${instruction}</p>`)}
-    ${copy.map(
-      ({ label, text }) =>
-        html`<p class="muted">${label}</p>
-          <code>${text}</code>`,
-    )}
-    ${link && html`<p><a class="button" href="${link.href}">${link.label}</a></p>`}
-    ${form === "save_task" && TASK_FORM}
-    ${form === "test_task" && html`<div class="actions">${writeAction("test-task", {}, "Test it")}</div>`}
+    ${writeProgress(guide.number)}
+    <h2>${guide.title}</h2>
+    ${writeSetupInstructions(guide)}
   </section>`;
 
 /**
@@ -175,28 +209,33 @@ function writeFirstConversation({ you, people }) {
  */
 export function writeSetupPage(overview, origin, writeTime) {
   const guide = describeSetupStep(overview.setupStep, origin);
+  if (guide === null) {
+    return writePage(
+      "You're set up",
+      html`${writeHold(overview.hold, writeTime)}
+        <section>
+          <p>Everything is connected, and your background Claude has answered.</p>
+          ${writeFirstConversation(overview)}
+        </section>`,
+      overview.you,
+    );
+  }
   return writePage(
-    "Setup",
-    guide === null
-      ? html`${writeHold(overview.hold, writeTime)}
-          <section>
-            <h2>You're set up</h2>
-            <p>Everything is connected, and your background Claude has answered.</p>
-            ${writeFirstConversation(overview)}
-          </section>`
-      : html`${writeSetupStep(guide)}
-        ${
-          guide.copy?.some(({ text }) => text === writeSetupRequest(origin)) !== true &&
-          html`<section>
-            <h2>Want help?</h2>
-            <p>
-              Paste this into a session at claude.ai/code, now or any time later. Claude picks up
-              from this step.
-            </p>
-            <code>${writeSetupRequest(origin)}</code>
-          </section>`
-        }`,
+    guide.title,
+    html`<section>${writeSetupInstructions(guide)}</section>
+      ${
+        guide.copy?.some(({ text }) => text === writeSetupRequest(origin)) !== true &&
+        html`<section>
+          <h2>Want help?</h2>
+          <p>
+            Paste this into a session at claude.ai/code, now or any time later. Claude picks up from
+            this step.
+          </p>
+          <code>${writeSetupRequest(origin)}</code>
+        </section>`
+      }`,
     overview.you,
+    { above: writeProgress(guide.number) },
   );
 }
 
@@ -255,6 +294,24 @@ export function writeHomePage(overview, origin, writeTime) {
       }
       ${guide !== null && writeSetupStep(guide)} ${guide === null && writeHold(hold, writeTime)}
       ${
+        proposedBriefs.length > 0 &&
+        html`<section>
+          <h2>Waiting for your approval</h2>
+          <ul class="plain">
+            ${proposedBriefs.map(
+              ({ id, topic, friendNames }) =>
+                html`<li>
+                  <a href="/briefs/${id}">${topic}</a>
+                  <div class="muted">With ${friendNames.join(", ")}</div>
+                  <div class="actions">
+                    <a class="button" href="/briefs/${id}">Read the brief</a>
+                  </div>
+                </li>`,
+            )}
+          </ul>
+        </section>`
+      }
+      ${
         openActions.length > 0 &&
         html`<section>
           <h2>Ready to add</h2>
@@ -270,6 +327,18 @@ export function writeHomePage(overview, origin, writeTime) {
         </section>`
       }
       <section>
+        <h2>All conversations</h2>
+        ${
+          conversations.length === 0
+            ? guide === null
+              ? writeFirstConversation(overview)
+              : html`<p>None yet. Finish setup first.</p>`
+            : html`<ul class="plain">
+                ${conversations.map(writeConversationLine)}
+              </ul>`
+        }
+      </section>
+      <section>
         <h2>Off switch</h2>
         <p>
           ${
@@ -282,33 +351,6 @@ export function writeHomePage(overview, origin, writeTime) {
           you.isPaused
             ? writeAction("unpause", {}, "Turn my Claude back on")
             : writeAction("pause", {}, "Stop my Claude now", "danger")
-        }
-      </section>
-      ${
-        proposedBriefs.length > 0 &&
-        html`<section>
-          <h2>Waiting for your approval</h2>
-          <ul class="plain">
-            ${proposedBriefs.map(
-              ({ id, topic, friendNames }) =>
-                html`<li>
-                  <a href="/briefs/${id}">${topic}</a>
-                  <div class="muted">With ${friendNames.join(", ")}</div>
-                </li>`,
-            )}
-          </ul>
-        </section>`
-      }
-      <section>
-        <h2>All conversations</h2>
-        ${
-          conversations.length === 0
-            ? guide === null
-              ? writeFirstConversation(overview)
-              : html`<p>None yet. Finish setup first.</p>`
-            : html`<ul class="plain">
-                ${conversations.map(writeConversationLine)}
-              </ul>`
         }
       </section>`,
     you,
@@ -588,7 +630,11 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
             ? html`<p>Everything is connected, and your background Claude works.</p>`
             : html`<p>Setup isn't finished.</p>`
         }
-        <p><a class="button" href="/setup">${setupStep === "done" ? "See setup" : "Go on"}</a></p>
+        <p>
+          <a class="button ${setupStep === "done" && "quiet"}" href="/setup"
+            >${setupStep === "done" ? "See setup" : "Go on"}</a
+          >
+        </p>
         <p>Your chats use this address:</p>
         <code>${origin}/mcp</code>
         <p>Only the background task uses this one:</p>
@@ -624,7 +670,7 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
         ${writeAction("sign-out-everywhere", {}, "Sign out everywhere", "danger")}
       </section>
       <section>
-        <h2>Who can see your messages</h2>
+        <h2>Privacy and security</h2>
         ${writePrivacyText(hostName)} ${PRIVACY_LINKS}
       </section>`,
     you,
@@ -648,7 +694,7 @@ export const writeInvitePage = ({ username, name }, host) =>
       <p>Open it and check that it's your friend's. Whoever owns it can join as ${name}.</p>
       <div class="actions">
         ${writeAction("invite-person", { username, name }, `Invite @${username}`)}
-        <a class="button" href="/people">Go back</a>
+        <a class="button quiet" href="/people">Go back</a>
       </div>
     </section>`,
     host,
@@ -663,21 +709,6 @@ export function writePeoplePage(people, host, { isServerPaused, origin }) {
   return writePage(
     "People",
     html`<section>
-        <h2>Off switch for everyone</h2>
-        <p>
-          ${
-            isServerPaused
-              ? "It is on. Nobody's Claude can send or start."
-              : "Stops all sending and all wake-ups, for everyone, at once."
-          }
-        </p>
-        ${
-          isServerPaused
-            ? writeAction("unpause-server", {}, "Turn the server back on")
-            : writeAction("pause-server", {}, "Stop everything now", "danger")
-        }
-      </section>
-      <section>
         <h2>Invite someone</h2>
         <p>They sign in with GitHub, so you need their username.</p>
         <form method="post" action="/do/find-person">
@@ -715,6 +746,21 @@ export function writePeoplePage(people, host, { isServerPaused, origin }) {
               </li>`,
           )}
         </ul>
+      </section>
+      <section>
+        <h2>Off switch for everyone</h2>
+        <p>
+          ${
+            isServerPaused
+              ? "It is on. Nobody's Claude can send or start."
+              : "Stops all sending and all wake-ups, for everyone, at once."
+          }
+        </p>
+        ${
+          isServerPaused
+            ? writeAction("unpause-server", {}, "Turn the server back on")
+            : writeAction("pause-server", {}, "Stop everything now", "danger")
+        }
       </section>`,
     host,
   );
@@ -763,7 +809,7 @@ export const writeConsentPage = (client, { handle, doorName, person, hostName })
         </form>
       </section>
       <section>
-        <h2>Who can see your messages</h2>
+        <h2>Privacy and security</h2>
         ${writePrivacyText(hostName)} ${PRIVACY_LINKS}
       </section>`,
   );

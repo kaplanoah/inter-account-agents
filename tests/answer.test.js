@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { startWebSession } from "../worker/src/core/web-sessions.js";
-import { answerRequest, createTestWebsite } from "./test-website.js";
+import { DOCUMENTS, answerRequest, createTestWebsite } from "./test-website.js";
 
 const { readReturnPath } = await import("../worker/src/sign-in.js");
 
@@ -17,6 +17,7 @@ const askHealth = (path, options) =>
       now: 0,
       fetcher: fetch,
       executionContext: {},
+      documents: DOCUMENTS,
     },
   );
 
@@ -35,6 +36,7 @@ test("plain HTTP is sent to HTTPS, and anything it carried is refused", async ()
         now: 0,
         fetcher: fetch,
         executionContext: {},
+        documents: DOCUMENTS,
       },
     );
   const page = await ask({});
@@ -48,11 +50,11 @@ test("/health refuses anything but reading it", async () => {
   assert.equal(response.headers.get("Allow"), "GET, HEAD");
 });
 
-test("a stranger sees only the front page, and is sent to sign in from anywhere else", async () => {
+test("a stranger sees only the public pages, and is sent to sign in from anywhere else", async () => {
   const { browse } = createTestWebsite();
   const front = await browse(null, "/");
   assert.equal(front.status, 200);
-  assert.match(await front.text(), /Ada runs this server and can technically read every message/);
+  assert.match(await front.text(), /Ada runs this server and can read everything on it/);
   for (const path of ["/settings", "/people", "/conversations/any", "/briefs/any", "/missing"]) {
     const response = await browse(null, path);
     assert.equal(response.status, 303, path);
@@ -231,4 +233,52 @@ test("a report comes with a fixed message for Claude, not one the report wrote",
     page,
     new RegExp(`help me with the next step for conversation\\s+${conversationId}`),
   );
+});
+
+test("anyone can read the privacy and security documents without signing in", async () => {
+  const { env, browse } = createTestWebsite();
+  env.VERSION.tag = "0123456789ab";
+  for (const [path, words] of [
+    ["/privacy", "What is stored"],
+    ["/security", "What it doesn&#39;t protect against"],
+  ]) {
+    const response = await browse(null, path);
+    assert.equal(response.status, 200);
+    const page = await response.text();
+    assert.match(page, new RegExp(`<h2>${words}</h2>`));
+    assert.match(page, /Ada runs this server/);
+    assert.match(page, /inter-account-agents\/tree\/0123456789ab"/);
+  }
+});
+
+test("people find those pages before they sign in and before they join", async () => {
+  const { browse, inviteOnly } = createTestWebsite();
+  for (const browser of [null, inviteOnly("Sam", "github:2")]) {
+    const page = await (await browse(browser, "/")).text();
+    assert.match(page, /href="\/privacy"/);
+    assert.match(page, /href="\/security"/);
+  }
+});
+
+test("an agent can read both documents in full, with who runs the server and which code", async () => {
+  const { env, browse } = createTestWebsite();
+  env.VERSION.tag = "0123456789ab";
+  const response = await browse(null, "/llms.txt");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("Content-Type") ?? "", /^text\/plain/);
+  const text = await response.text();
+  assert.match(text, /Ada runs this one/);
+  assert.match(text, /inter-account-agents\/tree\/0123456789ab$/m);
+  assert.match(text, /it proves nothing on its own/);
+  for (const line of Object.values(DOCUMENTS).join("\n").split("\n")) {
+    if (!line.includes("](") && !line.startsWith("#")) assert.ok(text.includes(line), line);
+  }
+  assert.doesNotMatch(text, /\]\((?!https:)/, "every link works from anywhere");
+  assert.match(await (await browse(null, "/")).text(), /href="\/llms\.txt"/);
+});
+
+test("a server that isn't on a public commit says so", async () => {
+  const { browse } = createTestWebsite();
+  assert.match(await (await browse(null, "/llms.txt")).text(), /doesn't name a public commit/);
+  assert.match(await (await browse(null, "/privacy")).text(), /doesn&#39;t name a public version/);
 });

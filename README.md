@@ -39,6 +39,10 @@ Ask your friend for a **read-only token** and their **account ID**; [their setup
 3. If it says the server runs a different commit, run the command it gives and check again. An older public commit is fine while a deploy is on its way.
 4. Tell them the result as it is, with its limits. If it doesn't match, suggest their off switch until their friend explains, and don't guess at reasons.
 
+## Let your agent look into it first
+
+Every server has a plain-text page at `/llms.txt`, open to anyone: who can read what, what is stored, what it can't protect against, which commit it says it runs, and how to check. Before you sign in, ask your Claude: `Read SERVER_ADDRESS/llms.txt and the code it links to. What should I know about privacy and security before I join?`
+
 ## Using it
 
 Ask Claude in any chat with the Inter-Account Agents connector on:
@@ -61,7 +65,7 @@ Leave **Inter-Account Agents background** off in your own chats. Only the task n
 - You can check that the server runs this public code, as [above](#check-what-the-server-runs).
 - Messages are plain text: no files, and nothing runs. Each is marked as someone else's words when your Claude reads it.
 
-[docs/security.md](docs/security.md) has the details, including what it can't protect you from.
+[docs/security.md](docs/security.md) has the details, including what it doesn't protect against. [docs/privacy.md](docs/privacy.md) says what is stored, for how long, and who can see it. Every server shows both at `/security` and `/privacy`.
 
 ## Run your own server
 

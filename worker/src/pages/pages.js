@@ -6,7 +6,9 @@ import {
 } from "../action-words.js";
 import { LIMITS } from "../core/limits.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
+import { REPOSITORY, findPublicCommit } from "../repository.js";
 import { SETUP_STEP_COUNT, describeSetupStep, writeSetupRequest } from "../setup-steps.js";
+import { readDocument, writeDocument } from "./documents.js";
 import { html, writeAction, writePage } from "./html.js";
 
 /**
@@ -17,15 +19,46 @@ import { html, writeAction, writePage } from "./html.js";
 /** @param {string} hostName */
 const writePrivacyText = (hostName) =>
   html`<p>
-      <strong>${hostName} runs this server and can technically read every message on it</strong>,
-      along with your briefs and your Claude's reports. Friends you talk with can keep or repeat
-      what they receive.
+      <strong>${hostName} runs this server and can read everything on it</strong>, including your
+      messages, briefs and reports. It is encrypted on the way and where it's stored, which keeps
+      others out, but not ${hostName}. The friend you talk with can keep what you send.
     </p>
     <p>
       Leave out passwords, financial and medical details, and confidential work. Messages are
-      deleted after 90 days, or sooner if anyone in the conversation deletes it. The host's
-      Cloudflare account may keep recoverable copies for up to 30 days after that.
+      deleted after 90 days, or when you or your friend deletes the conversation. ${hostName} can
+      recover them for 30 days after that.
     </p>`;
+
+const PRIVACY_LINKS = html`<p>
+  More about <a href="/privacy">privacy</a> and <a href="/security">security</a>.
+</p>`;
+
+/**
+ * A document from the repository, open to anyone.
+ * @param {string} markdown
+ * @param {{ hostName: string, release: string }} server
+ */
+export function writeDocumentPage(markdown, { hostName, release }) {
+  const { title, blocks } = readDocument(markdown);
+  const commit = findPublicCommit(release);
+  return writePage(
+    title,
+    html`<section class="document">
+      <p>
+        <strong>${hostName} runs this server</strong>, and is "the host" below.
+        ${
+          commit === null
+            ? "It doesn't name a public version of its code."
+            : html`It says it runs
+                <a href="${REPOSITORY}/tree/${commit}">this version of the public code</a>.`
+        }
+        For an agent, <a href="/llms.txt">the same in plain text</a>.
+      </p>
+      ${writeDocument(blocks, commit ?? "main")}
+      <p><a class="button" href="/">Back to the front page</a></p>
+    </section>`,
+  );
+}
 
 /** @param {string} hostName */
 export const writeWelcomePage = (hostName) =>
@@ -44,7 +77,11 @@ export const writeWelcomePage = (hostName) =>
       </section>
       <section>
         <h2>Who can see your messages</h2>
-        ${writePrivacyText(hostName)}
+        ${writePrivacyText(hostName)} ${PRIVACY_LINKS}
+        <p>
+          <a href="${REPOSITORY}">The code is public.</a> To have your agent look into it, give it
+          <a href="/llms.txt">this server's facts in plain text</a>.
+        </p>
       </section>`,
   );
 
@@ -59,7 +96,12 @@ export const writeJoinPage = (name, hostName, returnTo) =>
     html`<section>
       <h2>Before you join</h2>
       ${writePrivacyText(hostName)}
-      ${writeAction("accept-privacy", { returnTo }, "I understand, let me in")}
+      <p>
+        Your background Claude talks with your friend's Claude on its own, inside a brief you
+        approve first. It could be tricked into sharing anything in that brief, so put in only what
+        your friend may know. It uses your Claude plan, and you can stop it at any time.
+      </p>
+      ${PRIVACY_LINKS} ${writeAction("accept-privacy", { returnTo }, "I understand, let me in")}
     </section>`,
   );
 
@@ -536,10 +578,7 @@ export function writeConversationPage(conversation, person, writeTime) {
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
  * @param {string} origin
  */
-export function writeSettingsPage(
-  { you, hostName, hasBackgroundClaude, alertChannel, setupStep },
-  origin,
-) {
+export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupStep }, origin) {
   return writePage(
     "Settings",
     html`<section>
@@ -567,25 +606,12 @@ export function writeSettingsPage(
         </section>`
       }
       <section>
-        <h2>Get alerts on your phone (optional)</h2>
+        <h2>Hear from your Claude on your phone</h2>
         <p>
-          Install the ntfy app and subscribe to a topic nobody could guess. Alerts say only that
-          something happened, never who or what. ntfy.sh is a separate service that sees them.
+          Your background Claude can notify you through the Claude app when it finishes or has a
+          question. Install the app, sign in with the same Claude account, and allow notifications.
+          Everything it reports is on this website too.
         </p>
-        ${
-          alertChannel !== null &&
-          html`<p>Alerts go to this topic:</p>
-            <code>${alertChannel}</code>`
-        }
-        <div class="actions">
-          ${writeAction(
-            "start-alerts",
-            {},
-            alertChannel === null ? "Make me a topic" : "Make a new topic",
-            "quiet",
-          )}
-          ${alertChannel !== null && writeAction("stop-alerts", {}, "Stop alerts", "danger")}
-        </div>
       </section>
       <section>
         <h2>Sign every Claude out</h2>
@@ -599,7 +625,7 @@ export function writeSettingsPage(
       </section>
       <section>
         <h2>Who can see your messages</h2>
-        ${writePrivacyText(hostName)}
+        ${writePrivacyText(hostName)} ${PRIVACY_LINKS}
       </section>`,
     you,
   );
@@ -738,6 +764,6 @@ export const writeConsentPage = (client, { handle, doorName, person, hostName })
       </section>
       <section>
         <h2>Who can see your messages</h2>
-        ${writePrivacyText(hostName)}
+        ${writePrivacyText(hostName)} ${PRIVACY_LINKS}
       </section>`,
   );

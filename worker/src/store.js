@@ -1,5 +1,4 @@
 import { DurableObject } from "cloudflare:workers";
-import { claimAlerts, finishAlert } from "./core/alerts.js";
 import { findNextDueTime, tidyUp } from "./core/housekeeping.js";
 import {
   acceptPrivacy,
@@ -11,7 +10,7 @@ import {
 import { createTables } from "./core/schema.js";
 import { claimWakeups, failWakeup, finishWakeup, postponeWakeup } from "./core/wakeups.js";
 import { endWebSession, findWebSession, startWebSession } from "./core/web-sessions.js";
-import { sendAlert, sendWakeup } from "./delivery.js";
+import { sendWakeup } from "./delivery.js";
 import { makeGitHubSignInId } from "./github-sign-in.js";
 import { runOperation } from "./operations.js";
 
@@ -104,17 +103,14 @@ export class ServerStore extends DurableObject {
     this.#waiting.delete(wake);
   }
 
-  // Ends what is over, deletes what is old, then starts sessions and sends alerts that are due.
+  // Ends what is over, deletes what is old, then starts the sessions that are due.
   async alarm() {
-    const { claimedWakeups, claimedAlerts } = this.ctx.storage.transactionSync(() => {
+    const claimedWakeups = this.ctx.storage.transactionSync(() => {
       const context = this.#open();
       tidyUp(context);
-      return { claimedWakeups: claimWakeups(context), claimedAlerts: claimAlerts(context) };
+      return claimWakeups(context);
     });
-    await Promise.all([
-      ...claimedWakeups.map((wakeup) => this.#deliverWakeup(wakeup)),
-      ...claimedAlerts.map((alert) => this.#deliverAlert(alert)),
-    ]);
+    await Promise.all(claimedWakeups.map((wakeup) => this.#deliverWakeup(wakeup)));
     await this.#scheduleAlarm();
   }
 
@@ -128,11 +124,6 @@ export class ServerStore extends DurableObject {
       else if (result !== "unclear") postponeWakeup(context, wakeup.id, result.retryAfterMs);
       // An unclear result is tried again when the claim runs out.
     });
-  }
-
-  /** @param {ReturnType<typeof claimAlerts>[number]} alert */
-  async #deliverAlert(alert) {
-    if (await sendAlert(alert, fetch)) finishAlert(this.#open(), alert);
   }
 
   /** @param {string} signInId */

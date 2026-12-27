@@ -80,6 +80,19 @@ const saveTask = (name) => ({
   key: `${name}-key`,
 });
 
+test("the bundle carries the privacy and security documents, open to a stranger", async () => {
+  const stranger = worker.openBrowser();
+  for (const [path, words] of [
+    ["/privacy", "What is stored"],
+    ["/security", "Check it yourself"],
+    ["/llms.txt", "What is stored"],
+  ]) {
+    const response = await stranger.visit(path);
+    assert.equal(response.status, 200);
+    assert.ok((await response.text()).includes(words), path);
+  }
+});
+
 test("a stranger who signs in with GitHub gets nothing", async () => {
   const stranger = worker.openBrowser();
   const response = await stranger.signIn("stranger");
@@ -261,13 +274,13 @@ test("setup follows each person through to a background Claude that works", asyn
     const task = await connectClaude(worker.send, BACKGROUND, backgroundToken);
     const answer = await task.call("open_turn", { turn_code: code });
     assert.equal(answer.is_test, true);
+    assert.match(answer.next, /PushNotification tool, use it once, with exactly this message/);
     assert.equal((await chat.call("check_conversations")).setup, null);
     assert.match(await (await browser.visit("/setup")).text(), /You're set up/);
   }
 });
 
 test("two background Claudes finish a conversation on their own", async () => {
-  for (const browser of [ada, sam]) await browser.submit("/do/start-alerts", {});
   const adaClaude = await connectClaude(worker.send, CHAT, tokens.adaChat);
   const samClaude = await connectClaude(worker.send, CHAT, tokens.samChat);
   const { friends } = await adaClaude.call("check_conversations");
@@ -308,7 +321,7 @@ test("two background Claudes finish a conversation on their own", async () => {
   assert.equal(stolen.refused, "turn_over");
 
   const farewell = samTask.call("wait_for_message", { turn_code: samCode });
-  await adaTask.call("finish_turn", {
+  const adaFinished = await adaTask.call("finish_turn", {
     turn_code: adaCode,
     outcome: "done",
     note: "A comedy, Friday.",
@@ -324,12 +337,15 @@ test("two background Claudes finish a conversation on their own", async () => {
   const filmPage = (await adaClaude.call("check_conversations")).actions_ready[0].action_page;
   const filmId = new URL(filmPage).pathname.split("/")[2];
   assert.match((await farewell).next, /other side has finished/);
-  await samTask.call("finish_turn", {
+  const samFinished = await samTask.call("finish_turn", {
     turn_code: samCode,
     outcome: "done",
     note: "Film on Friday.",
     next_step: "Ask Claude to add it to your calendar.",
   });
+  assert.match(adaFinished.next, /PushNotification.*"Your Claude has something for you to approve/);
+  assert.match(samFinished.next, /PushNotification.*"A conversation finished/);
+  assert.doesNotMatch(adaFinished.next + samFinished.next, /Ada|Sam|Movie|comedy/i);
 
   const report = await adaClaude.call("read_conversation", { conversation_id: conversationId });
   assert.equal(report.status, "ended");
@@ -369,9 +385,6 @@ test("two background Claudes finish a conversation on their own", async () => {
 
   await wait(500);
   assert.deepEqual(worker.fired, [], "nobody was woken twice");
-  assert.ok(worker.alerts.some(({ text }) => text.startsWith("A conversation finished.")));
-  assert.ok(worker.alerts.some(({ text }) => text.startsWith("Your Claude has something ready")));
-  assert.doesNotMatch(JSON.stringify(worker.alerts), /Ada|Sam|Movie|comedy/i);
 });
 
 test("removing someone cuts off their Claude and their browser at once", async () => {
@@ -384,6 +397,6 @@ test("removing someone cuts off their Claude and their browser at once", async (
   assert.equal((await sam.signIn("sam")).status, 400);
 });
 
-test("the Worker calls nothing but GitHub, Claude and the alert service", () => {
+test("the Worker calls nothing but GitHub and Claude", () => {
   assert.deepEqual(worker.unexpected, []);
 });

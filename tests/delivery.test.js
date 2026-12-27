@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isFireUrl, sendAlert, sendWakeup } from "../worker/src/delivery.js";
+import { isFireUrl, sendWakeup } from "../worker/src/delivery.js";
 import { openText, sealText } from "../worker/src/server-keys.js";
 
 const SERVER_SECRET = "x".repeat(32);
@@ -84,16 +84,6 @@ test("each answer to a wake-up leads to the right next step", async () => {
     const { fetcher } = createFetcher(answer);
     assert.deepEqual(await sendWakeup(await createWakeup(), SERVER_SECRET, fetcher), expected);
   }
-});
-
-test("an alert that isn't delivered is reported as such", async () => {
-  const alert = { kind: /** @type {const} */ ("message"), channel: "topic" };
-  assert.equal(await sendAlert(alert, createFetcher(new Response("")).fetcher), true);
-  assert.equal(
-    await sendAlert(alert, createFetcher(new Response("", { status: 429 })).fetcher),
-    false,
-  );
-  assert.equal(await sendAlert(alert, createFetcher(new Error("offline")).fetcher), false);
 });
 
 test("sealed text opens only with the same secret, use and owner, and unchanged", async () => {

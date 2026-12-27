@@ -3,11 +3,13 @@ import { finishConsent, showConsent } from "./authorize.js";
 import { RuleError } from "./core/rule-error.js";
 import { DOORS, answerDoor, answerOAuth } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
+import { writeAgentPage } from "./pages/agent-page.js";
 import { makeTimeWriter } from "./pages/html.js";
 import {
   writeActionPage,
   writeBriefPage,
   writeConversationPage,
+  writeDocumentPage,
   writeHomePage,
   writeJoinPage,
   writePeoplePage,
@@ -30,7 +32,7 @@ const MAX_FORM_BYTES = 64 * 1024;
 /**
  * @typedef {import("./env.js").Env} Env
  * @typedef {import("./core/people.js").Person} Person
- * @typedef {{ now: number, fetcher: typeof fetch, executionContext: any }} Surroundings
+ * @typedef {{ now: number, fetcher: typeof fetch, executionContext: any, documents: import("./pages/documents.js").Documents }} Surroundings
  */
 
 /**
@@ -148,6 +150,21 @@ function answerDiscoveryOrToken(request, env, executionContext) {
   return answerOAuth(request, env, executionContext);
 }
 
+const PUBLIC_PAGES = new Set(["/privacy", "/security", "/llms.txt"]);
+
+/**
+ * What anyone may read before deciding to sign in.
+ * @param {string} pathname
+ * @param {Env} env
+ * @param {import("./pages/documents.js").Documents} documents
+ */
+async function answerPublicPage(pathname, env, documents) {
+  const server = { hostName: await openStore(env).readHostName(), release: env.VERSION.tag };
+  if (pathname === "/llms.txt") return answerText(writeAgentPage({ ...server, documents }));
+  const document = pathname === "/privacy" ? documents.privacy : documents.security;
+  return answerHtml(writeDocumentPage(document, server));
+}
+
 /**
  * @param {Request} request
  * @param {Env} env
@@ -155,6 +172,9 @@ function answerDiscoveryOrToken(request, env, executionContext) {
  */
 async function answerWebsite(request, env, surroundings) {
   const url = new URL(request.url);
+  if (PUBLIC_PAGES.has(url.pathname) && isReading(request)) {
+    return answerPublicPage(url.pathname, env, surroundings.documents);
+  }
   if (request.method === "POST") return answerForm(request, env, surroundings);
   if (request.method !== "GET") {
     return answerText("This address doesn't answer that kind of request.", 405, {

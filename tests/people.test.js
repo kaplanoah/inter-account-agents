@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { holdTask } from "../worker/src/core/holds.js";
+import { tidyUp } from "../worker/src/core/housekeeping.js";
 import { LIMITS } from "../worker/src/core/limits.js";
 import {
   acceptPrivacy,
@@ -7,6 +9,7 @@ import {
   findPersonBySignIn,
   readHostName,
 } from "../worker/src/core/people.js";
+import { saveTaskStatus } from "../worker/src/core/task-status.js";
 import { endWebSession, findWebSession, startWebSession } from "../worker/src/core/web-sessions.js";
 import { createTestServer } from "./test-server.js";
 
@@ -79,6 +82,46 @@ test("someone removed can be invited again, and must accept the notice again", (
     username: "sam",
   });
   assert.equal(server.refuse(sam, "chat", "readOverview"), "not_a_member");
+});
+
+test("removing someone deletes their connections, keys and sign-ins at once", () => {
+  const server = createTestServer();
+  const sam = server.invite("Sam", "github:2");
+  server.connectBackground(sam);
+  server.run(sam, "page", "saveConnection", { door: "chat" });
+  startWebSession(server.context, sam);
+  saveTaskStatus(server.context, sam, "works");
+  holdTask(server.context, sam, "resting");
+  const tables = [...["web_sessions", "connections", "wake_settings", "task_status", "task_holds"]];
+  const listFilled = () =>
+    tables.filter(
+      (table) =>
+        server.sql.exec(`SELECT 1 FROM ${table} WHERE person_id = ?`, sam).toArray().length > 0,
+    );
+  assert.deepEqual(listFilled(), tables);
+  server.run(server.ada, "page", "removePerson", { personId: sam });
+  assert.deepEqual(listFilled(), []);
+});
+
+test("someone removed is forgotten once their last conversation is gone", () => {
+  const server = createTestServer();
+  const sam = server.invite("Sam", "github:2");
+  const eve = server.invite("Eve", "github:3");
+  server.openConversation(server.ada, sam);
+  for (const personId of [sam, eve]) {
+    server.run(server.ada, "page", "removePerson", { personId });
+  }
+  const listNames = () =>
+    server.run(server.ada, "page", "listEveryone").map(({ name, username }) => [name, username]);
+  tidyUp(server.context);
+  assert.deepEqual(listNames(), [
+    ["Ada", null],
+    ["Sam", "Sam"],
+  ]);
+  server.passTime(LIMITS.messageLifeMs);
+  tidyUp(server.context);
+  assert.deepEqual(listNames(), [["Ada", null]]);
+  assert.deepEqual(server.sql.exec("SELECT * FROM usernames").toArray(), []);
 });
 
 test("two people can't share a name, which could pass one off as the other", () => {

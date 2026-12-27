@@ -1,4 +1,3 @@
-import { addAlert } from "./alerts.js";
 import { findApprovedBrief } from "./brief-lookup.js";
 import { findConversationState, findOpenAction, findResumeTime } from "./conversation-state.js";
 import { LIMITS } from "./limits.js";
@@ -99,9 +98,7 @@ export function finishSide(context, actor, conversationId, { note, nextStep }) {
     conversationId,
   );
   for (const other of listOtherParticipants(context, conversationId, actor.personId)) {
-    if (findParticipant(context, conversationId, other.id)?.status === "needs_owner") {
-      addAlert(context, other.id, "finished");
-    } else {
+    if (findParticipant(context, conversationId, other.id)?.status !== "needs_owner") {
       queueWakeup(context, other.id, conversationId, { isForMessagesOnly: false });
     }
   }
@@ -143,9 +140,6 @@ export function stopConversation(context, actor, { conversationId }) {
     endConversation(context, conversationId);
   }
   recordInLog(context, actor, "stop_conversation", { conversationId });
-  for (const other of listOtherParticipants(context, conversationId, actor.personId)) {
-    if (status !== "draft") addAlert(context, other.id, "finished");
-  }
 }
 
 /**

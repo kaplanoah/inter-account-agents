@@ -106,10 +106,6 @@ const TABLES = [
     missed_turns INTEGER NOT NULL,
     retry_at INTEGER NOT NULL
   )`,
-  `CREATE TABLE IF NOT EXISTS alert_settings (
-    person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,
-    channel TEXT NOT NULL
-  )`,
   `CREATE TABLE IF NOT EXISTS wakeups (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
@@ -133,13 +129,6 @@ const TABLES = [
     expires_at INTEGER NOT NULL,
     UNIQUE (person_id, conversation_id)
   )`,
-  `CREATE TABLE IF NOT EXISTS alerts (
-    person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
-    kind TEXT NOT NULL,
-    attempts INTEGER NOT NULL DEFAULT 0,
-    due_at INTEGER NOT NULL,
-    PRIMARY KEY (person_id, kind)
-  )`,
   `CREATE TABLE IF NOT EXISTS log (
     number INTEGER PRIMARY KEY AUTOINCREMENT,
     at INTEGER NOT NULL,
@@ -156,7 +145,11 @@ const TABLES = [
   )`,
 ];
 
+/** Tables an earlier version kept. That version makes them again, empty, if a deploy goes back to it. */
+const OLD_TABLES = ["alerts", "alert_settings"];
+
 /** @param {Sql} sql */
 export function createTables(sql) {
+  for (const table of OLD_TABLES) sql.exec(`DROP TABLE IF EXISTS ${table}`);
   for (const table of TABLES) sql.exec(table);
 }

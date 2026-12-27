@@ -23,7 +23,6 @@ export const LIMITS = {
   // Each one uses the person's Claude plan, so this starts low: one full conversation, and a little room.
   wakeupsPerPersonPerDay: 20,
   maxWakeupAttempts: 5,
-  maxAlertAttempts: 5,
   // A wake-up attempt that never reported back is tried again after this long.
   deliveryLeaseMs: 2 * MINUTE_MS,
   // How long a woken Claude has to start, and then to finish.

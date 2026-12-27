@@ -88,7 +88,6 @@ export function findHeldTurn(context, conversationId, personId) {
  * @param {string} personId
  * @param {"resting" | "broken"} reason
  * @param {number | null} [retryAfterMs] How long Claude itself said to wait, if it did.
- * @returns {boolean} Whether this is news to its owner, rather than another miss in a row.
  */
 export function holdTask(context, personId, reason, retryAfterMs = null) {
   const before = readTaskHold(context, personId);
@@ -102,7 +101,6 @@ export function holdTask(context, personId, reason, retryAfterMs = null) {
     missedBefore + 1,
     context.now + (retryAfterMs ?? steps[Math.min(missedBefore, steps.length - 1)]),
   );
-  return before?.reason !== reason;
 }
 
 /**

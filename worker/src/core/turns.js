@@ -1,5 +1,4 @@
 import { proposeAction } from "./agreed-actions.js";
-import { addAlert } from "./alerts.js";
 import { findApprovedBrief } from "./brief-lookup.js";
 import { finishSide, listMessages } from "./conversations.js";
 import { forgetHold } from "./holds.js";
@@ -189,7 +188,6 @@ export function finishTurn(context, actor, { code, outcome, note, nextStep, acti
   if (outcome === "done") {
     finishSide(context, actor, conversationId, report);
     if (action !== undefined) proposeAction(context, actor, conversationId, action);
-    addAlert(context, actor.personId, action === undefined ? "finished" : "action");
     return;
   }
   if (outcome === "needs_owner") {
@@ -201,7 +199,6 @@ export function finishTurn(context, actor, { code, outcome, note, nextStep, acti
       conversationId,
       actor.personId,
     );
-    addAlert(context, actor.personId, "needs_you");
   }
   endTurn(context, codeHash);
 }

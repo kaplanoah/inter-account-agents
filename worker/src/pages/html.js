@@ -56,6 +56,11 @@ const STYLE = `
   input, textarea { display: block; width: 100%; min-height: 44px; margin-top: 0.25rem; padding: 0.5rem 0.65rem; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 7px; }
   textarea { min-height: 7rem; }
   code { display: block; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--tint); font: 0.9rem ui-monospace, monospace; user-select: all; }
+  .document h2 { margin-top: 1.75rem; }
+  .document li { margin-block: 0.4rem; }
+  .document code { display: inline; padding: 0.1rem 0.3rem; border-radius: 4px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 0.5rem 0.75rem 0.5rem 0; border-top: 1px solid var(--rule); text-align: left; vertical-align: top; }
   form { margin: 0; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
   button, .button { min-height: 46px; padding: 0.55rem 1.1rem; border: 1px solid transparent; border-radius: 8px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }

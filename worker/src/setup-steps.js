@@ -1,3 +1,5 @@
+import { REPOSITORY } from "./repository.js";
+
 /**
  * What to tell someone at each step of setup, in one place, so the website and their Claude always
  * say the same thing.
@@ -5,7 +7,7 @@
  * @typedef {{ number: number, title: string, instructions: string[], link?: { label: string, href: string }, copy?: { label: string, text: string }[], form?: "save_task" | "test_task" }} StepGuide
  */
 
-const JOIN_GUIDE = "https://github.com/kaplanoah/inter-account-agents/blob/main/docs/join.md";
+const JOIN_GUIDE = `${REPOSITORY}/blob/main/docs/join.md`;
 const TASKS_PAGE = "https://claude.ai/code/routines";
 
 export const SETUP_STEP_COUNT = 5;

@@ -1,4 +1,3 @@
-import { addAlert } from "./alerts.js";
 import { findApprovedBrief } from "./brief-lookup.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
@@ -130,11 +129,6 @@ export function sendMessage(context, actor, { conversationId, text: rawText }) {
   const others = listOtherParticipants(context, conversationId, actor.personId);
   for (const { id } of others) {
     queueWakeup(context, id, conversationId, { isForMessagesOnly: true });
-  }
-  for (const id of [actor.personId, ...others.map((other) => other.id)]) {
-    const theirs = findApprovedBrief(context, conversationId, id);
-    if (theirs !== null && theirs.messagesUsed >= theirs.messageLimit)
-      addAlert(context, id, "limit");
   }
   return { number: /** @type {number} */ (number) };
 }

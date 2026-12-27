@@ -23,8 +23,8 @@ const KINDS = ["calendar_event", "reminder"];
 /** Where a person can still say yes: at first, and again when an earlier yes led nowhere. @type {ActionStatus[]} */
 const APPROVABLE = ["proposed", "approved", "started", "failed"];
 
-// A scheme, or a name, a dot and more letters, with any of the dots browsers accept in addresses.
-const LINK = /:\/\/|[\p{L}\p{N}-][.\u3002\uFF0E\uFF61][\p{L}-]{2,}/u;
+// A scheme, a number address, or a name, a dot and more letters, with any of the dots browsers accept in addresses.
+const LINK = /:\/\/|[\p{L}\p{N}-][.\u3002\uFF0E\uFF61][\p{L}-]{2,}|\d+(\.\d+){3}/u;
 
 const EXACT_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$/;
 

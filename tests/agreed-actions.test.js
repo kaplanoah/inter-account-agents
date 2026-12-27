@@ -166,6 +166,7 @@ test("an action holds only a few plain, checked fields", () => {
     "www.evil.example",
     "Pay at evil.example/login",
     "ask@example.com",
+    "192.0.2.1/login",
     "evil\u3002example",
   ]) {
     assert.equal(refuse({ title: link }), "bad_action", link);

@@ -83,9 +83,9 @@ const saveTask = (name) => ({
 test("the bundle carries the privacy and security documents, open to a stranger", async () => {
   const stranger = worker.openBrowser();
   for (const [path, words] of [
-    ["/privacy", "How long it is kept"],
+    ["/privacy", "What is stored"],
     ["/security", "Check it yourself"],
-    ["/llms.txt", "How long it is kept"],
+    ["/llms.txt", "What is stored"],
   ]) {
     const response = await stranger.visit(path);
     assert.equal(response.status, 200);

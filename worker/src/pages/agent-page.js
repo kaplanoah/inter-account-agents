@@ -28,6 +28,7 @@ Each person approves a short brief: the goal, what may be shared, and what may b
 - ${describeRelease(commit)}
 - Privacy, the source of the text below: ${REPOSITORY}/blob/${version}/docs/privacy.md
 - Security, the source of the text below: ${REPOSITORY}/blob/${version}/docs/security.md
+- How each security promise is kept: ${REPOSITORY}/blob/${version}/docs/security-details.md
 - What each way of asking may do: ${REPOSITORY}/blob/${version}/worker/src/operations.js
 - Every limit: ${REPOSITORY}/blob/${version}/worker/src/core/limits.js
 - Everything stored: ${REPOSITORY}/blob/${version}/worker/src/core/schema.js

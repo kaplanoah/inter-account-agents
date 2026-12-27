@@ -61,22 +61,20 @@ test("text is never taken for HTML, and Markdown the pages can't show is refused
   assert.throws(() => readDocument("No title"));
 });
 
-test("the privacy page gives the times the code keeps", () => {
-  const { privacy } = DOCUMENTS;
-  const countDays = (/** @type {number} */ milliseconds) => `${milliseconds / DAY_MS} days`;
+test("the documents give the limits the code keeps", () => {
+  const { privacy, security } = DOCUMENTS;
+  const days = (/** @type {number} */ milliseconds) => `${milliseconds / DAY_MS} days`;
   for (const [what, time] of [
-    ["Messages", LIMITS.messageLifeMs],
-    ["Briefs and reports", LIMITS.messageLifeMs],
-    ["Suggested calendar events and reminders", LIMITS.messageLifeMs],
-    ["Briefs you never approve", LIMITS.proposalLifeMs],
-    ["Your name, GitHub username and account number", LIMITS.messageLifeMs],
-    ["Log of actions", LIMITS.logLifeMs],
-    ["Count of background task starts", LIMITS.deliveryRecordLifeMs],
-    ["Website sign-ins", LIMITS.webSessionMs],
+    ["Who you are", days(LIMITS.messageLifeMs)],
+    ["Messages", days(LIMITS.messageLifeMs)],
+    ["Topics, briefs, reports", days(LIMITS.messageLifeMs)],
+    ["A log of who did what", days(LIMITS.logLifeMs)],
+    ["Sign-ins", `${days(LIMITS.webSessionMs)} for this website`],
   ]) {
-    const row = privacy.split("\n").find((line) => line.startsWith(`| ${what} |`));
-    assert.ok(row?.includes(countDays(Number(time))), `${what}: ${row}`);
+    const row = privacy.split("\n").find((line) => line.startsWith(`- **${what}`));
+    assert.ok(row?.includes(time), `${what}: ${row}`);
   }
+  assert.ok(security.includes(`at most ${LIMITS.wakeupsPerPersonPerDay} times a day`));
 });
 
 test("nothing new is stored without the privacy page being checked", () => {

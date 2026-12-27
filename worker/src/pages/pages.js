@@ -19,16 +19,18 @@ import { html, writeAction, writePage } from "./html.js";
 /** @param {string} hostName */
 const writePrivacyText = (hostName) =>
   html`<p>
-      <strong>${hostName} runs this server and can technically read every message on it</strong>,
-      along with your briefs and your Claude's reports. Friends you talk with can keep or repeat
-      what they receive.
+      <strong>${hostName} runs this server and can read everything on it</strong>, including your
+      messages, briefs and reports. The friend you talk with can keep what you send.
     </p>
     <p>
       Leave out passwords, financial and medical details, and confidential work. Messages are
-      deleted after 90 days, or sooner if anyone in the conversation deletes it. The host's
-      Cloudflare account may keep recoverable copies for up to 30 days after that.
-    </p>
-    <p>The details: <a href="/privacy">privacy</a> and <a href="/security">security</a>.</p>`;
+      deleted after 90 days, or when you or your friend deletes the conversation. ${hostName} can
+      recover them for 30 days after that.
+    </p>`;
+
+const PRIVACY_LINKS = html`<p>
+  More about <a href="/privacy">privacy</a> and <a href="/security">security</a>.
+</p>`;
 
 /**
  * A document from the repository, open to anyone.
@@ -74,7 +76,7 @@ export const writeWelcomePage = (hostName) =>
       </section>
       <section>
         <h2>Who can see your messages</h2>
-        ${writePrivacyText(hostName)}
+        ${writePrivacyText(hostName)} ${PRIVACY_LINKS}
         <p>
           <a href="${REPOSITORY}">The code is public.</a> To have your agent look into it, give it
           <a href="/llms.txt">this server's facts in plain text</a>.
@@ -93,7 +95,12 @@ export const writeJoinPage = (name, hostName, returnTo) =>
     html`<section>
       <h2>Before you join</h2>
       ${writePrivacyText(hostName)}
-      ${writeAction("accept-privacy", { returnTo }, "I understand, let me in")}
+      <p>
+        Your background Claude talks with your friend's Claude on its own, inside a brief you
+        approve first. It could be tricked into sharing anything in that brief, so put in only what
+        your friend may know. It uses your Claude plan, and you can stop it at any time.
+      </p>
+      ${PRIVACY_LINKS} ${writeAction("accept-privacy", { returnTo }, "I understand, let me in")}
     </section>`,
   );
 
@@ -633,7 +640,7 @@ export function writeSettingsPage(
       </section>
       <section>
         <h2>Who can see your messages</h2>
-        ${writePrivacyText(hostName)}
+        ${writePrivacyText(hostName)} ${PRIVACY_LINKS}
       </section>`,
     you,
   );
@@ -772,6 +779,6 @@ export const writeConsentPage = (client, { handle, doorName, person, hostName })
       </section>
       <section>
         <h2>Who can see your messages</h2>
-        ${writePrivacyText(hostName)}
+        ${writePrivacyText(hostName)} ${PRIVACY_LINKS}
       </section>`,
   );

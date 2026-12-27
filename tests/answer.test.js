@@ -54,7 +54,7 @@ test("a stranger sees only the public pages, and is sent to sign in from anywher
   const { browse } = createTestWebsite();
   const front = await browse(null, "/");
   assert.equal(front.status, 200);
-  assert.match(await front.text(), /Ada runs this server and can technically read every message/);
+  assert.match(await front.text(), /Ada runs this server and can read everything on it/);
   for (const path of ["/settings", "/people", "/conversations/any", "/briefs/any", "/missing"]) {
     const response = await browse(null, path);
     assert.equal(response.status, 303, path);
@@ -239,7 +239,7 @@ test("anyone can read the privacy and security documents without signing in", as
   const { env, browse } = createTestWebsite();
   env.VERSION.tag = "0123456789ab";
   for (const [path, words] of [
-    ["/privacy", "How long it is kept"],
+    ["/privacy", "What is stored"],
     ["/security", "What it doesn&#39;t protect against"],
   ]) {
     const response = await browse(null, path);

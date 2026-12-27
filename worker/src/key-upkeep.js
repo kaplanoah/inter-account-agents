@@ -38,10 +38,12 @@ export async function prepareConversation(context, keys) {
  * @param {ConversationKeys} keys
  */
 export async function encryptOldContent(context, keys) {
+  encryptReadableContent(context);
   for (const conversationId of listConversationsWithoutKey(context)) {
     await keys.create(conversationId);
+    // At once, so a failure at the next key leaves none that is in use but looks unused.
+    encryptReadableContent(context);
   }
-  encryptReadableContent(context);
 }
 
 /**

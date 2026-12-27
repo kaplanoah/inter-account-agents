@@ -11,16 +11,35 @@ const isReadable = (/** @type {string} */ column) =>
   `${column} <> '' AND substr(${column}, 1, ${ENCRYPTED_MARK.length}) <> ?`;
 
 /**
- * Conversations that have never had a key. One whose topic is encrypted had one, so it gets no other.
+ * Whether any text of a conversation is encrypted, so it has had a key.
+ * @param {Context} context
+ * @param {string} conversationId
+ */
+const hasEncryptedText = ({ sql }, conversationId) =>
+  CONTENT_COLUMNS.some(
+    ({ table, column, conversation }) =>
+      sql
+        .exec(
+          `SELECT 1 FROM ${table} WHERE ${conversation} = ? AND substr(${column}, 1, ?) = ? LIMIT 1`,
+          conversationId,
+          ENCRYPTED_MARK.length,
+          ENCRYPTED_MARK,
+        )
+        .toArray().length > 0,
+  );
+
+/**
+ * Conversations that have never had a key. One that has gets no other, even if its key can't be
+ * found now, because a new one would lose what the first one opens.
  * @param {Context} context
  * @returns {string[]}
  */
-export function listConversationsWithoutKey({ sql, findKey }) {
-  return sql
-    .exec(`SELECT id FROM conversations WHERE ${isReadable("topic")}`, ENCRYPTED_MARK)
+export function listConversationsWithoutKey(context) {
+  return context.sql
+    .exec("SELECT id FROM conversations")
     .toArray()
     .map(({ id }) => id)
-    .filter((id) => findKey(id) === null);
+    .filter((id) => context.findKey(id) === null && !hasEncryptedText(context, id));
 }
 
 /**

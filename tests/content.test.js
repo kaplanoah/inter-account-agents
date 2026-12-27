@@ -113,6 +113,48 @@ test("a conversation whose key is missing never gets a new one", async () => {
   assert.deepEqual(listStoredTexts(server), stored);
 });
 
+test("a failure halfway never leads to a key being replaced", async () => {
+  const server = createTestServer();
+  const { ada } = server;
+  const sam = server.invite("Sam", "github:2");
+  for (const personId of [ada, sam]) finishSetup(server, personId);
+  const ids = [server.openConversation(ada, sam), server.openConversation(ada, sam)];
+  makeReadable(server);
+  const namespace = createFakeKeyNamespace();
+  const keys = new ConversationKeys(namespace, "x".repeat(32));
+  server.context.findKey = keys.find;
+  const put = namespace.put;
+  let writes = 0;
+  namespace.put = (name, value) =>
+    ++writes === 2 ? Promise.reject(new Error("KV is away")) : put(name, value);
+  await assert.rejects(encryptOldContent(server.context, keys), /KV is away/);
+  const [started] = ids.filter((id) => keys.find(id) !== null);
+  const stored = namespace.stored.get(`conversation-key:${started}`);
+  assert.ok(stored);
+  const topics = server.sql.exec("SELECT topic FROM conversations WHERE id = ?", started).toArray();
+  assert.ok(topics[0].topic.startsWith(ENCRYPTED_MARK), "encrypted before the next key is made");
+
+  // The server starts again, and KV doesn't show the key yet.
+  const restarted = new ConversationKeys(namespace, "x".repeat(32));
+  server.context.findKey = restarted.find;
+  await encryptOldContent(server.context, restarted);
+  assert.equal(namespace.stored.get(`conversation-key:${started}`), stored);
+  assert.equal(namespace.stored.size, 2);
+});
+
+test("one encrypted text is enough to never make a conversation a new key", async () => {
+  const server = createTestServer();
+  const { ada } = server;
+  const conversationId = server.openConversation(ada, server.invite("Sam", "github:2"));
+  makeReadable(server);
+  server.run(ada, "chat", "sendMessage", { conversationId, text: "One more thing" });
+  const namespace = createFakeKeyNamespace();
+  const keys = new ConversationKeys(namespace, "x".repeat(32));
+  server.context.findKey = keys.find;
+  await encryptOldContent(server.context, keys);
+  assert.equal(namespace.stored.size, 0);
+});
+
 test("nobody starts an action they can't read", () => {
   const { server, ada, conversationId } = createFullConversation();
   const [{ id: actionId, changedAt }] = server.run(ada, "page", "readOverview").openActions;

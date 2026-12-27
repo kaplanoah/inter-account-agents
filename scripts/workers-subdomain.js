@@ -17,6 +17,8 @@ async function askCloudflare({ accountId, token, fetcher }, options = {}) {
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     redirect: "error",
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  }).catch(() => {
+    throw new Error("Cloudflare didn't answer. Check your internet connection.");
   });
   const answer = /** @type {any} */ (await response.json().catch(() => null));
   const errors = /** @type {{ code: number, message: string }[]} */ (answer?.errors ?? []);
@@ -40,15 +42,15 @@ export async function findSubdomain(access) {
 }
 
 /**
- * Takes a subdomain for the account. Null means it can't have that one.
+ * Takes a subdomain for the account. Without one, `problem` is what Cloudflare said.
  * @param {Access} access
  * @param {string} subdomain
- * @returns {Promise<string | null>}
+ * @returns {Promise<{ subdomain: string | null, problem: string }>}
  */
 export async function registerSubdomain(access, subdomain) {
-  const { result } = await askCloudflare(access, {
+  const { result, problem } = await askCloudflare(access, {
     method: "PUT",
     body: JSON.stringify({ subdomain }),
   });
-  return typeof result?.subdomain === "string" ? result.subdomain : null;
+  return { subdomain: typeof result?.subdomain === "string" ? result.subdomain : null, problem };
 }

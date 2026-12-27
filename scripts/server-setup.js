@@ -1,3 +1,6 @@
+import { LIMITS } from "../worker/src/core/limits.js";
+import { checkPlainText } from "../worker/src/core/plain-text.js";
+import { RuleError } from "../worker/src/core/rule-error.js";
 import { findSubdomain, registerSubdomain } from "./workers-subdomain.js";
 
 const REPOSITORY = "https://github.com/kaplanoah/inter-account-agents";
@@ -50,7 +53,14 @@ async function chooseAccount(tools) {
     const { loggedIn, accounts = [] } = JSON.parse(tools.wrangler(["whoami", "--json"]));
     return loggedIn ? /** @type {{ id: string, name: string }[]} */ (accounts) : null;
   };
-  let accounts = readAccounts();
+  /** @type {ReturnType<typeof readAccounts>} */
+  let accounts = null;
+  try {
+    accounts = readAccounts();
+  } catch {
+    // Wrangler fails this way when a sign-in it saved earlier has expired. Signing in again fixes
+    // that, and the second try below reports anything else.
+  }
   if (accounts === null) {
     tools.say("\nSign in to Cloudflare in the page that opens, and select Allow.");
     tools.logIn();
@@ -86,8 +96,13 @@ async function chooseAddress(tools, accountId) {
         hint: "Use lowercase letters, numbers and dashes.",
       },
     );
-    subdomain = await registerSubdomain(access, wanted);
-    if (subdomain === null) tools.say("Cloudflare wouldn't give you that name. Try another.");
+    const { problem, ...registered } = await registerSubdomain(access, wanted);
+    subdomain = registered.subdomain;
+    if (subdomain === null) {
+      tools.say(
+        `Cloudflare didn't give you that name: ${problem}\nIf it's taken, try another. If something else is wrong, press Ctrl+C, fix it, and run setup again.`,
+      );
+    }
   }
   return `https://inter-account-agents.${subdomain}.workers.dev`;
 }
@@ -112,6 +127,8 @@ function listSecrets(tools, accountId) {
 }
 
 /**
+ * The GitHub id of whoever will run the server. A typo can be someone else's username, and would
+ * make them the host, so the person confirms the account.
  * @param {Tools} tools
  */
 async function askWhoHosts(tools) {
@@ -120,19 +137,46 @@ async function askWhoHosts(tools) {
       pattern: /^@?[A-Za-z\d][A-Za-z\d-]{0,38}$/,
       hint: "That isn't a GitHub username. It's in your profile's address, after github.com/.",
     });
-    const response = await tools.fetcher(
-      `https://api.github.com/users/${username.replace("@", "")}`,
-      { headers: { "User-Agent": "inter-account-agents" } },
-    );
-    const user = /** @type {any} */ (await response.json().catch(() => null));
-    if (response.ok && Number.isSafeInteger(user?.id) && user.type === "User") {
-      return String(user.id);
+    const response = await tools
+      .fetcher(`https://api.github.com/users/${username.replace("@", "")}`, {
+        headers: { "User-Agent": "inter-account-agents" },
+      })
+      .catch(() => null);
+    const user = /** @type {any} */ (await response?.json().catch(() => null));
+    if (response?.ok && Number.isSafeInteger(user?.id) && user.type === "User") {
+      tools.say(`GitHub has this account: https://github.com/${user.login}`);
+      const answer = await tools.ask("Is that you? It will run the server. (y/n) ");
+      if (/^y(es)?$/i.test(answer.trim())) return String(user.id);
+      continue;
     }
     tools.say(
-      response.status === 404
+      response?.status === 404
         ? "GitHub has no user with that name. Check the spelling."
-        : "GitHub didn't answer. Wait a minute, then try again.",
+        : "GitHub didn't answer. Check your internet connection, wait a minute, then try again.",
     );
+  }
+}
+
+/**
+ * Asks for a name the server will take. It checks the name each time it starts, so one it refuses
+ * would keep it from starting.
+ * @param {Tools} tools
+ */
+async function askHostName(tools) {
+  for (;;) {
+    const name = await tools.ask(
+      "What your friends call you. Everyone is told this person can read messages: ",
+    );
+    try {
+      return checkPlainText(name, {
+        name: "name",
+        maxLength: LIMITS.nameLength,
+        isOneLine: true,
+      });
+    } catch (error) {
+      if (!(error instanceof RuleError)) throw error;
+      tools.say(`${error.message} ${error.next}`);
+    }
   }
 }
 
@@ -149,11 +193,7 @@ async function collectSecrets(tools, server, existing) {
   const secrets = {};
   if (isMissing("HOST_GITHUB_ID")) secrets.HOST_GITHUB_ID = await askWhoHosts(tools);
   if (isMissing("HOST_NAME")) {
-    secrets.HOST_NAME = await askUntilValid(
-      tools,
-      "What your friends call you. Everyone is told this person can read messages: ",
-      { pattern: /^\P{C}{1,40}$/u, hint: "Use up to 40 characters." },
-    );
+    secrets.HOST_NAME = await askHostName(tools);
   }
   if (isMissing("GITHUB_CLIENT_ID") || isMissing("GITHUB_CLIENT_SECRET")) {
     const link = writeGitHubAppLink(server);

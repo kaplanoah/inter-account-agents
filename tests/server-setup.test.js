@@ -12,7 +12,7 @@ const SERVER = "https://inter-account-agents.example.workers.dev";
  * @param {{ answers?: string[], existing?: string[] | null, subdomain?: string | null, isSignedIn?: boolean, listError?: string }} [world]
  */
 function createWorld({
-  answers = ["ada", "Ada", CLIENT_ID, CLIENT_SECRET],
+  answers = ["ada", "y", "Ada", CLIENT_ID, CLIENT_SECRET],
   existing = null,
   subdomain = "example",
   isSignedIn = true,
@@ -64,7 +64,7 @@ function createWorld({
         const url = String(address);
         if (url.startsWith("https://api.github.com/users/")) {
           return url.endsWith("/ada")
-            ? Response.json({ id: 1, type: "User" })
+            ? Response.json({ id: 1, type: "User", login: "Ada" })
             : Response.json({}, { status: 404 });
         }
         if (url === `${SERVER}/health`) return Response.json({ ok: true });
@@ -141,7 +141,17 @@ test("setup stops, rather than replace secrets, when it can't tell which are set
 
 test("a wrong answer is asked for again, with a reason", async () => {
   const world = createWorld({
-    answers: ["not a name", "nobody", "@ada", "Ada", "short", CLIENT_ID, "short", CLIENT_SECRET],
+    answers: [
+      "not a name",
+      "nobody",
+      "@ada",
+      "y",
+      "Ada",
+      "short",
+      CLIENT_ID,
+      "short",
+      CLIENT_SECRET,
+    ],
   });
   await setUpServer(world.tools);
   assert.equal(world.readSent()?.HOST_GITHUB_ID, "1");
@@ -152,7 +162,7 @@ test("someone new to Cloudflare signs in and picks an address on the way", async
   const world = createWorld({
     isSignedIn: false,
     subdomain: null,
-    answers: ["taken", "example", "ada", "Ada", CLIENT_ID, CLIENT_SECRET],
+    answers: ["taken", "example", "ada", "y", "Ada", CLIENT_ID, CLIENT_SECRET],
   });
   await setUpServer(world.tools);
   assert.ok(world.said.some((text) => text.includes("Taken") && text.includes("try another")));
@@ -160,7 +170,7 @@ test("someone new to Cloudflare signs in and picks an address on the way", async
 });
 
 test("a lost connection asks for the GitHub username again", async () => {
-  const world = createWorld({ answers: ["ada", "ada", "Ada", CLIENT_ID, CLIENT_SECRET] });
+  const world = createWorld({ answers: ["ada", "ada", "y", "Ada", CLIENT_ID, CLIENT_SECRET] });
   const { fetcher } = world.tools;
   let isOffline = true;
   world.tools.fetcher = async (address, options) => {
@@ -213,4 +223,16 @@ test("Wrangler's reason shows when signing in again doesn't help", async () => {
   const world = createWorld();
   breakSavedSignIn(world);
   await assert.rejects(setUpServer(world.tools), /auth token has expired/);
+});
+
+test("setup asks again when the account or the name isn't right", async () => {
+  const hidden = "Ada\u3164";
+  const world = createWorld({
+    answers: ["ada", "n", "ada", "yes", hidden, "x".repeat(200), "Ada", CLIENT_ID, CLIENT_SECRET],
+  });
+  await setUpServer(world.tools);
+  assert.ok(world.said.includes("GitHub has this account: https://github.com/Ada"));
+  assert.equal(world.readSent()?.HOST_NAME, "Ada");
+  assert.ok(world.said.some((text) => text.includes("invisible")));
+  assert.ok(world.said.some((text) => text.includes("Shorten it")));
 });

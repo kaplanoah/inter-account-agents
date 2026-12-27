@@ -1,3 +1,6 @@
+import { LIMITS } from "../worker/src/core/limits.js";
+import { checkPlainText } from "../worker/src/core/plain-text.js";
+import { RuleError } from "../worker/src/core/rule-error.js";
 import { findSubdomain, registerSubdomain } from "./workers-subdomain.js";
 
 const REPOSITORY = "https://github.com/kaplanoah/inter-account-agents";
@@ -124,6 +127,8 @@ function listSecrets(tools, accountId) {
 }
 
 /**
+ * The GitHub id of whoever will run the server. A typo can be someone else's username, and would
+ * make them the host, so the person confirms the account.
  * @param {Tools} tools
  */
 async function askWhoHosts(tools) {
@@ -139,13 +144,39 @@ async function askWhoHosts(tools) {
       .catch(() => null);
     const user = /** @type {any} */ (await response?.json().catch(() => null));
     if (response?.ok && Number.isSafeInteger(user?.id) && user.type === "User") {
-      return String(user.id);
+      tools.say(`GitHub has this account: https://github.com/${user.login}`);
+      const answer = await tools.ask("Is that you? It will run the server. (y/n) ");
+      if (/^y(es)?$/i.test(answer.trim())) return String(user.id);
+      continue;
     }
     tools.say(
       response?.status === 404
         ? "GitHub has no user with that name. Check the spelling."
         : "GitHub didn't answer. Check your internet connection, wait a minute, then try again.",
     );
+  }
+}
+
+/**
+ * Asks for a name the server will take. It checks the name each time it starts, so one it refuses
+ * would keep it from starting.
+ * @param {Tools} tools
+ */
+async function askHostName(tools) {
+  for (;;) {
+    const name = await tools.ask(
+      "What your friends call you. Everyone is told this person can read messages: ",
+    );
+    try {
+      return checkPlainText(name, {
+        name: "name",
+        maxLength: LIMITS.nameLength,
+        isOneLine: true,
+      });
+    } catch (error) {
+      if (!(error instanceof RuleError)) throw error;
+      tools.say(`${error.message} ${error.next}`);
+    }
   }
 }
 
@@ -162,11 +193,7 @@ async function collectSecrets(tools, server, existing) {
   const secrets = {};
   if (isMissing("HOST_GITHUB_ID")) secrets.HOST_GITHUB_ID = await askWhoHosts(tools);
   if (isMissing("HOST_NAME")) {
-    secrets.HOST_NAME = await askUntilValid(
-      tools,
-      "What your friends call you. Everyone is told this person can read messages: ",
-      { pattern: /^\P{C}{1,40}$/u, hint: "Use up to 40 characters." },
-    );
+    secrets.HOST_NAME = await askHostName(tools);
   }
   if (isMissing("GITHUB_CLIENT_ID") || isMissing("GITHUB_CLIENT_SECRET")) {
     const link = writeGitHubAppLink(server);

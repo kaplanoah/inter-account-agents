@@ -107,10 +107,8 @@ jobs:
         run: |
           token="$CLAUDE_CODE_OAUTH_TOKEN"
           [ -z "$token" ] && exit 0
-          spaces=$(printf '%s' "$token" | tr -cd ' \t\r\n' | wc -c)
-          echo "CLAUDE_CODE_OAUTH_TOKEN is ${#token} characters, with $spaces spaces or line breaks."
-          if [ "$spaces" -gt 0 ]; then
-            echo "::error::CLAUDE_CODE_OAUTH_TOKEN has $spaces spaces or line breaks. Paste it again as one line."
+          if [[ "$token" =~ [[:space:]] ]]; then
+            echo "::error::CLAUDE_CODE_OAUTH_TOKEN has spaces or line breaks. Paste it again as one line."
             exit 1
           fi
           case "$token" in

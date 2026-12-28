@@ -137,7 +137,11 @@ async function answerOAuthErrors(request, person, run) {
         );
         return goBackToClaude(request, page, error.redirectTo);
       }
-      throw new RuleError("bad_authorization", error.description, START_AGAIN);
+      throw new RuleError(
+        "bad_authorization",
+        "That request to connect didn't work. It may have expired, been used already, or come from another browser.",
+        START_AGAIN,
+      );
     }
     if (error instanceof CimdFetchError) {
       throw new RuleError("bad_app", "That app could not be verified.", START_AGAIN);

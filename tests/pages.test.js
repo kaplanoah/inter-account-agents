@@ -105,7 +105,7 @@ test("the form for a Fire URL checks it as the server does, so a mistake keeps t
   for (const door of /** @type {const} */ (["chat", "background"])) {
     server.run(server.ada, "page", "saveConnection", { door });
   }
-  const page = await (await browse(ada, "/setup")).text();
+  const page = await (await browse(ada, "/setup?task=ready")).text();
   const pattern = /name="fireUrl"[^>]*pattern="([^"]*)"/.exec(page)?.[1] ?? "";
   // The flag browsers read it with, which refuses some patterns that work without it.
   const check = new RegExp(`^(?:${pattern})$`, "v");
@@ -291,7 +291,7 @@ test("text to copy looks different from code to read, and has a label", async ()
   const { browse, ada } = createTestWebsite();
   for (const [browser, path] of /** @type {const} */ ([
     [null, "/"],
-    [ada, "/setup"],
+    [ada, "/setup?help=on"],
     [ada, "/settings"],
     [ada, "/people"],
   ])) {
@@ -312,7 +312,9 @@ test("a link to Claude opens a new tab and says so, so the setup page stays open
   const { server, browse, ada } = createTestWebsite();
   const readPages = async () =>
     (await (await browse(ada, "/setup")).text()) +
-    (await (await browse(ada, "/setup?by=hand")).text());
+    (await (await browse(ada, "/setup?help=on")).text()) +
+    (await (await browse(ada, "/setup?by=hand")).text()) +
+    (await (await browse(ada, "/setup?task=trig_1")).text());
   const readClaudeLinks = async () => {
     const page = await readPages();
     return [...page.matchAll(/<a [^>]*href="https:[^]*?<\/a\s*>/g)].map(([link]) => link);
@@ -322,7 +324,7 @@ test("a link to Claude opens a new tab and says so, so the setup page stays open
     server.run(server.ada, "page", "saveConnection", { door });
     links.push(...(await readClaudeLinks()));
   }
-  assert.equal(links.length, 9);
+  assert.equal(links.length, 17);
   for (const link of links) {
     assert.match(
       link,
@@ -362,12 +364,11 @@ test("every color in code has a style, and is easy to read in light and dark", a
 
 test("setup is titled by its step, shows how far along it is, and leads back from Claude", async () => {
   const { server, browse, ada } = createTestWebsite();
-  const page = await (await browse(ada, "/setup?by=hand")).text();
+  const page = await (await browse(ada, "/setup")).text();
   assert.match(page, /<h1>Connect your Claude<\/h1>/);
   assert.match(page, /Setup, step 2 of 5/);
   assert.equal(page.match(/<span class="reached">/g)?.length, 2);
-  assert.match(page, /<a class="button quiet" href="\/setup\?by=hand">I've done it<\/a>/);
-  assert.ok(page.lastIndexOf("Add it to Claude") < page.indexOf("If you get stuck"));
+  assert.ok(page.lastIndexOf("Add it to Claude") < page.indexOf("Stuck?"));
 
   finishSetup(server, ada.personId);
   const [title] = await readTitles(await browse(ada, "/setup"));

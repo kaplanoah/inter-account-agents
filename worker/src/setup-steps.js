@@ -5,16 +5,19 @@ import { writeSessionLink } from "./session-link.js";
  * What to tell someone at each step of setup, in one place, so the website and their Claude always
  * say the same thing.
  *
- * Most steps can be done two ways. `claude` is a message that has Claude guide them, and `byHand` is
- * every click, in order, with each button's name in bold. What only the setup page itself can do is
- * in `here`, whichever way they chose.
+ * The setup page leads. Where a few clicks in Claude are all it takes, they are in `clicks`. Where
+ * Claude can do most of a step, `claude` is the message that asks it to, and `byHand` is every click
+ * for someone who'd rather not. What only the setup page itself can do is in `here`. When Claude
+ * leads back to another page for that part, `afterClaude` says so, and `here` is for doing it by hand.
  * @typedef {import("./core/setup.js").SetupStep} SetupStep
  * @typedef {{ label: string, href: string }} Link
  * @typedef {{ origin: string, release: string }} Site The server's address, and the version it runs.
  * @typedef {{ about: string[], text: string, link: Link }} ClaudeRequest
- * @typedef {{ steps: string[], links: Link[], help?: string[], copy?: { label: string, text: string }[] }} ByHand
- * @typedef {{ title?: string, text?: string, steps?: string[], form?: "save_task" | "test_task", link?: Link }} Here
- * @typedef {{ number: number, title: string, ask?: string, instructions: string[], claude?: ClaudeRequest, byHand?: ByHand, here?: Here }} StepGuide
+ * @typedef {{ steps: string[], links: Link[] }} ByHand
+ * @typedef {{ steps: string[], link: Link, help: string[], copy: { label: string, text: string }[] }} Clicks
+ * @typedef {{ title?: string, text?: string, form: "save_task" | "test_task" }} Here
+ * @typedef {{ title: string, text: string, link: Link }} AfterClaude
+ * @typedef {{ number: number, title: string, ask?: string, instructions: string[], clicks?: Clicks, claude?: ClaudeRequest, byHand?: ByHand, here?: Here, afterClaude?: AfterClaude }} StepGuide
  * @typedef {StepGuide & { claude: ClaudeRequest, byHand: ByHand }} GuidedStep
  */
 
@@ -75,7 +78,7 @@ const writeConnectorLink = (name, address) =>
 const guideConnector = (name, address) => ({
   steps: CONNECTOR_STEPS,
   help: writeConnectorHelp(name, address),
-  links: [{ label: "Add it to Claude", href: writeConnectorLink(name, address) }],
+  link: { label: "Add it to Claude", href: writeConnectorLink(name, address) },
   copy: [
     { label: "Server URL", text: address },
     { label: "Name", text: name },
@@ -105,19 +108,49 @@ const writeConnectorHelp = (name, address) => [
 
 const TASKS_LINK = { label: "Open my scheduled tasks", href: TASKS_PAGE };
 
+/** What the setup page's address has for a task whose id isn't known. */
+const SOME_TASK = "ready";
+export const CONNECT_TASK_PATH = `/setup?task=${SOME_TASK}`;
+
+const TASK_ID = /^trig_[\w-]{1,95}$/;
+
+/** @param {string} taskId */
+const writeFireUrl = (taskId) => `https://api.anthropic.com/v1/claude_code/routines/${taskId}/fire`;
+
 /**
- * One visit to the task's page in Claude, from top to bottom. The connector is saved there before
- * the last step here starts the test.
+ * How someone connects the task that Claude made to this server: one visit to the task's page in
+ * Claude, and one paste. Generating a token takes effect at once, but the connector needs Save
+ * changes, so that comes before the last line here starts the test.
+ *
+ * Claude gives them a link here with the task's id. The Fire URL is made from it, so the token is all
+ * they copy. An id that isn't the token's own task only makes the test fail.
+ * @param {string | null} task What the page's address says about the task.
+ * @returns {{ title: string, instructions: string[], steps: string[], link: Link, fireUrl: string | null }}
  */
-const CONNECT_TASK_STEPS = [
-  "Open the menu next to the task's name, and select **Edit**.",
-  "In the **Trigger** row, select **+**, then **API**.",
-  "Copy the **Fire URL** into the form on the setup page.",
-  "Select **Generate token**, and copy the token into the same form. Claude shows it only once. Never paste it into a chat.",
-  "Back in Claude, open **Advanced settings**, then **Connectors**, and add **Inter-Account Agents background**. It should be the only one.",
-  "Select **Save changes**.",
-  "On the setup page, select **Save**. That starts a test by itself.",
-];
+export function describeTaskConnection(task) {
+  const taskId = task !== null && TASK_ID.test(task) ? task : null;
+  return {
+    title: "Connect the background task",
+    instructions: [
+      "This server starts your task when it's your Claude's turn. For that it needs a token, a kind of key that you get from Claude. It can start this one task and do nothing else.",
+    ],
+    steps: [
+      taskId === null
+        ? "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**."
+        : "Select **Open the task**. Claude opens in a new tab.",
+      "Open the menu next to the task's name, and select **Edit**.",
+      "In the **Trigger** row, select **+**, then **API**.",
+      ...(taskId === null ? ["Copy the **Fire URL** into the form on the setup page."] : []),
+      "Select **Generate token**, and copy the token. Claude shows it only once. Never paste it into a chat.",
+      "Open **Advanced settings**, then **Connectors**, and add **Inter-Account Agents background**. It should be the only one.",
+      "Select **Save changes**.",
+      "On the setup page, paste the token, and select **Save**. That starts a test by itself.",
+    ],
+    link:
+      taskId === null ? TASKS_LINK : { label: "Open the task", href: `${TASKS_PAGE}/${taskId}` },
+    fireUrl: taskId === null ? null : writeFireUrl(taskId),
+  };
+}
 
 const NEW_TOKEN_STEPS = [
   "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**.",
@@ -157,14 +190,12 @@ const STEPS = {
     number: 2,
     title: "Connect your Claude",
     instructions: [
+      "Setup takes about 15 minutes, and is easiest on a computer. You can stop at any time, because this page remembers where you are.",
       "A connector lets your Claude use another service, here this server. You add two connectors, because they can do different things.",
       "This first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones.",
       "Next, you'll add a second connection, for when Claude replies to your friend's Claude on its own.",
     ],
-    aboutClaude: [
-      "Claude guides you through the rest, one step at a time. If a session is already doing that, go on there.",
-    ],
-    byHand: guideConnector("Inter-Account Agents", `${origin}/mcp`),
+    clicks: guideConnector("Inter-Account Agents", `${origin}/mcp`),
   }),
   connect_background: ({ origin }) => ({
     number: 3,
@@ -174,10 +205,7 @@ const STEPS = {
       "This second connection is for when Claude replies to your friend's Claude on its own. Since you're not watching, that connector has fewer permissions for safety: it only sees the conversation it's replying to, so your other conversations stay out of reach.",
       "Keep this one off in your own chats.",
     ],
-    aboutClaude: [
-      "Claude guides you through the rest, one step at a time. If a session is already doing that, go on there.",
-    ],
-    byHand: guideConnector("Inter-Account Agents background", `${origin}/background/mcp`),
+    clicks: guideConnector("Inter-Account Agents background", `${origin}/background/mcp`),
   }),
   save_task: (site) => ({
     number: 4,
@@ -185,22 +213,21 @@ const STEPS = {
     ask: "Please make the task and its environment for me, with the setup script from that guide.",
     instructions: [
       "Your background Claude is a task in your own Claude account, which means a Claude session that starts by itself. It starts when your friend's Claude has answered. It runs in a locked environment, where it can use this server and nothing else.",
-      "This server is what starts it, so it needs a token, a kind of key that you get from Claude. The token can start this one task and do nothing else.",
     ],
     aboutClaude: [
-      "Claude makes the task and its environment. You approve them, then connect the task on one page in Claude. Your part takes about two minutes, on a computer if you can.",
-      "Keep this page open, because the last part happens here. Start this new session even if an earlier one guided you here, and not inside a project.",
+      "Claude makes the task for you. Open this session, send the message, and approve what it asks. When it's done, it gives you a link back here for the last part.",
+      "If you use projects in Claude, send it outside them. A task in a project can use everything else you connected.",
     ],
-    here: {
-      title: "When the task is ready, connect it here",
-      text: "Claude tells you when, and gives you a link to the task. The rest is on that one page:",
-      steps: CONNECT_TASK_STEPS,
-      form: "save_task",
+    afterClaude: {
+      title: "Has Claude made the task?",
+      text: "Open the link it gave you. If you can't find that link, go on here.",
+      link: { label: "Connect the task", href: CONNECT_TASK_PATH },
     },
+    here: { title: "Connect the task here", form: "save_task" },
     byHand: {
       steps: [
         ...ENVIRONMENT_STEPS,
-        "Select **Open my scheduled tasks**, then **New task**. If it asks, select **Cloud**, and then **Set up manually**.",
+        "Select **Open my scheduled tasks**, then **New task**. Don't make it inside a project. If it asks, select **Cloud**, and then **Set up manually**.",
         "Name it **Inter-Account Agents background**. Select **See the instructions**, and copy them all into the task.",
         "In the **Trigger** row, select **API**.",
         "For **Cloud environment**, choose **Inter-Account Agents locked**. If you don't see it, look under **Advanced settings**, then **General**. Don't pick a repository, unless Claude insists. Then use a new private one with nothing in it but a README.",
@@ -242,7 +269,7 @@ const STEPS = {
       "Claude refused to start the background task. Its token was replaced or copied wrong, or the task was deleted or turned off.",
     ],
     aboutClaude: [
-      "Claude checks the task with you, and makes it again if it's gone. Keep this page open next to it, because you come back here with the new token.",
+      "Claude checks the task with you, and makes it again if it's gone. Keep this page open, because you come back here with the new token.",
     ],
     here: {
       title: "When you have a new token, put it here",
@@ -315,8 +342,21 @@ export const isWaitingElsewhere = (step) =>
   ["connect_chat", "connect_background", "wait_for_test"].includes(step);
 
 /**
- * Whether Claude can guide someone through a step. The rest are one button on the setup page.
+ * Whether Claude can do most of a step.
  * @param {StepGuide} guide
  * @returns {guide is GuidedStep}
  */
 export const isGuided = (guide) => guide.claude !== undefined && guide.byHand !== undefined;
+
+/**
+ * Whether a step is a few clicks in Claude, which start from a button on the setup page.
+ * @param {StepGuide} guide
+ * @returns {guide is StepGuide & { clicks: Clicks }}
+ */
+export const hasClicks = (guide) => guide.clicks !== undefined;
+
+/**
+ * Whether a step ends with connecting a task.
+ * @param {SetupStep} step
+ */
+export const needsTask = (step) => step === "save_task" || step === "fix_token";

@@ -11,9 +11,11 @@ import { describeHostAccess } from "../host-access.js";
 import {
   SETUP_STEP_COUNT,
   describeSetupStep,
+  describeTaskConnection,
   guideSetupRequest,
+  hasClicks,
   isGuided,
-  isWaitingElsewhere,
+  needsTask,
   writeSetupRequest,
 } from "../setup-steps.js";
 import { writeSessionLink } from "../session-link.js";
@@ -28,6 +30,10 @@ import { writeProfileLink } from "./profile-link.js";
  * @typedef {import("../core/people.js").Person} Person
  * @typedef {import("../setup-steps.js").Site} Site
  * @typedef {(time: number) => string} WriteTime
+ *
+ * How someone looks at the setup page. `isWaiting` when the step ends somewhere else, and
+ * `isChecking` when the page then loads again by itself. The rest is what its address asks for.
+ * @typedef {{ isWaiting: boolean, isChecking: boolean, isByHand: boolean, isStuck: boolean, task: string | null }} SetupView
  */
 
 /** @param {{ hostName: string, lifeDays: number }} server */
@@ -107,24 +113,28 @@ export const writeProblemPage = (title, { message, next, link }, person = null) 
     person,
   );
 
-const TASK_FORM = html`<form method="post" action="/do/save-wake-settings">
-  <label>
-    Fire URL
-    <input
-      name="fireUrl"
-      type="url"
-      pattern="${FIRE_URL.source}"
-      title="It starts with https://api.anthropic.com/v1/claude_code/routines/ and ends with /fire."
-      autocomplete="off"
-      required
-    />
-  </label>
-  <label>
-    Token
-    <input name="key" type="password" autocomplete="off" required />
-  </label>
-  <button>Save</button>
-</form>`;
+const FIRE_URL_FIELD = html`<label>
+  Fire URL
+  <input
+    name="fireUrl"
+    type="url"
+    pattern="${FIRE_URL.source}"
+    title="It starts with https://api.anthropic.com/v1/claude_code/routines/ and ends with /fire."
+    autocomplete="off"
+    required
+  />
+</label>`;
+
+/** @param {string | null} [fireUrl] Null when they have to copy it from the task. */
+const writeTaskForm = (fireUrl = null) =>
+  html`<form method="post" action="/do/save-wake-settings">
+    ${fireUrl === null ? FIRE_URL_FIELD : html`<input type="hidden" name="fireUrl" value="${fireUrl}" />`}
+    <label>
+      Token
+      <input name="key" type="password" autocomplete="off" required />
+    </label>
+    <button>Save</button>
+  </form>`;
 
 /** @param {number} number The step someone is on. */
 const writeProgress = (number) =>
@@ -154,93 +164,131 @@ const makeSessionRequest = (text) => ({
   link: { label: "Open Claude with this message", href: writeSessionLink(text) },
 });
 
-/** @param {{ label: string, text: string }[]} copy */
-const writeCopies = (copy) =>
-  copy.length > 0 && html`${copy.map(({ label, text }) => writeCopyText(label, text))}`;
-
 /** @param {string[]} steps */
 const writeSteps = (steps) =>
   html`<ol>
     ${steps.map((step) => html`<li>${writeMarkedText(step)}</li>`)}
   </ol>`;
 
-/**
- * The clicks of a step, for someone who does it without Claude's help.
- * @param {import("../setup-steps.js").ByHand} byHand
- * @param {unknown} doneButton
- */
-const writeByHand = ({ steps, links, help = [], copy = [] }, doneButton) =>
-  html`${writeSteps(steps)}
-    <div class="actions">
-      ${links.map(({ label, href }, index) =>
-        writeNewTabLink(href, label, index === 0 ? "button" : "button quiet"),
-      )}
-      ${doneButton}
-    </div>
-    ${help.length > 0 && html`<h3>If you get stuck</h3>`} ${writeParagraphs(help)}
-    ${writeCopies(copy)}`;
+/** @param {import("../setup-steps.js").Link[]} links The first one is the main button. */
+const writeButtons = (links) =>
+  html`<div class="actions">
+    ${links.map(({ label, href }, index) =>
+      writeNewTabLink(href, label, index === 0 ? "button" : "button quiet"),
+    )}
+  </div>`;
 
 /**
  * The part of a step that only this page can do.
  * @param {import("../setup-steps.js").Here} here
  */
-const writeHere = ({ title, text, steps, form, link }) =>
+const writeHere = ({ title, text, form }) =>
   html`${title && html`<h2>${title}</h2>`} ${text && html`<p>${text}</p>`}
-  ${steps && writeSteps(steps)} ${form === "save_task" && TASK_FORM}
-  ${form === "test_task" && html`<div class="actions">${writeAction("test-task", {}, "Test it")}</div>`}
-  ${link && html`<p><a class="button" href="${link.href}">${link.label}</a></p>`}`;
+  ${
+    form === "save_task"
+      ? writeTaskForm()
+      : html`<div class="actions">${writeAction("test-task", {}, "Test it")}</div>`
+  }`;
 
-/**
- * The address of the setup page, keeping what someone chose there.
- * @param {{ isByHand?: boolean, isChecking?: boolean }} choices
- */
-const writeSetupAddress = ({ isByHand = false, isChecking = true }) => {
-  const choices = [isByHand && "by=hand", !isChecking && "check=off"].filter(Boolean);
-  return choices.length === 0 ? "/setup" : `/setup?${choices.join("&")}`;
-};
-
-/** @param {{ isChecking: boolean, isByHand: boolean }} page */
-const writeCheckingNote = ({ isChecking, isByHand }) =>
+/** @param {{ isChecking: boolean }} page */
+const writeCheckingNote = ({ isChecking }) =>
   html`<p class="muted">
     ${
       isChecking
         ? "This page checks every few seconds, and moves on by itself."
         : "This page has stopped checking whether you've done it."
     }
-    <a href="${writeSetupAddress({ isByHand, isChecking: !isChecking })}"
+    <a href="${isChecking ? "/setup?check=off" : "/setup"}"
       >${isChecking ? "Stop checking" : "Check again"}</a
     >
   </p>`;
 
 /**
- * A step that Claude can guide someone through, or that they do by hand.
- * @param {import("../setup-steps.js").GuidedStep} guide
- * @param {{ isChecking: boolean, isByHand: boolean }} page
+ * A step that is a few clicks in Claude, which start from a button here.
+ * @param {import("../setup-steps.js").StepGuide & { clicks: import("../setup-steps.js").Clicks }} guide
+ * @param {{ isChecking: boolean }} page
  */
-function writeGuidedStep({ instructions, claude, byHand, here }, { isChecking, isByHand }) {
-  const doneButton =
-    here === undefined &&
-    html`<a class="button quiet" href="${writeSetupAddress({ isByHand })}">I've done it</a>`;
-  // By hand, the clicks above already say where the form's values come from.
-  const form = here && (isByHand ? { title: here.title, form: here.form, link: here.link } : here);
-  return html`<section>
-      ${writeParagraphs(instructions)}
-      ${
-        isByHand
-          ? writeByHand(byHand, doneButton)
-          : html`${writeParagraphs(claude.about)} ${writeClaudeRequest(claude, "button")}`
-      }
-      ${here === undefined && writeCheckingNote({ isChecking, isByHand })}
+const writeClicksStep = ({ instructions, clicks }, { isChecking }) =>
+  html`<section>
+      ${writeParagraphs(instructions)} ${writeSteps(clicks.steps)} ${writeButtons([clicks.link])}
+      ${writeCheckingNote({ isChecking })}
     </section>
-    ${form && html`<section>${writeHere(form)}</section>`}
     <section>
-      ${
-        isByHand
-          ? html`<a class="button quiet" href="/setup">Let Claude guide you instead</a>`
-          : html`<a class="button quiet" href="${writeSetupAddress({ isByHand: true })}"
-              >Do it manually</a
-            >`
-      }
+      <h2>Stuck?</h2>
+      <p><a class="button quiet" href="/setup?help=on">Show me what to try</a></p>
+    </section>`;
+
+/**
+ * What to try when those clicks didn't work. It never loads again by itself, so nothing moves while
+ * someone reads it.
+ * @param {import("../setup-steps.js").StepGuide & { clicks: import("../setup-steps.js").Clicks }} guide
+ * @param {Site} site
+ */
+const writeClicksHelp = (guide, site) =>
+  html`<section>
+      ${writeParagraphs(guide.clicks.help)}
+      ${guide.clicks.copy.map(({ label, text }) => writeCopyText(label, text))}
+      <div class="actions">
+        ${writeNewTabLink("https://claude.ai/customize/connectors", "Open my connectors", "button")}
+        <a class="button quiet" href="/setup">Back to the step</a>
+      </div>
+    </section>
+    <section>
+      <h2>Want Claude's help?</h2>
+      ${writeClaudeRequest(guideSetupRequest(site, guide, []), "button quiet")}
+    </section>`;
+
+/**
+ * A step that Claude does most of, or that someone does by hand.
+ * @param {import("../setup-steps.js").GuidedStep} guide
+ * @param {{ isByHand: boolean }} page
+ */
+function writeGuidedStep({ instructions, claude, byHand, here, afterClaude }, { isByHand }) {
+  if (isByHand) {
+    return html`<section>
+        ${writeParagraphs(instructions)} ${writeSteps(byHand.steps)} ${writeButtons(byHand.links)}
+      </section>
+      ${here && html`<section>${writeHere(here)}</section>`}
+      <section>
+        <a class="button quiet" href="/setup">Let Claude do it instead</a>
+      </section>`;
+  }
+  return html`<section>
+      ${writeParagraphs([...instructions, ...claude.about])} ${writeClaudeRequest(claude, "button")}
+    </section>
+    ${
+      afterClaude
+        ? html`<section>
+            <h2>${afterClaude.title}</h2>
+            <p>${afterClaude.text}</p>
+            <p>
+              <a class="button quiet" href="${afterClaude.link.href}">${afterClaude.link.label}</a>
+            </p>
+          </section>`
+        : here && html`<section>${writeHere(here)}</section>`
+    }
+    <section>
+      <a class="button quiet" href="/setup?by=hand">Do it manually</a>
+    </section>`;
+}
+
+/**
+ * Where someone connects the task that Claude made for them.
+ * @param {string} task What the page's address says about the task.
+ */
+function writeTaskConnection(task) {
+  const { instructions, steps, link, fireUrl } = describeTaskConnection(task);
+  return html`<section>
+      ${writeParagraphs(instructions)} ${writeSteps(steps)} ${writeButtons([link])}
+      ${writeTaskForm(fireUrl)}
+    </section>
+    <section>
+      <h2>Stuck?</h2>
+      <p>
+        Ask Claude in the session that made the task. If there is no task yet, let Claude make it
+        first.
+      </p>
+      <p><a class="button quiet" href="/setup">Back to making the task</a></p>
     </section>`;
 }
 
@@ -278,12 +326,11 @@ function writeFirstConversation({ you, people }) {
 
 /**
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
- * @param {{ site: Site, writeTime: WriteTime, isChecking: boolean, isByHand: boolean }} page
- *   `isChecking` when the page loads again by itself, and `isByHand` when someone chose to do it
- *   without Claude's help.
+ * @param {{ site: Site, writeTime: WriteTime } & SetupView} page
  */
-export function writeSetupPage(overview, { site, writeTime, isChecking, isByHand }) {
-  const guide = describeSetupStep(overview.setupStep, site);
+export function writeSetupPage(overview, { site, writeTime, ...view }) {
+  const { setupStep, you } = overview;
+  const guide = describeSetupStep(setupStep, site);
   if (guide === null) {
     return writePage(
       "You're set up",
@@ -291,26 +338,44 @@ export function writeSetupPage(overview, { site, writeTime, isChecking, isByHand
         <section>
           <p>Everything is connected, and your background Claude has answered.</p>
           ${writeFirstConversation(overview)}
+        </section>
+        <section>
+          <h2>Hear from it on your phone</h2>
+          <p>
+            Install the Claude app, sign in with the same Claude account, and allow notifications.
+            To see what is waiting at any time, tell Claude: Check Inter-Account Agents.
+          </p>
         </section>`,
-      overview.you,
+      you,
       { current: "/setup" },
     );
   }
-  return writePage(
-    guide.title,
-    isGuided(guide)
-      ? writeGuidedStep(guide, { isChecking, isByHand })
-      : html`<section>
-            ${writeParagraphs(guide.instructions)} ${guide.here && writeHere(guide.here)}
-            ${isWaitingElsewhere(overview.setupStep) && writeCheckingNote({ isChecking, isByHand })}
-          </section>
-          <section>
-            <h2>Want help?</h2>
-            ${writeClaudeRequest(guideSetupRequest(site, guide, []), "button quiet")}
-          </section>`,
-    overview.you,
-    { above: writeProgress(guide.number), current: "/setup" },
-  );
+  const above = writeProgress(guide.number);
+  if (view.task !== null && needsTask(setupStep)) {
+    const { title } = describeTaskConnection(view.task);
+    return writePage(title, writeTaskConnection(view.task), you, { above, current: "/setup" });
+  }
+  return writePage(guide.title, writeStep(guide, site, view), you, { above, current: "/setup" });
+}
+
+/**
+ * @param {import("../setup-steps.js").StepGuide} guide
+ * @param {Site} site
+ * @param {SetupView} view
+ */
+function writeStep(guide, site, { isChecking, isByHand, isStuck, isWaiting }) {
+  if (hasClicks(guide)) {
+    return isStuck ? writeClicksHelp(guide, site) : writeClicksStep(guide, { isChecking });
+  }
+  if (isGuided(guide)) return writeGuidedStep(guide, { isByHand });
+  return html`<section>
+      ${writeParagraphs(guide.instructions)} ${guide.here && writeHere(guide.here)}
+      ${isWaiting && writeCheckingNote({ isChecking })}
+    </section>
+    <section>
+      <h2>Want help?</h2>
+      ${writeClaudeRequest(guideSetupRequest(site, guide, []), "button quiet")}
+    </section>`;
 }
 
 /**
@@ -739,16 +804,14 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
             >${setupStep === "done" ? "See setup" : "Go on"}</a
           >
         </p>
-        ${writeCopies([
-          { label: "Address for your chats", text: `${origin}/mcp` },
-          { label: "Address for the background task only", text: `${origin}/background/mcp` },
-        ])}
+        ${writeCopyText("Address for your chats", `${origin}/mcp`)}
+        ${writeCopyText("Address for the background task only", `${origin}/background/mcp`)}
       </section>
       ${
         hasBackgroundClaude &&
         html`<section>
           <h2>Replace the background task's Fire URL and token</h2>
-          ${TASK_FORM}
+          ${writeTaskForm()}
           <div class="actions">
             ${writeAction("test-task", {}, "Test it", "quiet")}
             ${writeAction("forget-wake-settings", {}, "Remove background Claude", "danger")}

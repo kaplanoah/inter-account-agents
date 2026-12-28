@@ -8,10 +8,9 @@ import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
 import { findNextDueTime, tidyUp } from "../worker/src/core/housekeeping.js";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
 import { claimWakeups, finishWakeup } from "../worker/src/core/wakeups.js";
-import { describeSetupStep } from "../worker/src/setup-steps.js";
+import { describeTaskConnection } from "../worker/src/setup-steps.js";
 import { createTestServer, finishSetup } from "./test-server.js";
 
-const SITE = { origin: "https://inter-account-agents.example.com", release: "0123456789ab" };
 const OUR_TOOLS = ["open_turn", "send_message", "wait_for_message", "finish_turn"];
 
 /**
@@ -170,7 +169,7 @@ test("a setup test without the guard doesn't finish setup", () => {
 
 test("the guide and the setup page give the same clicks for connecting the task", () => {
   const guide = readFileSync("docs/join.md", "utf8");
-  const steps = describeSetupStep("save_task", SITE)?.here?.steps ?? [];
+  const steps = describeTaskConnection("trig_1").steps;
   assert.ok(steps.length > 0);
   for (const [index, step] of steps.entries()) {
     const [sentence] = step.split(". ");

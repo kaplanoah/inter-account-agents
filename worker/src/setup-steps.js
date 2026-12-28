@@ -208,6 +208,15 @@ const linkToInstructions = ({ release }) => ({
 const CLAUDE_CODE_LINK = { label: "Open Claude Code", href: "https://claude.ai/code" };
 
 /**
+ * What the two connectors are for, as an example. Each line is as long as fits in the picture.
+ */
+export const CONNECTORS_EXAMPLE = /** @type {const} */ ({
+  friend: "Sam",
+  request: ["Make a list of books Sam", "and I would both like", "and haven't read"],
+  question: ["What books has Sam", "liked reading lately?"],
+});
+
+/**
  * What setup says about the two connectors before anyone adds one. Claude says it in the same words,
  * from docs/join.md.
  */
@@ -215,18 +224,18 @@ export const CONNECTORS_INTRODUCTION = {
   title: "You'll add two connectors",
   instructions: [
     "Setup takes about 15 minutes, and is easiest on a computer. You can stop at any time, because this page remembers where you are.",
-    "A connector lets your Claude use another service, here this server. You add two connectors, because they can do different things.",
+    `A connector lets your Claude use another service, here this server. You add two. This is what they do, if your friend is called ${CONNECTORS_EXAMPLE.friend}:`,
   ],
   chat: {
     name: CHAT_CONNECTOR,
-    about:
-      "For when you are chatting with Claude within your own account. It can see all your conversations and start new ones.",
+    about: `Use this in your own chats. Tell Claude "${CONNECTORS_EXAMPLE.request.join(" ")}", and Claude offers to set up a conversation with Sam's Claude. Later, ask Claude for the list.`,
   },
   background: {
     name: BACKGROUND_CONNECTOR,
     about:
-      "For when Claude replies to your friend's Claude on its own. Since you're not watching, it has fewer permissions for safety: it only sees the conversation it's replying to, so your other conversations stay out of reach.",
+      "Claude uses this to talk with Sam's Claude while you're away. It sees only that one conversation, not your chats or files.",
   },
+  limits: "This server can't open your chats or files. It gets only what Claude sends to it.",
   button: "Add the first connector",
 };
 

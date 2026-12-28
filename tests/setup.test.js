@@ -10,6 +10,7 @@ import { failWakeup, claimWakeups } from "../worker/src/core/wakeups.js";
 import { describeSetup, suggestAfterOverview } from "../worker/src/doors/next-steps.js";
 import { REPOSITORY } from "../worker/src/repository.js";
 import {
+  CONNECTORS_EXAMPLE,
   CONNECTORS_INTRODUCTION,
   describeSetupStep,
   describeTaskConnection,
@@ -445,16 +446,22 @@ test("only the first message to Claude asks to be set up, and later ones ask to 
 test("setup explains both connectors before anyone adds one, and each names itself again", async () => {
   const { server, browse, ada } = createTestWebsite();
   const read = async (path = "/setup") =>
-    (await (await browse(ada, path)).text()).replaceAll("&#39;", "'").replace(/\s+/g, " ");
-  const { title, instructions, chat, background, button } = CONNECTORS_INTRODUCTION;
+    (await (await browse(ada, path)).text())
+      .replaceAll("&#39;", "'")
+      .replaceAll("&quot;", '"')
+      .replace(/\s+/g, " ");
+  const { title, instructions, chat, background, limits, button } = CONNECTORS_INTRODUCTION;
   const introduction = await read();
   assert.ok(introduction.includes(`<h1>${title}</h1>`));
   assert.match(introduction, /Setup, step 2 of 5/);
-  for (const words of [...instructions, chat.about, background.about]) {
+  for (const words of [...instructions, chat.about, background.about, limits]) {
     assert.ok(introduction.includes(words), words);
   }
-  assert.match(introduction, new RegExp(`1\\. ${chat.name}[^]*2\\. ${background.name}`));
-  assert.equal(introduction.match(/<svg class="picture"/g)?.length, 2);
+  assert.match(introduction, new RegExp(`<h2>${chat.name}</h2>[^]*<h2>${background.name}</h2>`));
+  assert.equal(introduction.match(/<svg class="picture"/g)?.length, 1);
+  for (const line of [...CONNECTORS_EXAMPLE.request, ...CONNECTORS_EXAMPLE.question]) {
+    assert.match(introduction, new RegExp(`>"?${line.replace("?", "\\?")}"?</text>`));
+  }
   assert.doesNotMatch(introduction, /Add to Claude/, "one thing at a time");
   assert.match(introduction, new RegExp(`href="/setup\\?add=first" ?>${button}<`));
 
@@ -470,12 +477,13 @@ test("setup explains both connectors before anyone adds one, and each names itse
 
 test("Claude explains the connectors in the same words as the setup page", () => {
   const guide = readFileSync("docs/join.md", "utf8");
-  const { instructions, chat, background, button } = CONNECTORS_INTRODUCTION;
+  const { instructions, chat, background, limits, button } = CONNECTORS_INTRODUCTION;
   const [second] = describeSetupStep("connect_background", SITE)?.instructions ?? [];
   for (const words of [
     instructions[1],
     `**${chat.name}:** ${chat.about}`,
     `**${background.name}:** ${background.about}`,
+    limits,
     second,
   ]) {
     assert.ok(guide.includes(`> ${words}`), words);

@@ -273,6 +273,10 @@ test("each door offers only its own tools, and tells Claude who can read message
     chat.instructions,
     /"Work with Sam's Claude to pick a movie", they mean this server/,
   );
+  assert.match(
+    chat.instructions,
+    /in their own message here[^]*"Make a list of books Sam and I would both like and haven't read", first ask in one line[^]*Until they say yes, don't use this server's tools for it/,
+  );
   assert.match((await chat.call("check_conversations")).privacy, /Ada runs this server/);
 });
 

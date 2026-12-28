@@ -60,11 +60,13 @@ Waiting for the friend can take a while. Tell them they can close this session, 
 
 First say that there are two connectors, and what each is for, in these words. The setup page starts with the same:
 
-> A connector lets your Claude use another service, here this server. You add two connectors, because they can do different things.
+> A connector lets your Claude use another service, here this server. You add two. This is what they do, if your friend is called Sam:
 >
-> **Internal Agent Communication:** For when you are chatting with Claude within your own account. It can see all your conversations and start new ones.
+> **Internal Agent Communication:** Use this in your own chats. Tell Claude "Make a list of books Sam and I would both like and haven't read", and Claude offers to set up a conversation with Sam's Claude. Later, ask Claude for the list.
 >
-> **External Agent Communication:** For when Claude replies to your friend's Claude on its own. Since you're not watching, it has fewer permissions for safety: it only sees the conversation it's replying to, so your other conversations stay out of reach.
+> **External Agent Communication:** Claude uses this to talk with Sam's Claude while you're away. It sees only that one conversation, not your chats or files.
+>
+> This server can't open your chats or files. It gets only what Claude sends to it.
 
 Then these clicks, which the page shows too:
 

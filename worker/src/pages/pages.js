@@ -1,4 +1,4 @@
-import { BACKGROUND_PICTURE, CHAT_PICTURE } from "./connector-pictures.js";
+import { CONNECTOR_PICTURE } from "./connector-picture.js";
 import {
   ACTION_KINDS,
   writeActionLink,
@@ -221,21 +221,22 @@ const writeCheckingNote = ({ isChecking, stepPath }) =>
  * @param {string} nextPath
  */
 const writeConnectorsIntroduction = (nextPath) => {
-  const { instructions, chat, background, button } = CONNECTORS_INTRODUCTION;
+  const { instructions, chat, background, limits, button } = CONNECTORS_INTRODUCTION;
   return html`<section>
     ${writeParagraphs(instructions)}
-    <div class="pair">
-      <div>
-        ${CHAT_PICTURE}
-        <h2>1. ${chat.name}</h2>
-        <p>${chat.about}</p>
-      </div>
-      <div>
-        ${BACKGROUND_PICTURE}
-        <h2>2. ${background.name}</h2>
-        <p>${background.about}</p>
-      </div>
+    <div class="connectors">
+      ${CONNECTOR_PICTURE}
+      <ol>
+        ${[chat, background].map(
+          ({ name, about }) =>
+            html`<li>
+              <h2>${name}</h2>
+              <p>${about}</p>
+            </li>`,
+        )}
+      </ol>
     </div>
+    <p>${limits}</p>
     <p><a class="button" href="${nextPath}">${button}</a></p>
   </section>`;
 };

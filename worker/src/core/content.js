@@ -24,6 +24,8 @@ export const CONTENT_COLUMNS = /** @type {const} */ ([
     conversation: "conversation_id",
     owner: "person_id",
   },
+  { table: "questions", column: "question", conversation: "conversation_id", owner: "person_id" },
+  { table: "questions", column: "answer", conversation: "conversation_id", owner: "person_id" },
   { table: "agreed_actions", column: "title", conversation: "conversation_id", owner: "id" },
   { table: "agreed_actions", column: "place", conversation: "conversation_id", owner: "id" },
 ]);

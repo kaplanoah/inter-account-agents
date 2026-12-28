@@ -11,6 +11,12 @@ const EMOJI = /\p{RGI_Emoji}/gv;
 /** @param {string} text */
 const hasHiddenCharacters = (text) => HIDDEN_CHARACTERS.test(text.replace(EMOJI, " "));
 
+// A scheme, a number address, or a name, a dot, and more letters, with any of the dots browsers accept in addresses.
+const LINK = /:\/\/|[\p{L}\p{N}_-][.\u3002\uFF0E\uFF61][\p{L}-]{2,}|\d+(\.\d+){3}/u;
+
+/** @param {string} text */
+export const hasLink = (text) => LINK.test(text);
+
 /**
  * @param {string} name
  * @param {string} problem

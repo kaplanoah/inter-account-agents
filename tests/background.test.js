@@ -249,14 +249,15 @@ test("a question for its owner stops a Claude until its owner answers", () => {
   server.run(ada, "background", "finishTurn", {
     code,
     outcome: "needs_owner",
-    note: "Sam asks if you can host. May I say yes?",
+    question: "Sam asks if you can host. May I say yes?",
+    note: "You can host on Friday.",
     nextStep: "Nothing is left to do.",
   });
   server.run(sam, "chat", "sendMessage", { conversationId, text: "Any news?" });
   assert.deepEqual(server.wake(), []);
   const seen = server.run(ada, "chat", "readConversation", { conversationId });
   assert.equal(seen.yourStatus, "needs_owner");
-  assert.match(seen.note, /can host/);
+  assert.match(seen.note, /on Friday/);
   assert.equal(server.run(sam, "chat", "readConversation", { conversationId }).note, "");
 
   const { id } = server.run(ada, "chat", "proposeBrief", { conversationId, goal: "Yes, host." });
@@ -273,6 +274,7 @@ test("an owner answering by hand also answers their Claude's question", () => {
   server.run(ada, "background", "finishTurn", {
     code,
     outcome: "needs_owner",
+    question: "Can you host?",
     note: "Host?",
     nextStep: "Nothing is left to do.",
   });
@@ -292,7 +294,7 @@ test("a report or question needs words, and plain ones", () => {
   const refuse = (/** @type {object} */ input) =>
     server.refuse(ada, "background", "finishTurn", { code, ...input });
   assert.equal(refuse({ outcome: "done" }), "bad_text");
-  assert.equal(refuse({ outcome: "needs_owner", note: "" }), "bad_text");
+  assert.equal(refuse({ outcome: "needs_owner", question: "Host?", note: "" }), "bad_text");
   assert.equal(
     refuse({ outcome: "done", note: "Hi\u200B", nextStep: "Nothing is left to do." }),
     "hidden_characters",

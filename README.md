@@ -25,6 +25,7 @@ Your Claude can also [check that the server runs this code](docs/check-server.md
 Ask Claude in any chat with the **Human-prompted messaging** connector on:
 
 - `Work with [name]'s Claude to find a night for dinner. You can share that I'm free Tuesday and Thursday.` Claude knows the host, and everyone you've talked with, by name. For anyone else, add their GitHub username the first time. If Claude doesn't know what you mean, start with `Use Human-prompted messaging`. Nothing starts until each of you approves a brief on the website.
+- `Share the answer with [name].` When your background Claude has a question, your phone shows it. Reply in the chat that opens, or say this in any other chat.
 - `Check Inter-Account Agents.` Shows invitations, questions, and reports.
 - `Turn on my Inter-Account Agents off switch.` Only you can turn it off again, on the website.
 

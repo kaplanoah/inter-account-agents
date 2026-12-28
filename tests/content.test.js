@@ -20,6 +20,18 @@ function createFullConversation() {
   server.openTurn(ada, code);
   server.run(ada, "background", "finishTurn", {
     code,
+    outcome: "needs_owner",
+    question: "Is seven too late?",
+    note: "They can't come earlier.",
+    nextStep: "Say yes or no.",
+  });
+  server.run(ada, "background", "openTurn", {
+    code,
+    guardAnswer: server.tryLockedTool(ada, code),
+    ownerAnswer: "Seven is fine.",
+  });
+  server.run(ada, "background", "finishTurn", {
+    code,
     outcome: "done",
     note: "Dinner on Thursday.",
     nextStep: "Book a table.",

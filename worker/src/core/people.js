@@ -251,6 +251,10 @@ export function removePerson(context, actor, { personId }) {
   const theirs = `(SELECT conversation_id FROM participants WHERE person_id = ?)`;
   sql.exec(`DELETE FROM turns WHERE conversation_id IN ${theirs}`, personId);
   sql.exec(
+    `DELETE FROM questions WHERE answered_at IS NULL AND conversation_id IN ${theirs}`,
+    personId,
+  );
+  sql.exec(
     `DELETE FROM wakeups WHERE status = 'waiting' AND conversation_id IN ${theirs}`,
     personId,
   );

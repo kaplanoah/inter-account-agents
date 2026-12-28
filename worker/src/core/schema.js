@@ -168,6 +168,22 @@ const TABLES = [
     expires_at INTEGER NOT NULL,
     UNIQUE (person_id, conversation_id)
   )`,
+  // What a background Claude asked its owner, and the answer it says it got. While a question is open,
+  // `code_hash` is the turn that sleeps on it. It can only be woken by that code, before `sleeps_until`.
+  `CREATE TABLE IF NOT EXISTS questions (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    brief_id TEXT NOT NULL,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL DEFAULT '',
+    asked_at INTEGER NOT NULL,
+    answered_at INTEGER,
+    code_hash TEXT,
+    sleeps_until INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS one_open_question
+    ON questions (conversation_id, person_id) WHERE answered_at IS NULL`,
   `CREATE TABLE IF NOT EXISTS log (
     number INTEGER PRIMARY KEY AUTOINCREMENT,
     at INTEGER NOT NULL,

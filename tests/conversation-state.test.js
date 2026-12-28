@@ -74,6 +74,7 @@ test("a background Claude can't stop without telling its person what to do next"
   server.run(ada, "background", "finishTurn", {
     code,
     outcome: "needs_owner",
+    question: "Can you host?",
     note: "They want to know if you can host.",
     nextStep: "Tell Claude yes or no.",
   });

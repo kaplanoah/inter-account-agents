@@ -3,7 +3,7 @@ import { findApprovedBrief } from "./brief-lookup.js";
 import { encryptContent, requireReadable } from "./content.js";
 import { finishSide, hasMessagesBefore, listMessages } from "./conversations.js";
 import { passesCheck, startCheck } from "./guard.js";
-import { forgetHold } from "./holds.js";
+import { countWakeup, findNextAllowedWakeup, forgetHold } from "./holds.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { requireConversation } from "./membership.js";
@@ -11,6 +11,13 @@ import { sendMessage } from "./messages.js";
 import { keepNewestMessages } from "./newest-messages.js";
 import { findPerson, isServerPaused } from "./people.js";
 import { checkPlainText } from "./plain-text.js";
+import {
+  askOwner,
+  checkQuestion,
+  findSleepingTurn,
+  listClaimedAnswers,
+  saveClaimedAnswer,
+} from "./questions.js";
 import { RuleError } from "./rule-error.js";
 import { hashSecret } from "./secrets.js";
 import { isTestCode } from "./task-tests.js";
@@ -23,6 +30,10 @@ import { holdUnguardedTask, resumeTask } from "./wakeups.js";
  * @typedef {import("./log.js").Actor} Actor
  */
 
+/** For a Claude whose owner may have just replied to a question in its chat. */
+const IF_OWNER_REPLIED =
+  "If your account owner just replied here, tell them that nothing was sent, and that they can tell another chat to share the answer, or answer on the server's website.";
+
 /**
  * @param {Context} context
  * @param {Actor} actor
@@ -31,7 +42,7 @@ import { holdUnguardedTask, resumeTask } from "./wakeups.js";
 function requireTurn(context, actor, code) {
   const { sql, now } = context;
   if (isServerPaused(context) || findPerson(context, actor.personId)?.isPaused) {
-    throw new RuleError("paused", "The off switch is on.", "Stop here.");
+    throw new RuleError("paused", "The off switch is on.", `Stop here. ${IF_OWNER_REPLIED}`);
   }
   const [turn] = sql
     .exec(
@@ -44,7 +55,7 @@ function requireTurn(context, actor, code) {
   const brief =
     turn === undefined ? null : findApprovedBrief(context, turn.conversation_id, actor.personId);
   if (turn === undefined || brief === null || brief.endsAt <= now) {
-    throw new RuleError("turn_over", "This turn is over.", "Stop here; nothing more is needed.");
+    throw new RuleError("turn_over", "This turn is over.", `Stop here. ${IF_OWNER_REPLIED}`);
   }
   sql.exec("UPDATE turns SET last_seen_at = ? WHERE code_hash = ?", now, turn.code_hash);
   return {
@@ -94,8 +105,56 @@ function markReadByBackground({ sql }, conversationId, personId, messages) {
  * @param {{ code: string }} input
  */
 export function startGuardCheck(context, actor, { code }) {
-  if (!isTestCode(context, actor.personId, code)) requireTurn(context, actor, code);
+  const isKnown =
+    isTestCode(context, actor.personId, code) ||
+    findSleepingTurn(context, actor.personId, code) !== null;
+  if (!isKnown) requireTurn(context, actor, code);
   return { value: startCheck(context, actor.personId, code) };
+}
+
+/**
+ * Wakes the turn that sleeps on a question, once, with the answer its Claude says it got.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ code: string, sleeping: import("./questions.js").SleepingTurn, ownerAnswer?: string }} input
+ */
+function wakeSleepingTurn(context, actor, { code, sleeping, ownerAnswer }) {
+  const { sql, now } = context;
+  if (ownerAnswer === undefined) {
+    throw new RuleError(
+      "no_answer",
+      "This turn is waiting for your account owner's answer.",
+      "Only they can give it, by writing in this chat. If they have, call open_turn again with only the turn_code, and then with their exact words in owner_answer. If not, stop here.",
+    );
+  }
+  if (findNextAllowedWakeup(context, actor.personId) > now) {
+    throw new RuleError(
+      "daily_limit",
+      `Your account owner's background Claude has already started ${LIMITS.wakeupsPerPersonPerDay} times today.`,
+      `Stop here. ${IF_OWNER_REPLIED}`,
+    );
+  }
+  const { conversationId, questionId, brief } = sleeping;
+  const side = { conversationId, personId: actor.personId };
+  const rule = { name: "owner's answer", maxLength: LIMITS.messageLength };
+  saveClaimedAnswer(context, side, { questionId, answer: checkPlainText(ownerAnswer, rule) });
+  countWakeup(context, actor.personId);
+  sql.exec(
+    `UPDATE participants SET status = 'active', note = '', next_step = ''
+     WHERE conversation_id = ? AND person_id = ?`,
+    conversationId,
+    actor.personId,
+  );
+  sql.exec(
+    `INSERT INTO turns (code_hash, person_id, conversation_id, last_seen_at, expires_at)
+     VALUES (?, ?, ?, ?, ?)`,
+    hashSecret(code),
+    actor.personId,
+    conversationId,
+    now,
+    now + LIMITS.turnStartMs,
+  );
+  recordInLog(context, actor, "wake_with_answer", { conversationId, briefId: brief.id });
 }
 
 /**
@@ -103,15 +162,18 @@ export function startGuardCheck(context, actor, { code }) {
  * its other tools aren't locked, and then its turn is over.
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ code: string, guardAnswer: string }} input
+ * @param {{ code: string, guardAnswer: string, ownerAnswer?: string }} input
  */
-export function openTurn(context, actor, { code, guardAnswer }) {
-  const { codeHash, conversationId, isOpened, brief } = requireTurn(context, actor, code);
+export function openTurn(context, actor, { code, guardAnswer, ownerAnswer }) {
+  const sleeping = findSleepingTurn(context, actor.personId, code);
+  const { conversationId, brief } = sleeping ?? requireTurn(context, actor, code);
   if (!passesCheck(context, actor.personId, { code, guardAnswer })) {
     holdUnguardedTask(context, actor.personId, conversationId);
     recordInLog(context, actor, "miss_guard", { conversationId, briefId: brief.id });
     return null;
   }
+  if (sleeping !== null) wakeSleepingTurn(context, actor, { code, sleeping, ownerAnswer });
+  const { codeHash, isOpened } = requireTurn(context, actor, code);
   requireReadable(context, conversationId);
   if (!isOpened) {
     context.sql.exec(
@@ -131,15 +193,21 @@ export function openTurn(context, actor, { code, guardAnswer }) {
     recordInLog(context, actor, "open_turn", { conversationId, briefId: brief.id });
   }
   const { status } = requireConversation(context, actor, conversationId);
+  const side = { conversationId, personId: actor.personId };
+  const ownerAnswers = keepNewestMessages(
+    listClaimedAnswers(context, side).filter(({ briefId }) => briefId === brief.id),
+    LIMITS.turnAnswersLength,
+  );
   const messages = keepNewestMessages(
     listMessages(context, conversationId, actor.personId),
-    LIMITS.turnMessagesLength,
+    LIMITS.turnMessagesLength - JSON.stringify(ownerAnswers).length,
   );
   markReadByBackground(context, conversationId, actor.personId, messages);
   return {
     ownerName: findPerson(context, actor.personId)?.name,
     brief,
     status,
+    ownerAnswers,
     messages,
     hasEarlierMessages: hasMessagesBefore(context, conversationId, messages),
   };
@@ -214,12 +282,13 @@ function endTurn({ sql, now }, codeHash) {
 }
 
 /**
- * How a background Claude ends its session: waiting for the other person, asking its owner, or finished.
+ * How a background Claude ends its session: waiting for the other person, asking its owner, or
+ * finished. Gives the question as it was checked, if there is one.
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", note?: string, nextStep?: string, action?: import("./agreed-actions.js").ActionDraft }} input
+ * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", question?: string, note?: string, nextStep?: string, action?: import("./agreed-actions.js").ActionDraft }} input
  */
-export function finishTurn(context, actor, { code, outcome, note, nextStep, action }) {
+export function finishTurn(context, actor, { code, outcome, question, note, nextStep, action }) {
   const { codeHash, conversationId, brief } = requireOpenTurn(context, actor, code);
   const rule = { maxLength: LIMITS.noteLength, isOptional: outcome === "waiting" };
   const report = {
@@ -238,7 +307,7 @@ export function finishTurn(context, actor, { code, outcome, note, nextStep, acti
   if (outcome === "done") {
     finishSide(context, actor, conversationId, report);
     if (action !== undefined) proposeAction(context, actor, conversationId, action);
-    return;
+    return null;
   }
   if (outcome === "needs_owner") {
     const place = { conversationId, ownerId: actor.personId };
@@ -250,6 +319,12 @@ export function finishTurn(context, actor, { code, outcome, note, nextStep, acti
       conversationId,
       actor.personId,
     );
+    const side = { conversationId, personId: actor.personId };
+    const text = checkQuestion(question);
+    askOwner(context, side, { question: text, codeHash, brief });
+    endTurn(context, codeHash);
+    return { text, friendNames: brief.friends.map(({ name }) => name) };
   }
   endTurn(context, codeHash);
+  return null;
 }

@@ -65,7 +65,7 @@ test("nothing new is stored without the privacy page being checked", () => {
         "log",
         "messages",
       ],
-      ...["participants", "people", "settings", "task_holds", "task_status", "turns"],
+      ...["participants", "people", "questions", "settings", "task_holds", "task_status", "turns"],
       ...["unused_keys", "usernames"],
       ...["wake_settings", "wakeup_counts", "wakeups", "web_sessions"],
     ],

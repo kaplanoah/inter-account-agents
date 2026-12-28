@@ -42,7 +42,7 @@ On steps 2 and 3, the setup page is quicker than you are: each is one button and
 First tell them, and go on once they say yes:
 
 - The account of the person who runs the server can technically read everything on it, including every message, brief, and report. A conversation is deleted some time after it ends, 180 days unless that person chose another length, or sooner if either person deletes it. The page they accept shows the current length.
-- A background Claude will talk with someone else's Claude without asking about each message. The server gives it only the brief they approved and that conversation. Claude itself may also tell it their name, their email address, and the names of their skills. It is told never to share those unless the brief allows it, but a message that tricks it could draw them out. It can't reach their files, email, calendar, or other chats.
+- A background Claude will talk with someone else's Claude without asking about each message. The server gives it only the brief they approved and that conversation. Claude itself may also tell it their name, their email address, and the names of their skills. It is told never to share those unless the brief allows it, but a message that tricks it could draw them out. It can't reach their email, calendar, other chats, or files, except a file they attach in its own chat. When it needs to know something, it asks on their phone. They reply in that chat, or tell another chat to share the answer.
 - It uses their Claude plan. Each time the other person's side answers, a short session may start, at most 20 a day. If their plan runs out of usage, the conversation waits and goes on by itself later.
 - They can stop it at any time with the off switch at `SERVER/conversations`.
 

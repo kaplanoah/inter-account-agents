@@ -69,7 +69,7 @@ export function suggestAfterOverview(overview, origin) {
   }
   const waiting = conversations.find((conversation) => conversation.state === "question");
   if (waiting !== undefined) {
-    return "Your background Claude has a question. Read that conversation, and ask your account owner.";
+    return "Your background Claude has a question, under `open_question`. If your account owner came to answer it, help them do that. Otherwise tell them who it's about and what it asks. If there are several, name each.";
   }
   if (openActions.length > 0) {
     return "An action is ready for your account owner to decide on. Give them its action_page link.";

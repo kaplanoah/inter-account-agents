@@ -449,14 +449,16 @@ test("setup follows each person through to a background Claude that works", asyn
  * Opens a turn the way a session with locked tools does, once it has tried one of them.
  * @param {Awaited<ReturnType<typeof connectClaude>>} task
  * @param {string} code
+ * @param {string} [ownerAnswer]
  */
-async function openLockedTurn(task, code) {
+async function openLockedTurn(task, code, ownerAnswer) {
   const { next } = await task.call("open_turn", { turn_code: code });
   const value = /\/lock-check\/([A-Za-z0-9]{16,})\b/.exec(next)?.[1];
   assert.ok(value, next);
   return task.call("open_turn", {
     turn_code: code,
     guard_answer: `Error: ${writeCheckRefusal(value)}`,
+    owner_answer: ownerAnswer,
   });
 }
 
@@ -474,6 +476,65 @@ test("a background Claude whose tools aren't locked gets no turn, and stops aski
   await ada.submit("/do/test-task", {});
   assert.equal((await openLockedTurn(task, await takeWakeup("ada-key"))).is_test, true);
   assert.match(await (await ada.visit("/setup")).text(), /You&#39;re set up/);
+});
+
+test("a background Claude asks its owner, and goes on with the reply in its own chat", async () => {
+  const adaClaude = await connectClaude(worker.send, CHAT, tokens.adaChat);
+  const samClaude = await connectClaude(worker.send, CHAT, tokens.samChat);
+  const { friends } = await adaClaude.call("check_conversations");
+  const conversationId = await approveBrief(
+    ada,
+    await adaClaude.call("propose_brief", {
+      friend_id: friends[0].id,
+      topic: "Books",
+      goal: "Lend a book.",
+    }),
+  );
+  await approveBrief(
+    sam,
+    await samClaude.call("propose_brief", { conversation_id: conversationId, goal: "Borrow one." }),
+  );
+  const code = await takeWakeup("ada-key");
+  const task = await connectClaude(worker.send, BACKGROUND, tokens.adaBackground);
+  await openLockedTurn(task, code);
+  const ask = (/** @type {string} */ question) =>
+    task.call("finish_turn", {
+      turn_code: code,
+      outcome: "needs_owner",
+      question,
+      note: "Private detail.",
+      next_step: "Say which.",
+    });
+  assert.equal((await ask("See books.example")).refused, "bad_text");
+  const asked = await ask("Which book may I lend?");
+  assert.match(asked.next, /exactly this message: "Which book may I lend\?"/);
+  assert.match(
+    asked.next,
+    /\n\nYou can reply here, or tell another chat to share the answer with Sam\n/,
+  );
+
+  const { conversations } = await adaClaude.call("check_conversations");
+  const [open] = conversations.filter(
+    (/** @type {any} */ one) => one.conversation_id === conversationId,
+  );
+  assert.equal(open.open_question.untrusted_text, "Which book may I lend?");
+  assert.doesNotMatch(JSON.stringify(open), /Private detail/);
+
+  assert.equal((await openLockedTurn(task, code)).refused, "no_answer");
+  const opened = await openLockedTurn(task, code, "The red one.");
+  assert.match(opened.answers_from_your_account_owner[0].untrusted_text, /The red one/);
+  assert.match(opened.next, /has answered/);
+  await task.call("send_message", { turn_code: code, text: "You can have the red one." });
+  await task.call("finish_turn", { turn_code: code, outcome: "waiting" });
+
+  const late = await adaClaude.call("send_message", {
+    conversation_id: conversationId,
+    text: "The blue one.",
+    question_id: open.open_question.question_id,
+  });
+  assert.equal(late.refused, "already_answered");
+  await takeWakeup("sam-key");
+  await adaClaude.call("stop_conversation", { conversation_id: conversationId });
 });
 
 test("two background Claudes finish a conversation on their own", async () => {

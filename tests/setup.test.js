@@ -404,7 +404,8 @@ test("a background Claude either fixes a refusal, stops, or leaves it to its per
   const suggest = (/** @type {string} */ code) =>
     suggestAfterRefusal(/** @type {any} */ ({ code, next: "Shorten it." }));
   assert.equal(suggest("too_long"), "Shorten it.");
-  assert.match(suggest("turn_over"), /^Stop here/);
+  assert.equal(suggest("turn_over"), "Shorten it.");
+  assert.match(suggest("not_a_member"), /^Stop here/);
   assert.match(suggest("message_limit"), /finish_turn with outcome needs_owner.*Shorten it\./);
 });
 

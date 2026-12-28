@@ -3,7 +3,7 @@ import { encryptContent, readContent, requireReadable } from "./content.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { findPerson, isServerPaused } from "./people.js";
-import { checkPlainText } from "./plain-text.js";
+import { checkPlainText, hasLink } from "./plain-text.js";
 import { RuleError } from "./rule-error.js";
 
 /**
@@ -23,9 +23,6 @@ const KINDS = ["calendar_event", "reminder"];
 
 /** Where a person can still say yes: at first, and again when an earlier yes led nowhere. @type {ActionStatus[]} */
 const APPROVABLE = ["proposed", "approved", "started", "failed"];
-
-// A scheme, a number address, or a name, a dot, and more letters, with any of the dots browsers accept in addresses.
-const LINK = /:\/\/|[\p{L}\p{N}-][.\u3002\uFF0E\uFF61][\p{L}-]{2,}|\d+(\.\d+){3}/u;
 
 const EXACT_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$/;
 
@@ -61,7 +58,7 @@ function checkActionPart(value, rule) {
     maxLength: LIMITS.actionPartLength,
     isOneLine: true,
   });
-  if (LINK.test(text)) {
+  if (hasLink(text)) {
     throw refuseAction(
       `The ${rule.name} holds something that looks like a link.`,
       "Write it without web or email addresses, with a space after any full stop. If your account owner needs the link, put it in your note.",

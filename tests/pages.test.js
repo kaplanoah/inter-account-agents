@@ -345,7 +345,7 @@ test("a link to Claude opens a new tab and says so, so the setup page stays open
     server.run(server.ada, "page", "saveConnection", { door });
     links.push(...(await readClaudeLinks()));
   }
-  assert.equal(links.length, 15);
+  assert.equal(links.length, 17);
   for (const link of links) {
     assert.match(
       link,

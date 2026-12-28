@@ -444,7 +444,8 @@ test("only the first message to Claude asks to be set up, and later ones ask to 
 });
 
 test("setup explains both connectors before anyone adds one, and each names itself again", async () => {
-  const { server, browse, ada } = createTestWebsite();
+  const { server, env, browse, ada } = createTestWebsite();
+  env.VERSION.tag = SITE.release;
   const read = async (path = "/setup") =>
     (await (await browse(ada, path)).text())
       .replaceAll("&#39;", "'")
@@ -466,6 +467,8 @@ test("setup explains both connectors before anyone adds one, and each names itse
   for (const line of [first, second].flatMap((connector) => Object.values(connector).flat())) {
     assert.ok(introduction.includes(`>${line}</text>`), line);
   }
+  const guide = `${REPOSITORY}/blob/${SITE.release}/docs/how-it-works.md`;
+  assert.ok(introduction.includes(`href="${guide}"`), "the guide has the details");
   assert.doesNotMatch(introduction, /Add to Claude/, "one thing at a time");
   assert.match(introduction, new RegExp(`href="/setup\\?add=first" ?>${button}<`));
 

@@ -31,6 +31,7 @@ import {
   needsTask,
   writeSetupRequest,
 } from "../setup-steps.js";
+import { linkToFile } from "../repository.js";
 import { writeSessionLink } from "../session-link.js";
 import { writeNewTabLink } from "./new-tab-link.js";
 import { writeCopyText } from "./copy-text.js";
@@ -220,8 +221,9 @@ const writeCheckingNote = ({ isChecking, stepPath }) =>
 /**
  * What the two connectors are for, before someone adds the first.
  * @param {string} nextPath
+ * @param {Site} site
  */
-const writeConnectorsIntroduction = (nextPath) => {
+const writeConnectorsIntroduction = (nextPath, { release }) => {
   const { instructions, chat, background, limits, button } = CONNECTORS_INTRODUCTION;
   return html`<section>
     ${writeParagraphs(instructions)}
@@ -234,6 +236,7 @@ const writeConnectorsIntroduction = (nextPath) => {
     </div>
     ${CONNECTOR_PICTURE}
     <p>${limits}</p>
+    <p>${writeNewTabLink(linkToFile("docs/how-it-works.md", release), "Read how it works")}</p>
     <p><a class="button" href="${nextPath}">${button}</a></p>
   </section>`;
 };
@@ -413,7 +416,7 @@ export function writeSetupPage(overview, { site, writeTime, ...view }) {
   const stepPath = findStepPath(setupStep);
   if (view.isIntroducing) {
     const { title } = CONNECTORS_INTRODUCTION;
-    const introduction = writeConnectorsIntroduction(stepPath);
+    const introduction = writeConnectorsIntroduction(stepPath, site);
     return writePage(title, introduction, you, { above, current: "/setup" });
   }
   const step = writeStep(guide, site, { ...view, stepPath });

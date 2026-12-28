@@ -3,6 +3,7 @@ import { holdTask } from "./holds.js";
 import { DAY_MS, LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { deleteOldConversations } from "./retention.js";
+import { dropOldDrafts } from "./share-cleanup.js";
 import { readTaskStatus, saveTaskStatus } from "./task-status.js";
 import { queueWakeup } from "./wakeups.js";
 
@@ -17,6 +18,7 @@ export function tidyUp(context) {
   endOldTurns(context);
   endOldConversations(context);
   deleteOldConversations(context);
+  dropOldDrafts(context);
   deleteOldData(context);
 }
 

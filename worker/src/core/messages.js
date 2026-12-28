@@ -20,7 +20,7 @@ import { queueWakeup } from "./wakeups.js";
  * @param {Actor} actor
  * @param {string} conversationId
  */
-function checkSendingAllowed(context, actor, conversationId) {
+export function checkSendingAllowed(context, actor, conversationId) {
   if (isServerPaused(context)) {
     throw new RuleError(
       "server_paused",

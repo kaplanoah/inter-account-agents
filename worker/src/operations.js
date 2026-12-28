@@ -44,6 +44,21 @@ import {
 } from "./core/people.js";
 import { readLifeDays, setLifeDays } from "./core/retention.js";
 import { RuleError } from "./core/rule-error.js";
+import {
+  cancelRequest,
+  makeShareCode,
+  offerShare,
+  readRequestByCode,
+} from "./core/share-requests.js";
+import {
+  answerRequestYourself,
+  approveShare,
+  discardShare,
+  listWaitingShares,
+  proposeShare,
+  readRequest,
+  removeSharedNote,
+} from "./core/shares.js";
 import { findSetupStep, forgetConnections, saveConnection, startSetupAgain } from "./core/setup.js";
 import { answerTaskTest, failTaskTest, startTaskTest } from "./core/task-tests.js";
 import {
@@ -76,6 +91,7 @@ function readOverview(context, actor) {
     joinRequests: person.isHost ? listJoinRequests(context, actor) : [],
     proposedBriefs: listProposedBriefs(context, actor),
     openActions: listOpenActions(context, actor),
+    waitingShares: listWaitingShares(context, actor),
     conversations: listConversations(context, actor),
     isServerPaused: isServerPaused(context),
     lifeDays: readLifeDays(context),
@@ -103,6 +119,16 @@ const OPERATIONS = {
   declineAction: { via: ["page"], run: declineAction },
   startAction: { via: ["chat"], run: startAction },
   finishAction: { via: ["chat", "page"], run: finishAction },
+  offerShare: { via: ["page"], run: offerShare },
+  readRequest: { via: ["page"], run: readRequest },
+  makeShareCode: { via: ["page"], run: makeShareCode },
+  cancelRequest: { via: ["page"], run: cancelRequest },
+  readRequestByCode: { via: ["chat"], run: readRequestByCode },
+  proposeShare: { via: ["chat"], run: proposeShare },
+  approveShare: { via: ["page"], run: approveShare },
+  answerRequestYourself: { via: ["page"], run: answerRequestYourself },
+  discardShare: { via: ["page"], run: discardShare },
+  removeSharedNote: { via: ["page"], run: removeSharedNote },
   readConversation: { via: ["chat", "page"], run: readConversation },
   sendMessage: { via: ["chat", "page"], run: sendMessage },
   stopConversation: { via: ["chat", "page"], run: stopConversation },

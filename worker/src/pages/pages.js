@@ -34,6 +34,7 @@ import { html, writeAction, writePage } from "./html.js";
 import { writeJoinLinks, writeJoinRequests } from "./join-pages.js";
 import { writeMarkedText } from "./marked-text.js";
 import { writeProfileLink } from "./profile-link.js";
+import { writeSharedNotes, writeWaitingShares } from "./share-pages.js";
 
 /**
  * @typedef {import("../core/people.js").Person} Person
@@ -451,8 +452,16 @@ const STATUS_WORDS = {
  * @param {WriteTime} writeTime
  */
 export function writeConversationListPage(overview, site, writeTime) {
-  const { you, conversations, openActions, proposedBriefs, isServerPaused, setupStep, hold } =
-    overview;
+  const {
+    you,
+    conversations,
+    openActions,
+    proposedBriefs,
+    waitingShares,
+    isServerPaused,
+    setupStep,
+    hold,
+  } = overview;
   const guide = describeSetupStep(setupStep, site);
   return writePage(
     "Conversations",
@@ -487,6 +496,7 @@ export function writeConversationListPage(overview, site, writeTime) {
           </ul>
         </section>`
       }
+      ${writeWaitingShares(waitingShares)}
       ${
         openActions.length > 0 &&
         html`<section>
@@ -806,9 +816,13 @@ export function writeConversationPage(conversation, person, writeTime) {
           ${writeBriefDetails(brief, writeTime)}
         </section>`
       }
+      ${writeSharedNotes(conversation, { canShare: status === "open" && !isOver, writeTime })}
       <section>
         <h2>End or delete</h2>
-        <p>Deleting removes the messages, briefs, and reports for everyone in it.</p>
+        <p>
+          Deleting removes the messages, briefs, reports, and text you shared from a chat, for
+          everyone in it.
+        </p>
         <div class="actions">
           ${!isOver && writeAction("stop-conversation", { conversationId: id }, "End conversation", "quiet")}
           ${writeAction("delete-conversation", { conversationId: id }, "Delete for everyone", "danger")}

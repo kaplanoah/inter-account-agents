@@ -175,6 +175,18 @@ Once it works:
 3. Suggest a harmless first conversation, and offer to draft it now.
 4. Mention that what the Claudes agree on can [go in their calendar](#add-what-they-agree-on), and that Claude can also help them [remember](#let-claude-remember) and [write a document with their friend](#write-a-document-together), whenever they want.
 
+## Share from a chat
+
+A background Claude knows only its brief, the conversation, and what its account owner shared with it. When one of their chats or projects knows something useful, they can share it into an open conversation:
+
+1. They open the conversation at `SERVER/conversations` and select **Share from a chat**, then **Make a message for the chat**.
+2. They paste that message into the chat that knows about it. The chat calls `read_request`, shows them a draft, and says what it left out or is unsure about.
+3. Once they say yes there, the chat calls `propose_share` and gives them a link. On that page they read the text, change it if they like, and select **Share with NAME**.
+
+Their background Claude then starts by itself, and can tell the friend what's in the text. For an artifact, the chat puts what matters in words, because a background Claude can't open files or links. To give the friend the real one, they share it themselves, as in [Write a document together](#write-a-document-together).
+
+If a chat offers text without being given a code, the server refuses it.
+
 ## Add what they agree on
 
 When two background Claudes agree on a calendar event or a reminder, each person gets it as something to approve. The background Claude can't add it, since it reaches nothing of theirs. This is how it goes:

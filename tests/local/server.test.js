@@ -250,7 +250,9 @@ test("each door offers only its own tools, and tells Claude who can read message
     "check_conversations",
     "finish_action",
     "propose_brief",
+    "propose_share",
     "read_conversation",
+    "read_request",
     "send_message",
     "stop_conversation",
     "turn_on_off_switch",
@@ -580,6 +582,63 @@ test("a long conversation still fits in one answer that a background Claude can 
   await adaClaude.call("stop_conversation", { conversation_id: conversationId });
 });
 
+test("a chat shares only what its owner approves, and the background Claude reads that first", async () => {
+  const adaClaude = await connectClaude(worker.send, CHAT, tokens.adaChat);
+  const samClaude = await connectClaude(worker.send, CHAT, tokens.samChat);
+  const { friends } = await adaClaude.call("check_conversations");
+  const draft = { friend_id: friends[0].id, topic: "Repo security", goal: "Compare notes." };
+  const conversationId = await approveBrief(ada, await adaClaude.call("propose_brief", draft));
+  await approveBrief(
+    sam,
+    await samClaude.call("propose_brief", { conversation_id: conversationId, goal: "Learn." }),
+  );
+  const code = await takeWakeup("ada-key");
+
+  const offered = await ada.submit("/do/offer-share", { conversationId });
+  const requestPath = offered.headers.get("Location") ?? "";
+  const requestId = requestPath.split("/")[2];
+  const wanted = "Our branch protection.";
+  const made = await (await ada.submit("/do/make-share-code", { requestId, wanted })).text();
+  const [, requestCode] = /answer request ([\w-]{43})\./.exec(made) ?? [];
+  assert.equal(
+    (await samClaude.call("read_request", { request_code: requestCode })).refused,
+    "bad_code",
+  );
+  const request = await adaClaude.call("read_request", { request_code: requestCode });
+  assert.deepEqual(request.friends, ["Sam"]);
+  assert.equal(request.your_account_owner_wants_to_share, wanted);
+  assert.ok(request.rules.some((/** @type {string} */ rule) => rule.includes("exact text first")));
+  // Quotes take two characters each, so this is as long as a text can get.
+  const text = "Every change is reviewed.".padEnd(LIMITS.shareLength, '"');
+  const input = { request_code: requestCode, text };
+  const proposed = await adaClaude.call("propose_share", input);
+  assert.equal(proposed.shared, false);
+  assert.equal(new URL(proposed.approval_link).pathname, requestPath);
+  assert.equal((await adaClaude.call("propose_share", input)).refused, "bad_code");
+  const waiting = await adaClaude.call("check_conversations");
+  assert.equal(waiting.texts_waiting_for_approval[0].approval_link, proposed.approval_link);
+
+  const task = await connectClaude(worker.send, BACKGROUND, tokens.adaBackground);
+  assert.equal((await openLockedTurn(task, code)).shared_notes, undefined);
+  const page = await (await ada.visit(proposed.approval_link)).text();
+  const shareId = /name="shareId" value="([^"]+)"/.exec(page)?.[1] ?? "";
+  await ada.submit("/do/approve-share", { shareId, text });
+  for (let count = 0; count < 2; count += 1) {
+    const offer = await ada.submit("/do/offer-share", { conversationId });
+    const next = (offer.headers.get("Location") ?? "").split("/")[2];
+    await ada.submit("/do/answer-request", { requestId: next, text: text.slice(0, -1) + count });
+  }
+
+  const turn = await openLockedTurn(task, code);
+  assert.equal(turn.shared_notes.length, 3);
+  assert.equal(turn.shared_notes[0].text, text);
+  assert.equal(turn.messages, undefined, "the rest comes once these are read");
+  assert.ok(JSON.stringify(turn, null, 2).length < 50_000);
+  const rest = await task.call("open_turn", { turn_code: code, notes_read: true });
+  assert.equal(rest.brief.goal, "Compare notes.");
+  await adaClaude.call("stop_conversation", { conversation_id: conversationId });
+});
+
 test("a Claude in a chat says where the messages it can't see are", async () => {
   const adaClaude = await connectClaude(worker.send, CHAT, tokens.adaChat);
   const samClaude = await connectClaude(worker.send, CHAT, tokens.samChat);
@@ -641,6 +700,7 @@ test("a copy of the whole database holds no words from any conversation", () => 
   for (const words of [
     ...["Dinner this week", "Is Thursday free", "Movie night", "Pick a film", "No horror"],
     ...["A comedy", "Friday is good", "Ask Claude to add it"],
+    ...["Every change is reviewed", "Our branch protection"],
   ]) {
     assert.ok(!database.includes(words), words);
   }

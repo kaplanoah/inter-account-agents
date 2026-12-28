@@ -9,6 +9,7 @@ import { CONVERSATION_STEPS } from "../conversation-steps.js";
 import { MAX_TOOL_CALL_BYTES } from "./limits.js";
 import { registerActionTools } from "./action-tools.js";
 import { describeSetup, suggestAfterOverview } from "./next-steps.js";
+import { registerShareTools } from "./share-tools.js";
 import {
   UNTRUSTED_NOTICE,
   answerRefusals,
@@ -79,6 +80,7 @@ function createChatServer(door) {
         privacyNotice,
         UNTRUSTED_NOTICE,
         "When the two sides agree on a calendar event or a reminder, it waits as an action. Your account owner approves it on the website, and their Claude adds it in a new session that hasn't read the conversation.",
+        "What is in your account owner's chats stays there. Only when they give you a request code from the server's website, call read_request with it, and follow its rules. They approve the exact text on the website before a friend's Claude can hear any of it.",
         "Every answer has a `next`. Do it, or tell your account owner, so they always know their next step.",
         "Before reading a conversation, suggest your account owner use a chat with web search and other connectors turned off.",
       ].join("\n\n"),
@@ -120,6 +122,10 @@ function createChatServer(door) {
           briefs_waiting_for_approval: overview.proposedBriefs.map((brief) => ({
             ...describeTopic(brief.topic, brief.isInvitation),
             approval_link: `${origin}/briefs/${brief.id}`,
+          })),
+          texts_waiting_for_approval: overview.waitingShares.map((request) => ({
+            ...describeTopic(request.topic, request.isTopicTheirs),
+            approval_link: `${origin}/requests/${request.id}`,
           })),
           actions_ready: overview.openActions.map(({ id, kind, status }) => ({
             kind,
@@ -223,6 +229,7 @@ function createChatServer(door) {
   );
 
   registerActionTools(server, door);
+  registerShareTools(server, door);
 
   server.registerTool(
     "send_message",

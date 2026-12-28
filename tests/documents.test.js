@@ -27,6 +27,7 @@ test("the documents give the limits the code keeps", () => {
   for (const [what, time] of [
     ["Who you are", `at most ${LIMITS.maxConversationLifeDays} days`],
     ["Conversations", `for ${LIMITS.defaultConversationLifeDays} days after it ends`],
+    ["Drafts to share", "after a day"],
     ["A log of who did what", days(LIMITS.logLifeMs)],
     ["Sign-ins", `${days(LIMITS.webSessionMs)} for the website`],
   ]) {
@@ -40,6 +41,8 @@ test("the documents give the limits the code keeps", () => {
   );
   const joining = readFileSync("docs/join.md", "utf8");
   assert.ok(joining.includes(`${LIMITS.defaultConversationLifeDays} days unless`));
+  assert.equal(LIMITS.draftShareMs, DAY_MS, "the privacy page says a day");
+  assert.equal(LIMITS.shareCodeMs, DAY_MS, "the security page says a day");
   assert.ok(security.includes(`at most ${LIMITS.wakeupsPerPersonPerDay} times a day`));
 });
 
@@ -64,7 +67,16 @@ test("nothing new is stored without the privacy page being checked", () => {
         "log",
         "messages",
       ],
-      ...["participants", "people", "settings", "task_holds", "task_status", "turns"],
+      ...[
+        "participants",
+        "people",
+        "settings",
+        "share_requests",
+        "shares",
+        "task_holds",
+        "task_status",
+        "turns",
+      ],
       ...["unused_keys", "usernames"],
       ...["wake_settings", "wakeup_counts", "wakeups", "web_sessions"],
     ],

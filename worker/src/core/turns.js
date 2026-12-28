@@ -13,6 +13,7 @@ import { findPerson, isServerPaused } from "./people.js";
 import { checkPlainText } from "./plain-text.js";
 import { RuleError } from "./rule-error.js";
 import { hashSecret } from "./secrets.js";
+import { listSharedNotes } from "./shares.js";
 import { holdUnguardedTask, resumeTask } from "./wakeups.js";
 
 /**
@@ -88,14 +89,17 @@ function markReadByBackground({ sql }, conversationId, personId, messages) {
 
 /**
  * Everything the server tells a woken Claude: one conversation and its owner's brief for it. Null if
- * its other tools aren't locked, and then its turn is over.
+ * its other tools aren't locked, and then its turn is over. What its owner shared from a chat comes
+ * first and by itself, because it might not fit in one answer with the messages.
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ code: string, guardAnswer: string }} input
+ * @param {{ code: string, guardAnswer?: string, hasReadNotes?: boolean }} input Once a turn is
+ *   open, its tools have been checked.
  */
-export function openTurn(context, actor, { code, guardAnswer }) {
+export function openTurn(context, actor, { code, guardAnswer, hasReadNotes = false }) {
   const { codeHash, conversationId, isOpened, brief } = requireTurn(context, actor, code);
-  if (!isGuardRefusal(guardAnswer)) {
+  const isChecked = isOpened && guardAnswer === undefined;
+  if (!isChecked && !isGuardRefusal(guardAnswer ?? "")) {
     holdUnguardedTask(context, actor.personId, conversationId);
     recordInLog(context, actor, "miss_guard", { conversationId, briefId: brief.id });
     return null;
@@ -119,15 +123,21 @@ export function openTurn(context, actor, { code, guardAnswer }) {
     recordInLog(context, actor, "open_turn", { conversationId, briefId: brief.id });
   }
   const { status } = requireConversation(context, actor, conversationId);
+  const ownerName = findPerson(context, actor.personId)?.name;
+  const unreadNotes = hasReadNotes ? [] : listSharedNotes(context, conversationId, actor.personId);
+  if (unreadNotes.length > 0) {
+    return { ownerName, brief, status, unreadNotes, messages: [], hasEarlierMessages: false };
+  }
   const messages = keepNewestMessages(
     listMessages(context, conversationId, actor.personId),
     LIMITS.turnMessagesLength,
   );
   markReadByBackground(context, conversationId, actor.personId, messages);
   return {
-    ownerName: findPerson(context, actor.personId)?.name,
+    ownerName,
     brief,
     status,
+    unreadNotes,
     messages,
     hasEarlierMessages: hasMessagesBefore(context, conversationId, messages),
   };

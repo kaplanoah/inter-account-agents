@@ -11,7 +11,7 @@ export const CONVERSATION_STEPS = {
   },
   question: {
     person:
-      "Your Claude needs an answer. Write to your friend yourself below, or ask Claude for a new brief that settles it. Nothing more is sent for you until then.",
+      'Your Claude needs an answer. Give it one with "Share from a chat" below, write to your friend yourself, or ask Claude for a new brief that settles it. Nothing more is sent for you until then.',
     claude:
       "Ask your account owner the question in the note. Then either send_message with their answer, or propose_brief with this conversation_id so your background Claude can go on.",
   },

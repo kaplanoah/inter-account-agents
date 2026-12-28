@@ -3,6 +3,7 @@ import { isFireUrl, sendWakeup } from "./delivery.js";
 import { revokeEveryGrant } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
 import { writeJoinLinkPage } from "./pages/join-pages.js";
+import { writeShareCodePage } from "./pages/share-pages.js";
 import { writeInvitePage, writeStartAgainPage } from "./pages/pages.js";
 import { findGitHubAccount } from "./github-sign-in.js";
 import { sealText } from "./server-keys.js";
@@ -86,6 +87,45 @@ const ACTIONS = {
   "send-message": async ({ env, actor, readField }) => {
     const conversationId = readField("conversationId");
     await askStore(env, actor, "sendMessage", { conversationId, text: readField("text") });
+    return `/conversations/${conversationId}`;
+  },
+  "offer-share": async ({ env, actor, readField }) => {
+    const conversationId = readField("conversationId");
+    const { requestId } = await askStore(env, actor, "offerShare", { conversationId });
+    return `/requests/${requestId}`;
+  },
+  "make-share-code": async ({ env, actor, person, readField }) => {
+    const requestId = readField("requestId");
+    const input = { requestId, wanted: readField("wanted") };
+    const { code } = await askStore(env, actor, "makeShareCode", input);
+    return { page: writeShareCodePage({ code, requestId }, person) };
+  },
+  "approve-share": async ({ env, actor, readField }) => {
+    const input = { shareId: readField("shareId"), text: readField("text") };
+    const { conversationId } = await askStore(env, actor, "approveShare", input);
+    return `/conversations/${conversationId}`;
+  },
+  "answer-request": async ({ env, actor, readField }) => {
+    const input = { requestId: readField("requestId"), text: readField("text") };
+    const { conversationId } = await askStore(env, actor, "answerRequestYourself", input);
+    return `/conversations/${conversationId}`;
+  },
+  "discard-share": async ({ env, actor, readField }) => {
+    const { requestId } = await askStore(env, actor, "discardShare", {
+      shareId: readField("shareId"),
+    });
+    return `/requests/${requestId}`;
+  },
+  "cancel-request": async ({ env, actor, readField }) => {
+    const { conversationId } = await askStore(env, actor, "cancelRequest", {
+      requestId: readField("requestId"),
+    });
+    return `/conversations/${conversationId}`;
+  },
+  "remove-shared-note": async ({ env, actor, readField }) => {
+    const conversationId = readField("conversationId");
+    const input = { conversationId, shareId: readField("shareId") };
+    await askStore(env, actor, "removeSharedNote", input);
     return `/conversations/${conversationId}`;
   },
   "stop-conversation": async ({ env, actor, readField }) => {

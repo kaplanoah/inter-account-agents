@@ -26,6 +26,8 @@ export const CONTENT_COLUMNS = /** @type {const} */ ([
   },
   { table: "agreed_actions", column: "title", conversation: "conversation_id", owner: "id" },
   { table: "agreed_actions", column: "place", conversation: "conversation_id", owner: "id" },
+  { table: "share_requests", column: "wanted", conversation: "conversation_id", owner: "id" },
+  { table: "shares", column: "shared_text", conversation: "conversation_id", owner: "id" },
 ]);
 
 /** What stands in for a text whose key is missing. */

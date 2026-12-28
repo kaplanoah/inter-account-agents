@@ -85,6 +85,35 @@ const TABLES = [
     place TEXT NOT NULL,
     changed_at INTEGER NOT NULL
   )`,
+  // What someone is about to share from a chat. `ask` is their background Claude's request, and
+  // `wanted` their own words for the chat they give the code to.
+  `CREATE TABLE IF NOT EXISTS share_requests (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES people (id),
+    kind TEXT NOT NULL CHECK (kind IN ('offered', 'asked', 'invitation')),
+    status TEXT NOT NULL CHECK (status IN ('open', 'declined')),
+    ask TEXT NOT NULL DEFAULT '',
+    wanted TEXT NOT NULL DEFAULT '',
+    code_hash TEXT UNIQUE,
+    code_expires_at INTEGER,
+    changed_at INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS one_open_share_request
+    ON share_requests (conversation_id, person_id, kind) WHERE status = 'open'`,
+  // Text a background Claude may tell the friend once its owner has approved it. A draft goes with
+  // the request or the brief it was written for.
+  `CREATE TABLE IF NOT EXISTS shares (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES people (id),
+    request_id TEXT REFERENCES share_requests (id) ON DELETE CASCADE,
+    brief_id TEXT REFERENCES briefs (id) ON DELETE CASCADE,
+    status TEXT NOT NULL CHECK (status IN ('proposed', 'approved')),
+    shared_text TEXT NOT NULL,
+    changed_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS shares_by_conversation ON shares (conversation_id, person_id)`,
   `CREATE TABLE IF NOT EXISTS wake_settings (
     person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,
     fire_url TEXT NOT NULL,

@@ -6,6 +6,8 @@ import { recordInLog } from "./log.js";
 import { findParticipant, listOtherParticipants, requireConversation } from "./membership.js";
 import { findConversationLife } from "./retention.js";
 import { refuseOverConversation } from "./rule-error.js";
+import { dropUnsharedText } from "./share-cleanup.js";
+import { listSharedNotes } from "./shares.js";
 import { queueWakeup } from "./wakeups.js";
 
 /**
@@ -70,6 +72,7 @@ export function finishSide(context, actor, conversationId, { note, nextStep }) {
     conversationId,
     actor.personId,
   );
+  dropUnsharedText(context, conversationId, actor.personId);
   sql.exec(
     "DELETE FROM turns WHERE conversation_id = ? AND person_id = ?",
     conversationId,
@@ -232,6 +235,7 @@ export function readConversation(context, actor, { conversationId, pagesBack = 0
   return {
     ...describeConversation(context, actor, conversation),
     brief: findApprovedBrief(context, conversationId, actor.personId),
+    sharedNotes: listSharedNotes(context, conversationId, actor.personId),
     messages,
     pagesBack,
     hasEarlierMessages: hasMessagesBefore(context, conversationId, messages),

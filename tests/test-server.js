@@ -94,6 +94,7 @@ export function createTestServer() {
       const turn = server.run(personId, "background", "openTurn", {
         code,
         guardAnswer: GUARD_REFUSAL,
+        hasReadNotes: true,
       });
       assert.ok(turn);
       return turn;

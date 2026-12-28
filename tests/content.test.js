@@ -17,6 +17,11 @@ function createFullConversation() {
   const conversationId = server.openConversation(ada, sam, { starterBrief: briefs });
   server.run(ada, "chat", "sendMessage", { conversationId, text: "Is Thursday free?" });
   server.run(sam, "chat", "sendMessage", { conversationId, text: "It is." });
+  const { requestId } = server.run(sam, "page", "offerShare", { conversationId });
+  const wanted = "Which place we like.";
+  const { code: shareCode } = server.run(sam, "page", "makeShareCode", { requestId, wanted });
+  const shared = { code: shareCode, text: "We like the noodle bar." };
+  server.run(sam, "chat", "proposeShare", shared);
   const code = server.wake().find(({ personId }) => personId === ada)?.code ?? "";
   server.openTurn(ada, code);
   server.run(ada, "background", "finishTurn", {

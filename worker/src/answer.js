@@ -18,6 +18,7 @@ import {
   writeSettingsPage,
   writeSetupPage,
 } from "./pages/pages.js";
+import { writeRequestPage } from "./pages/share-pages.js";
 import { logProblem } from "./problem-log.js";
 import { readBody } from "./request-body.js";
 import { answerPublicFile, answerHtml, answerText, isReading, redirectTo } from "./responses.js";
@@ -323,6 +324,10 @@ async function writeMemberPage(request, env, person) {
     }
     if (section === "actions") {
       return writeActionPage(await askStore(env, actor, "readAction", { actionId: id }), person);
+    }
+    if (section === "requests") {
+      const request = await askStore(env, actor, "readRequest", { requestId: id });
+      return writeRequestPage(request, person);
     }
     if (section === "conversations") {
       const conversation = await askStore(env, actor, "readConversation", {

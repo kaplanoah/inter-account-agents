@@ -8,6 +8,15 @@ export const LIMITS = {
   topicLength: 120,
   briefPartLength: 1000,
   noteLength: 2000,
+  // As long as a message, so that people read all of what they approve.
+  shareLength: 4000,
+  shareWantedLength: 500,
+  // A background Claude gets all of its owner's notes in one answer, which has to stay under the
+  // 50,000 characters that `turnMessagesLength` is about.
+  sharedNotesLength: 30_000,
+  shareCodeMs: DAY_MS,
+  // How long a chat's draft waits for its owner.
+  draftShareMs: DAY_MS,
   actionPartLength: 100,
   maxActionAheadMs: 366 * DAY_MS,
   maxActionLengthMs: DAY_MS,

@@ -80,7 +80,7 @@ test("only a page with text to copy runs a script, that one, and every page forb
     const response = await browse(person, path);
     const { headers } = response;
     const page = await response.text();
-    const scripts = page.match(/<script[^>]*>/g) ?? [];
+    const scripts = page.match(/<script[^>]*>/gi) ?? [];
     assert.deepEqual(scripts, hasScript ? ['<script src="/copy-button.js" defer>'] : [], path);
     assert.equal(/class="copy[ "]/.test(page), hasScript, path);
     const policy = headers.get("Content-Security-Policy") ?? "";

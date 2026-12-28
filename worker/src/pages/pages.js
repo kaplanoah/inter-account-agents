@@ -31,6 +31,7 @@ import {
 import { writeSessionLink } from "../session-link.js";
 import { writeNewTabLink } from "./new-tab-link.js";
 import { writeCopyText } from "./copy-text.js";
+import { AGENT_CHECK_ID } from "./front-page.js";
 import { html, writeAction, writePage } from "./html.js";
 import { writeJoinLinks, writeJoinRequests } from "./join-pages.js";
 import { writeMarkedText } from "./marked-text.js";
@@ -72,10 +73,6 @@ const writePrivacyReminder = (hostName) =>
     <a href="/privacy">privacy</a> and <a href="/security">security</a>.
   </p>`;
 
-const PRIVACY_LINKS = html`<p>
-  More about <a href="/privacy">privacy</a> and <a href="/security">security</a>.
-</p>`;
-
 /**
  * @param {Person} person
  * @param {{ hostName: string, lifeDays: number }} server
@@ -93,7 +90,11 @@ export const writeJoinPage = (person, server, returnTo) =>
         sharing anything in that brief, so put in only what the other person may know. It uses your
         Claude plan, and you can stop it at any time.
       </p>
-      ${PRIVACY_LINKS} ${writeAction("accept-privacy", { returnTo }, "I understand")}
+      <p>
+        More about <a href="/privacy">privacy</a> and <a href="/security">security</a>. You can also
+        <a href="/#${AGENT_CHECK_ID}">ask your Claude to do an independent security evaluation</a>.
+      </p>
+      ${writeAction("accept-privacy", { returnTo }, "I understand")}
     </section>`,
     person,
     { current: "/setup" },
@@ -708,12 +709,14 @@ export function writeConversationPage(conversation, person, writeTime) {
     friendNames,
     status,
     yourStatus,
+    question,
     note,
     nextStep,
     state,
     resumesAt,
     openActionId,
     brief,
+    claimedAnswers,
     messages,
     pagesBack,
     hasEarlierMessages,
@@ -746,6 +749,17 @@ export function writeConversationPage(conversation, person, writeTime) {
         note !== "" &&
         html`<section>
           <h2>${yourStatus === "needs_owner" ? "Your Claude asks" : "Your Claude's report"}</h2>
+          ${
+            question !== null &&
+            html`<p class="words"><strong>${question.text}</strong></p>
+              ${
+                !question.canReplyThere &&
+                html`<p>
+                  The chat that notified you can't take the answer anymore. The other two ways still
+                  work.
+                </p>`
+              }`
+          }
           <p class="words">${note}</p>
           ${
             nextStep !== "" &&
@@ -800,6 +814,26 @@ export function writeConversationPage(conversation, person, writeTime) {
           </form>`
         }
       </section>
+      ${
+        claimedAnswers.length > 0 &&
+        html`<section>
+          <h2>What you answered</h2>
+          <p>
+            Your background Claude reported these. If you didn't write one of them, turn on your off
+            switch under Conversations.
+          </p>
+          <ul class="plain">
+            ${claimedAnswers.map(
+              ({ question: asked, text, answeredAt }) =>
+                html`<li>
+                  <div class="muted">${writeTime(answeredAt)}</div>
+                  <p class="words">${asked}</p>
+                  <p class="words">Your Claude says you answered: ${text}</p>
+                </li>`,
+            )}
+          </ul>
+        </section>`
+      }
       ${
         brief !== null &&
         html`<section>
@@ -864,8 +898,9 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
         <h2>Hear from your Claude on your phone</h2>
         <p>
           Your background Claude can notify you through the Claude app when it finishes or has a
-          question. Install the app, sign in with the same Claude account, and allow notifications.
-          Everything it reports is on this website too.
+          question. You can answer the question in the chat that opens. Install the app, sign in
+          with the same Claude account, and allow notifications. Everything it reports is on this
+          website too.
         </p>
       </section>
       <section>

@@ -4,6 +4,12 @@ import { findConversationState, findOpenAction, findResumeTime } from "./convers
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { findParticipant, listOtherParticipants, requireConversation } from "./membership.js";
+import {
+  closeEveryQuestion,
+  closeQuestion,
+  findOpenQuestion,
+  listClaimedAnswers,
+} from "./questions.js";
 import { findConversationLife } from "./retention.js";
 import { refuseOverConversation } from "./rule-error.js";
 import { queueWakeup } from "./wakeups.js";
@@ -80,6 +86,7 @@ export function finishSide(context, actor, conversationId, { note, nextStep }) {
     conversationId,
     actor.personId,
   );
+  closeQuestion(context, { conversationId, personId: actor.personId });
   const [{ unfinished }] = sql
     .exec(
       `SELECT COUNT(*) AS unfinished FROM participants
@@ -111,7 +118,9 @@ export function finishSide(context, actor, conversationId, { note, nextStep }) {
  * @param {Context} context
  * @param {string} conversationId
  */
-export function endConversation({ sql, now }, conversationId) {
+export function endConversation(context, conversationId) {
+  const { sql, now } = context;
+  closeEveryQuestion(context, conversationId);
   sql.exec(
     "UPDATE conversations SET status = 'ended', ended_at = ? WHERE id = ? AND status <> 'ended'",
     now,
@@ -232,6 +241,7 @@ export function readConversation(context, actor, { conversationId, pagesBack = 0
   return {
     ...describeConversation(context, actor, conversation),
     brief: findApprovedBrief(context, conversationId, actor.personId),
+    claimedAnswers: listClaimedAnswers(context, { conversationId, personId: actor.personId }),
     messages,
     pagesBack,
     hasEarlierMessages: hasMessagesBefore(context, conversationId, messages),
@@ -261,6 +271,7 @@ function describeConversation(context, actor, conversation) {
     isStartedByYou: createdBy === actor.personId,
     friendNames: listOtherParticipants(context, id, actor.personId).map(({ name }) => name),
     yourStatus: participant.status,
+    question: findOpenQuestion(context, { conversationId: id, personId: actor.personId }),
     note: participant.note,
     nextStep: participant.nextStep,
     state: findConversationState(context, actor.personId, conversation),

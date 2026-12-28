@@ -26,7 +26,7 @@ Moving a sign-in between the two addresses, reusing a one-time code, finishing s
 
 ## Still open
 
-- **What a background task can reach.** A Claude session may have built-in tools besides the server. Which ones a scheduled task gets has to be seen in a real one, and that hasn't been done yet. Until then, assume it may have more.
+- **What a background task can reach.** A Claude session may have built-in tools besides the server. During this review, nobody had looked at which ones a real scheduled task gets. Since then, a script in the task's environment refuses them, and it did so in real runs on the host's account. Each person's environment is their own, and the server has only their Claude's word that it's locked.
 - **How often a real Claude is fooled.** The tests play Claude, so they can't say.
 
-[What the server protects, and what it doesn't](security.md) describes how it works now.
+[What the server protects, and what it doesn't](security.md) describes how it works now, including what was added after this review: the lock, and answering a question in the background Claude's own chat.

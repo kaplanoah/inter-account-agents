@@ -8,6 +8,7 @@ import { requireConversation } from "./membership.js";
 import { requireFriend } from "./people.js";
 import { checkPlainText, checkWholeNumber } from "./plain-text.js";
 import { saveConversationLife } from "./retention.js";
+import { closeQuestion } from "./questions.js";
 import { RuleError, refuseOverConversation } from "./rule-error.js";
 import { forgetUnusedKey } from "./unused-keys.js";
 
@@ -249,6 +250,7 @@ export function approveBrief(context, actor, { briefId }) {
     conversationId,
     actor.personId,
   );
+  closeQuestion(context, { conversationId, personId: actor.personId });
   recordInLog(context, actor, "approve_brief", { conversationId, briefId });
   if (status === "draft") {
     sql.exec("UPDATE conversations SET status = 'invited' WHERE id = ?", conversationId);

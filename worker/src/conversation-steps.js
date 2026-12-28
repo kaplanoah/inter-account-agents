@@ -13,9 +13,9 @@ export const CONVERSATION_STEPS = {
   },
   question: {
     person:
-      "Your Claude needs an answer. Write to the other person yourself below, or ask Claude for a new brief that settles it. Nothing more is sent for you until then.",
+      "Your Claude has a question. Reply in the chat that notified you, tell another chat to share the answer, or write to the other person yourself below. If it needs more than an answer, ask Claude for a new brief.",
     claude:
-      "Ask your account owner the question in the note. Then either send_message with their answer, or propose_brief with this conversation_id so your background Claude can go on.",
+      "Ask your account owner the open question. Then send_message with their answer and the question_id, once they say yes to its exact text. If the answer changes what may be shared or agreed from now on, use propose_brief with this conversation_id instead.",
   },
   draft: {
     person: "Approve the brief to send the invitation. It's under Conversations.",
@@ -122,7 +122,7 @@ export const describeConversationStart = (friendName) => [
     : "Select **Open Claude with this message** below, and send the message.",
   "Claude writes a short brief with you: the goal, and what it may share and agree to. Open the link Claude gives you, and approve the brief on this website.",
   'Tell the other person to say "Check Inter-Account Agents" to their Claude, because the server can\'t notify them. They approve a brief of their own.',
-  "The two Claudes then talk by themselves. Yours notifies you when it's done or has a question. Every message is under Conversations.",
+  "The two Claudes then talk by themselves. Yours notifies you when it's done or has a question, which you answer in the chat that opens. Every message is under Conversations.",
 ];
 
 /**

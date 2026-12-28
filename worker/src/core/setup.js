@@ -1,5 +1,6 @@
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
+import { endSleep } from "./questions.js";
 import { readTaskStatus } from "./task-status.js";
 import { forgetWakeSettings, hasWakeSettings } from "./wakeups.js";
 
@@ -63,6 +64,7 @@ export function saveConnection(context, actor, { door }) {
  */
 export function forgetConnections(context, actor) {
   context.sql.exec("DELETE FROM connections WHERE person_id = ?", actor.personId);
+  endSleep(context, actor.personId);
   recordInLog(context, actor, "disconnect");
 }
 

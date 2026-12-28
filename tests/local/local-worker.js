@@ -283,6 +283,9 @@ export async function connectClaude(send, doorPath, token, { answerForm, isOldAp
   return {
     instructions: client.getInstructions() ?? "",
     listTools: async () => (await client.listTools()).tools.map(({ name }) => name),
+    /** @param {string} tool */
+    readDescription: async (tool) =>
+      (await client.listTools()).tools.find(({ name }) => name === tool)?.description ?? "",
     /**
      * @param {string} name
      * @param {Record<string, unknown>} [input]

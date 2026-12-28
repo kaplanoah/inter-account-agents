@@ -108,6 +108,7 @@ const STYLE = `
   .picture .dark text { fill: var(--on-accent); }
   .lead { color: var(--muted); font-size: 1.125rem; line-height: 1.5; }
   .muted { color: var(--muted); font-size: 0.9375rem; }
+  p.muted a + a { margin-left: 0.75rem; }
   .words { margin: 0.2rem 0 0.9rem; white-space: pre-wrap; }
   li > .words { margin-bottom: 0; }
   .words + h2 { margin-top: 1.75rem; }

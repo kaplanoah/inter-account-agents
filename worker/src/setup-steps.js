@@ -46,8 +46,7 @@ export const TEST_TASK_AGAIN = `${TEST_TASK} again`;
  */
 export const nameTestButton = (step) => (step === "test_task" ? TEST_TASK : TEST_TASK_AGAIN);
 
-const TEST_REASON =
-  "The test starts your task once, to check that the server can start it, that it can answer, and that its lock works. Nothing is sent to anyone else.";
+const TEST_REASON = "The test checks that the server can start your task, and that its lock works.";
 
 const FIRST_GUIDED_STEP = 2;
 
@@ -161,7 +160,7 @@ export function describeTaskConnection(task) {
   return {
     title: "Connect the background task",
     instructions: [
-      `The task needs two last things, which only you can add. The ${BACKGROUND_CONNECTOR} connector lets it read and send messages. A token, which is a kind of key, lets the server start it when it's your Claude's turn. The token can start this one task and do nothing else.`,
+      "The connector lets your task read and send messages. The token lets the server start it, and does nothing else.",
     ],
     steps: [
       taskId === null
@@ -314,12 +313,12 @@ const STEPS = {
     title: "Make the background task",
     ask: "Please make the task and its environment for me, with the setup script from that guide.",
     instructions: [
-      "Your background Claude is a task in your own Claude account: a Claude session that starts by itself when it's your Claude's turn.",
-      "It runs in its own environment, which is a cloud computer with a lock on it. The lock lets it only use the server, notify your phone, and open files you attach in its chat. So if someone else's message tries to trick it, it has no other tools to use. Your other Claude sessions aren't locked.",
+      "Your background Claude is a task in your Claude account that starts by itself when it's your Claude's turn.",
+      "It runs in its own environment, a locked cloud computer, so a message that tries to trick it finds no other tools to use.",
     ],
     aboutClaude: [
-      "Claude makes the task for you. Open this session, send the message, and approve what it asks. When it's done, it gives you a link back here for the last part.",
-      "If you use projects in Claude, send it outside them. A task in a project can use everything else you connected.",
+      "Claude makes both. Send it this message, approve what it asks, and open the link it gives you.",
+      "Don't send it in a Claude project, because a task there can use everything else you connected.",
     ],
     afterClaude: {
       title: "Has Claude made the task?",
@@ -353,7 +352,7 @@ const STEPS = {
     title: "Testing the background task",
     instructions: [
       TEST_REASON,
-      "Claude is starting your task. This usually takes a minute or two. The setup page shows the result by itself. After five minutes without an answer, it says what to look at.",
+      "This usually takes a minute or two. The setup page shows the result by itself.",
     ],
     here: {
       title: "Fixed something?",

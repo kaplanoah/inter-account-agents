@@ -418,14 +418,7 @@ export function writeSetupPage(overview, { site, writeTime, ...view }) {
             html`<p><a class="button" href="/conversations">See your conversations</a></p>`
           }
         </section>
-        ${overview.conversations.length === 0 && writeFirstConversation(overview)}
-        <section>
-          <h2>Hear from it on your phone</h2>
-          <p>
-            Install the Claude app, sign in with the same Claude account, and allow notifications.
-            To see what is waiting at any time, tell Claude: Check Inter-Account Agents.
-          </p>
-        </section>`,
+        ${overview.conversations.length === 0 && writeFirstConversation(overview)}`,
       you,
       { current: "/setup" },
     );

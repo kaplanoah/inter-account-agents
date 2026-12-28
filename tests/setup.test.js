@@ -774,6 +774,7 @@ test("someone who has just finished setup reads how to start a conversation", as
       /<h2>Start a conversation<\/h2>[^]*Ask Claude[^]*Approve the brief[^]*ask (Ada|Sam) to approve theirs/,
     );
     assert.match(page, /doesn(&#39;|')t know what you mean, turn on <strong>Human-prompted/);
+    assert.doesNotMatch(page, /phone/, "the guide has that");
   }
   server.openConversation(ada.personId, sam.personId);
   const [setup] = await readBoth(ada);

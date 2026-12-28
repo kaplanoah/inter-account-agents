@@ -34,6 +34,7 @@ import {
 import { writeSessionLink } from "../session-link.js";
 import { writeNewTabLink } from "./new-tab-link.js";
 import { writeCopyText } from "./copy-text.js";
+import { AGENT_CHECK_ID } from "./front-page.js";
 import { html, writeAction, writePage } from "./html.js";
 import { writeJoinLinks, writeJoinRequests } from "./join-pages.js";
 import { writeMarkedText } from "./marked-text.js";
@@ -75,10 +76,6 @@ const writePrivacyReminder = (hostName) =>
     <a href="/privacy">privacy</a> and <a href="/security">security</a>.
   </p>`;
 
-const PRIVACY_LINKS = html`<p>
-  More about <a href="/privacy">privacy</a> and <a href="/security">security</a>.
-</p>`;
-
 /**
  * @param {Person} person
  * @param {{ hostName: string, lifeDays: number }} server
@@ -96,7 +93,11 @@ export const writeJoinPage = (person, server, returnTo) =>
         sharing anything in that brief, so put in only what the other person may know. It uses your
         Claude plan, and you can stop it at any time.
       </p>
-      ${PRIVACY_LINKS} ${writeAction("accept-privacy", { returnTo }, "I understand")}
+      <p>
+        More about <a href="/privacy">privacy</a> and <a href="/security">security</a>. You can also
+        <a href="/#${AGENT_CHECK_ID}">ask your Claude to do an independent security evaluation</a>.
+      </p>
+      ${writeAction("accept-privacy", { returnTo }, "I understand")}
     </section>`,
     person,
     { current: "/setup" },

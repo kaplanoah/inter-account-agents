@@ -234,7 +234,7 @@ test("the front page and /llms.txt give an agent the same instructions, word for
   env.VERSION.tag = "0123456789ab";
   const front = await (await browse(null, "/")).text();
   const section = front.slice(
-    front.indexOf("<h3>For agents</h3>"),
+    front.indexOf('<h3 id="for-agents">For agents</h3>'),
     front.lastIndexOf("</section>"),
   );
   assert.match(section, /<a href="\/llms\.txt">Read these steps as plain text<\/a>/);
@@ -288,6 +288,24 @@ test("the front page and /llms.txt hide nothing from the person whose agent read
   for (const [, inside] of front.matchAll(/<svg[^>]*aria-hidden="true">([\s\S]*?)<\/svg>/g)) {
     assert.equal(readWords(inside).trim(), "");
   }
+});
+
+test("someone can have their Claude look into the server before they say they understand", async () => {
+  const { browse, inviteOnly } = createTestWebsite();
+  const sam = inviteOnly("Sam", "github:2");
+  const page = await (await browse(sam, "/setup")).text();
+  const [link, path, id] =
+    /<a href="(\/)#([\w-]+)">ask your Claude to do an independent security evaluation<\/a>/.exec(
+      page,
+    ) ?? [];
+  assert.ok(
+    link && page.indexOf(link) < page.indexOf(">I understand<"),
+    "it comes before the button",
+  );
+  assert.ok(
+    (await (await browse(sam, path)).text()).includes(`<h3 id="${id}">For agents</h3>`),
+    "the link leads there before they have joined",
+  );
 });
 
 test("text to copy looks different from code to read, and has a label", async () => {

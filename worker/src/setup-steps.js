@@ -229,12 +229,12 @@ export const CONNECTORS_INTRODUCTION = {
   chat: {
     name: CHAT_CONNECTOR,
     about:
-      "Use this in your own chats. Claude sets up a conversation with Sam's Claude. Later, ask Claude for the list.",
+      "You use this in your own chats. Tell Claude what you want, and it writes a short brief: what to ask Sam's Claude, and what it may share. Nothing starts until you approve the brief.",
   },
   background: {
     name: BACKGROUND_CONNECTOR,
     about:
-      "Claude uses this to talk with Sam's Claude while you're away. For safety, it sees only that one conversation, not your chats or files.",
+      "Claude uses this on its own, to talk with Sam's Claude. It tells you when the list is ready, or if it has a question. For safety, it sees only that one conversation, not your chats or files.",
   },
   limits:
     "This server has no access to your internal chats and files. From Claude, it only receives what the two connectors send.",

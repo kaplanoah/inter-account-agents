@@ -21,7 +21,8 @@ import { hashSecret } from "./secrets.js";
  */
 export function checkQuestion(value) {
   const rule = { name: "question", maxLength: LIMITS.questionLength, isOneLine: true };
-  const question = checkPlainText(value, rule);
+  // The lock refuses every space but the plain one, such as the narrow one in some times.
+  const question = checkPlainText(value, rule).replace(/\p{Zs}/gu, " ");
   // The lock refuses a notification with any of these, also inside an emoji.
   if (/\p{C}/u.test(question)) {
     throw new RuleError(

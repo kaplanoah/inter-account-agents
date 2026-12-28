@@ -17,6 +17,7 @@ import { BACKGROUND_CONNECTOR, CHAT_CONNECTOR } from "../worker/src/connector-na
 import { GUARD_REFUSAL, writeCheckPath, writeCheckRefusal } from "../worker/src/core/guard.js";
 import { findNextDueTime, tidyUp } from "../worker/src/core/housekeeping.js";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
+import { checkQuestion } from "../worker/src/core/questions.js";
 import { claimWakeups, finishWakeup } from "../worker/src/core/wakeups.js";
 import { describeTaskConnection } from "../worker/src/setup-steps.js";
 import { createTestServer, finishSetup } from "./test-server.js";
@@ -105,6 +106,20 @@ test("the guard lets through only a short notification without links", (context)
   const { askHook } = installGuard(context);
   const notify = (/** @type {unknown} */ message) =>
     askHook(callTool("PushNotification", { message })).status;
+  // Whatever the server accepts as a question has to get through, or its owner never hears of it.
+  for (const question of [
+    "Is 7:30\u202FPM OK?",
+    "One\u00A0book,\u2009or\u3000two?",
+    "Caf\u00E9 at 7.30, or 3.14 km away?",
+    "\u{1F4DA} books?",
+    `${"x".repeat(LIMITS.questionLength - 1)}?`,
+  ]) {
+    assert.equal(notify(checkQuestion(question)), 0, question);
+  }
+  for (const question of ["Is it x.\u00BDy?", "Is it a_b.example?", "Is it x.ab?"]) {
+    assert.throws(() => checkQuestion(question), { code: "bad_text" }, question);
+    assert.equal(notify(question), 2, question);
+  }
   for (const message of [
     "Which books? They\u2019d like two.",
     "Is 7:30 p.m. OK?",

@@ -87,6 +87,7 @@ test("a reply wakes only the Claude that asked, once, and never without an answe
     server.refuse(ada, "background", "openTurn", { code, guardAnswer, ...input });
   assert.equal(open({}), "no_answer");
   assert.equal(open({ ownerAnswer: " " }), "bad_text");
+  assert.equal(open({ ownerAnswer: `It is ghp_${"a1".repeat(18)}` }), "holds_key");
   assert.equal(open({ ownerAnswer: "x".repeat(LIMITS.messageLength + 1) }), "too_long");
   assert.equal(readSide().state, "question");
 
@@ -230,6 +231,7 @@ test("a question fits a notification, which the lock would refuse otherwise", ()
     assert.equal(refuseQuestion(question), "bad_text", String(question));
   }
   assert.equal(refuseQuestion("Family \u{1F469}\u200D\u{1F4BB}?"), "bad_text");
+  assert.equal(refuseQuestion(`Is it ghp_${"a1".repeat(18)}?`), "holds_key");
   assert.equal(refuseQuestion("Hidden\u200B?"), "hidden_characters");
   assert.equal(refuseQuestion("x".repeat(LIMITS.questionLength + 1)), "too_long");
   ask("x".repeat(LIMITS.questionLength));

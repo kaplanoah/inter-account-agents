@@ -522,7 +522,10 @@ test("a background Claude asks its owner, and goes on with the reply in its own 
 
   assert.equal((await openLockedTurn(task, code)).refused, "no_answer");
   const opened = await openLockedTurn(task, code, "The red one.");
-  assert.match(opened.answers_from_your_account_owner[0].untrusted_text, /The red one/);
+  assert.match(
+    opened.answers_you_reported_from_your_account_owner[0].untrusted_text,
+    /The red one/,
+  );
   assert.match(opened.next, /has answered/);
   await task.call("send_message", { turn_code: code, text: "You can have the red one." });
   await task.call("finish_turn", { turn_code: code, outcome: "waiting" });

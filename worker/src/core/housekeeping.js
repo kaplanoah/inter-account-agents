@@ -65,7 +65,7 @@ function endOldTurns(context) {
     .toArray();
   for (const turn of expired) {
     if (isStartUnconfirmed(context, turn) || hasAnswered(context, turn)) continue;
-    // It never opened its turn, or broke off before answering, so the friend is still waiting.
+    // It never opened its turn, or broke off before answering, so the other person is still waiting.
     const personId = turn.person_id;
     // A task that has worked before most likely met a limit. One that never has needs fixing.
     const hasWorked = turn.is_opened === 1 || readTaskStatus(context, personId)?.status === "works";

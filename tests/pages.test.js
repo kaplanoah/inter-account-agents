@@ -14,7 +14,7 @@ test("the front page says what this is before anything else, and who can invite"
   const front = await browse(null, "/");
   assert.match(await front.clone().text(), /To join, ask Ada for a link/);
   assert.deepEqual(await readTitles(front), [
-    "Your Claude and a friend&#39;s Claude can talk to each other.",
+    "Your Claude and someone else&#39;s Claude can talk to each other.",
     "Privacy and security",
     "Verify that the server is truly running the open source code",
   ]);
@@ -130,7 +130,10 @@ test("an invitation has a message that opens Claude, and the one who sent it is 
   const message = new URL(link).searchParams.get("q") ?? "";
   assert.ok(message.includes(conversationId));
   assert.doesNotMatch(message, /Dinner/, "no words from the friend go in the link");
-  assert.match(await read(ada), /Let your friend know, because the server can&#39;t notify them/);
+  assert.match(
+    await read(ada),
+    /Let the other person know, because the server can&#39;t notify them/,
+  );
 });
 
 /** What a reader sees of some HTML, with the colors and line breaks of its code blocks taken out. */
@@ -157,7 +160,7 @@ test("the front page shows /health's answer as it is now, and how to match it to
     const front = await readFront();
     const shown = `Request GET /health Response ${JSON.stringify(answer, null, 2)} Answered at 12:00:0${refreshAddresses.size} PM UTC Ask again`;
     assert.ok(readWords(front).includes(shown.replace(/\s+/g, " ")), readWords(front));
-    assert.ok(readWords(front).includes(`this server says it runs ${release}.`));
+    assert.ok(readWords(front).includes(`the server says it runs ${release}.`));
     assert.ok(front.includes('<a href="https://inter-account-agents.example.com/health">'));
     assert.ok(front.includes(`<span class="string">&quot;${release}&quot;</span>`));
     assert.ok(front.includes(`inter-account-agents/commit/${release}"`));

@@ -11,7 +11,7 @@ preview_urls = false
 # No upload_source_maps: they would show in the live version but not in what check-server builds to
 # compare it with.
 
-# Friends who check the live code can also read these logs (docs/security.md), so nothing about who
+# People who check the live code can also read these logs (docs/security.md), so nothing about who
 # visited is saved: only errors, and never the end of an address.
 [observability]
 enabled = true

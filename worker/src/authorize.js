@@ -34,8 +34,8 @@ export function showConsent(request, env, person) {
     if (doorName === null || !isAllowedClient(client)) {
       throw new RuleError(
         "unknown_app",
-        "Only Claude, or an app on your own computer such as Claude Code, can be connected to this server.",
-        "Add this server as a custom connector in Claude, and connect from there.",
+        "Only Claude, or an app on your own computer such as Claude Code, can be connected to the server.",
+        "Add the server as a custom connector in Claude, and connect from there.",
       );
     }
     const consent = await oauth.beginConsent(authorization);
@@ -129,7 +129,7 @@ async function answerOAuthErrors(request, person, run) {
         const page = writeProblemPage(
           "Claude wasn't let in",
           {
-            message: "Claude asked for something this server doesn't offer.",
+            message: "Claude asked for something the server doesn't offer.",
             next: START_AGAIN,
             link: TO_SETUP,
           },

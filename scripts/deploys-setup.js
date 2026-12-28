@@ -34,7 +34,7 @@ function findRepository({ github, repository, linkedRepository }) {
     );
   }
   // Changes merged here get commits that no other repository has, so links there would break, and
-  // friends couldn't check the server.
+  // people couldn't check the server.
   const address = `https://github.com/${name}`;
   if (linkedRepository.toLowerCase() !== address.toLowerCase()) {
     throw new Error(

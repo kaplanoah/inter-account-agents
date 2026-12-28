@@ -14,7 +14,7 @@ function findPlaces({ message, stack = "" }) {
 }
 
 /**
- * Logs an unexpected error without its message. Friends who check the server can read the live
+ * Logs an unexpected error without its message. People who check the server can read the live
  * logs, so nothing a person wrote may reach them (docs/security.md).
  * @param {string} what What failed, in fixed words.
  * @param {unknown} error

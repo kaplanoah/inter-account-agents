@@ -104,7 +104,7 @@ const TABLES = [
     test_code_hash TEXT,
     changed_at INTEGER NOT NULL
   )`,
-  // Links a host made for friends to ask to join. A link is deleted once it's used.
+  // Links a host made for people to ask to join. A link is deleted once it's used.
   `CREATE TABLE IF NOT EXISTS join_links (
     id TEXT PRIMARY KEY,
     token_hash TEXT NOT NULL UNIQUE,

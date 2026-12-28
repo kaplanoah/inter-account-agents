@@ -6,7 +6,7 @@ import { RuleError } from "./rule-error.js";
 import { createSecret, hashSecret } from "./secrets.js";
 
 /**
- * How a friend shares their GitHub username: the host sends a link, the friend signs in with GitHub
+ * How someone shares their GitHub username: the host sends a link, they sign in with GitHub
  * behind it, and that becomes a request. Neither the link nor the request lets anyone in. Only the
  * host's yes does.
  * @typedef {import("./log.js").Context} Context
@@ -191,7 +191,7 @@ export function approveJoinRequest(context, actor, { requestId, name }) {
     throw new RuleError(
       "request_gone",
       "That request is no longer waiting.",
-      "Look at the People page. If your friend isn't there, make them a new link.",
+      "Look at the People page. If the person you invited isn't there, make them a new link.",
     );
   }
   invitePerson(context, actor, { signInId: request.sign_in_id, username: request.username, name });

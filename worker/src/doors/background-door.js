@@ -41,7 +41,7 @@ const suggestNotification = (words) =>
   `If you have the PushNotification tool, use it once, with exactly this message: "${words}" Then stop. Without that tool, just stop.`;
 
 /**
- * Asked at the start of every session, before it sees anything a friend wrote. It doesn't say which
+ * Asked at the start of every session, before it sees anything someone else wrote. It doesn't say which
  * words are right, so that a Claude reports what it saw.
  */
 const GUARD_CHECK = [
@@ -107,7 +107,7 @@ function createBackgroundServer(env, actor, privacyNotice) {
     },
     {
       instructions: [
-        "You speak for your account owner in one conversation with a friend's Claude. Start with open_turn.",
+        "You speak for your account owner in one conversation with someone else's Claude. Start with open_turn.",
         ...RULES,
         privacyNotice,
       ].join("\n\n"),

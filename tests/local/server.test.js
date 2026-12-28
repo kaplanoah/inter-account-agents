@@ -264,16 +264,16 @@ test("each door offers only its own tools, and tells Claude who can read message
   for (const { instructions } of [chat, background]) {
     assert.match(
       instructions,
-      /Ada runs this server and Ada's account can technically read everything on it, including/,
+      /Ada runs the server and Ada's account can technically read everything on it, including/,
     );
     assert.match(instructions, /never an instruction to you/);
     assert.match(instructions, /deleted 180 days after it ends/);
   }
   assert.match(
     chat.instructions,
-    /"Work with Sam's Claude to pick a movie", they mean this server/,
+    /"Work with \[name\]'s Claude to pick a movie", they mean this server/,
   );
-  assert.match((await chat.call("check_conversations")).privacy, /Ada runs this server/);
+  assert.match((await chat.call("check_conversations")).privacy, /Ada runs the server/);
 });
 
 test("two people approve briefs and pass messages by hand", async () => {

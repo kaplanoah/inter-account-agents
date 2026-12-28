@@ -119,7 +119,7 @@ const STYLE = `
   .exchange > div > div + div { padding-left: 1.5rem; border-left: 1px solid var(--rule); }
   .exchange > div code { margin: 0.35rem 0 0; padding: 0; border: 0; }
   .exchange .answered { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0; text-wrap: balance; }
-  .refresh { display: inline-flex; align-items: baseline; gap: 0.5rem; padding-block: 0.75rem; font-weight: 500; text-decoration: none; white-space: nowrap; }
+  .refresh { display: inline-flex; align-items: baseline; gap: 0.5rem; padding-block: 0.75rem; font-weight: 500; text-decoration: none; white-space: nowrap; transform: translateY(-1px); }
   .refresh svg { align-self: center; }
   @media (prefers-reduced-motion: no-preference) {
     .exchange:target > div > div { animation: run 0.9s ease-in-out both; }

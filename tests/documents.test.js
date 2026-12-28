@@ -97,7 +97,7 @@ test("what the host's account can read is said in one way, and never in bold", (
       assert.doesNotMatch(bold, /can (technically )?read|describeHostAccess/, path);
     }
     if (path !== join("worker/src", "host-access.js")) {
-      assert.doesNotMatch(text, /runs this server and \$/, `${path} should use describeHostAccess`);
+      assert.doesNotMatch(text, /runs the server and \$/, `${path} should use describeHostAccess`);
     }
   }
 });

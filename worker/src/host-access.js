@@ -4,4 +4,4 @@
  * @param {string} hostName
  */
 export const describeHostAccess = (hostName) =>
-  `${hostName} runs this server and ${hostName}'s account can technically read everything on it`;
+  `${hostName} runs the server and ${hostName}'s account can technically read everything on it`;

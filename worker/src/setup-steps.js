@@ -78,7 +78,7 @@ const writeConnectorLink = (name, address) =>
 const guideConnector = (name, address) => ({
   steps: CONNECTOR_STEPS,
   help: writeConnectorHelp(name, address),
-  link: { label: "Add it to Claude", href: writeConnectorLink(name, address) },
+  link: { label: "Add to Claude", href: writeConnectorLink(name, address) },
   copy: [
     { label: "Server URL", text: address },
     { label: "Name", text: name },
@@ -86,7 +86,7 @@ const guideConnector = (name, address) => ({
 });
 
 const CONNECTOR_STEPS = [
-  "On the setup page, select **Add it to Claude**. Claude opens in a new tab, with a pop-up that has the name and address filled in.",
+  "Click **Add to Claude** below. Claude opens in a new tab, with a pop-up that has the name and address filled in.",
   "In the pop-up, select **Add**. That only puts it on your list. It isn't connected yet.",
   "On the connector's page in Claude, select **Connect**.",
   "This server opens and asks whether to let Claude in. Select **Allow**.",

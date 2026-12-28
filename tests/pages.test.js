@@ -368,7 +368,7 @@ test("setup is titled by its step, shows how far along it is, and leads back fro
   assert.match(page, /<h1>Connect your Claude<\/h1>/);
   assert.match(page, /Setup, step 2 of 5/);
   assert.equal(page.match(/<span class="reached">/g)?.length, 2);
-  assert.ok(page.lastIndexOf("Add it to Claude") < page.indexOf("Stuck?"));
+  assert.ok(page.lastIndexOf("Add to Claude") < page.indexOf("Stuck?"));
 
   finishSetup(server, ada.personId);
   const [title] = await readTitles(await browse(ada, "/setup"));

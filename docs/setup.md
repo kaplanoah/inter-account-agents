@@ -121,7 +121,9 @@ After each deploy, CI checks that the live server answers from the new release, 
 
 No automated review checks a change to the review itself, a Dependabot update, or a pull request from a fork. Read it, then add the label `reviewed-by-owner` to it. Until then, `review` fails.
 
-To go without automated reviews, turn them off. Every pull request then passes `review`, with a warning that nothing was reviewed:
+An automated review can miss things or be misled by what it reads, so a pass doesn't prove that a change is safe.
+
+To go without automated reviews, turn them off. Every pull request then passes `review`, with a warning that nothing was reviewed. That includes drafts, forks, Dependabot updates, and changes to the review itself:
 
 ```sh
 gh variable set AUTOMATED_REVIEW --body off

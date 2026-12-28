@@ -168,6 +168,14 @@ const TABLES = [
     attempts INTEGER NOT NULL DEFAULT 0,
     due_at INTEGER NOT NULL
   )`,
+  // When someone's background Claude is next started to tell them of an invitation, and when it last
+  // was.
+  `CREATE TABLE IF NOT EXISTS invitation_notices (
+    person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,
+    due_at INTEGER,
+    sent_at INTEGER,
+    code_hash TEXT
+  )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS one_waiting_wakeup
     ON wakeups (person_id, conversation_id) WHERE status = 'waiting'`,
   // Conversation keys to delete, which live outside this database. Each waits here until it is gone.

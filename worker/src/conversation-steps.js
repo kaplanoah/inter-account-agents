@@ -34,9 +34,9 @@ export const CONVERSATION_STEPS = {
   },
   waiting_for_approval: {
     person:
-      "Let your friend know, because the server can't notify them. They ask their Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
+      "It starts once your friend approves a brief of their own. Their Claude is started to tell their phone, at most once a day. If you hear nothing, ask them to tell their Claude: Check Inter-Account Agents.",
     claude:
-      "Tell your account owner to let their friend know, because the server can't notify them. The friend asks their own Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
+      "It starts once the friend approves a brief of their own. Their Claude is started to tell their phone, at most once a day, and that can fail unseen. If your account owner hears nothing, they ask the friend to have their own Claude check Inter-Account Agents.",
   },
   friend_finished: {
     person:
@@ -125,7 +125,7 @@ export const describeConversationStart = (friendName) => [
     ? `In a Claude chat with the **Inter-Account Agents** connector on, say: "${writeFirstRequest("Sam")}" Use your friend's name, and any goal you like.`
     : "Select **Open Claude with this message** below, and send the message.",
   "Claude writes a short brief with you: the goal, and what it may share and agree to. Open the link Claude gives you, and approve the brief on this website.",
-  'Tell your friend to say "Check Inter-Account Agents" to their Claude, because this server can\'t notify them. They approve a brief of their own.',
+  'Your friend approves a brief of their own. If their phone doesn\'t tell them, ask them to say "Check Inter-Account Agents" to their Claude.',
   "The two Claudes then talk by themselves. Yours notifies you when it's done or has a question. Every message is under Conversations.",
 ];
 

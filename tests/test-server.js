@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 
 import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
+import { claimInvitationNotices } from "../worker/src/core/invitation-notices.js";
 import { acceptPrivacy, ensureHost, findPersonBySignIn } from "../worker/src/core/people.js";
 import { createTables } from "../worker/src/core/schema.js";
 import { claimWakeups, finishWakeup } from "../worker/src/core/wakeups.js";
@@ -152,6 +153,7 @@ export function createTestServer() {
     /** Wakes whoever is due, as the alarm would, and gives each session's turn code. */
     wake: () => {
       const claimed = claimWakeups(context);
+      claimInvitationNotices(context);
       for (const { id } of claimed) finishWakeup(context, id);
       return claimed.map(({ personId, turnCode }) => ({ personId, code: turnCode }));
     },

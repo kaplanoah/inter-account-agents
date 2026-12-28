@@ -31,6 +31,8 @@ const NOTIFICATIONS = {
   test: "Your background Claude works, and can notify you here.",
   unguarded:
     "Your background Claude has stopped, because its tools aren't locked. Ask Claude to check Inter-Account Agents.",
+  invitation:
+    "A friend's Claude would like to talk with yours. Ask Claude to check Inter-Account Agents.",
   needs_owner: "Your Claude has a question for you. Ask Claude to check Inter-Account Agents.",
   needs_share: "Your Claude needs something from you. Ask Claude to check Inter-Account Agents.",
   done: "A conversation finished. Ask Claude to check Inter-Account Agents.",
@@ -169,8 +171,18 @@ function createBackgroundServer(env, actor, privacyNotice) {
             next: `This was only a test, and it worked. ${suggestNotification(NOTIFICATIONS.test)}`,
           });
         }
+        const notice =
+          guardAnswer === undefined || test !== "not_a_test"
+            ? "not_a_notice"
+            : await askStore(env, actor, "answerInvitationNotice", { code, guardAnswer });
+        if (notice === "notify") {
+          return answerTool({
+            is_invitation: true,
+            next: `This run is only to tell your account owner that an invitation waits. ${suggestNotification(NOTIFICATIONS.invitation)}`,
+          });
+        }
         const turn =
-          test === "unguarded"
+          test === "unguarded" || notice === "unguarded"
             ? null
             : await askStore(env, actor, "openTurn", { code, guardAnswer, hasReadNotes });
         if (turn === null) {

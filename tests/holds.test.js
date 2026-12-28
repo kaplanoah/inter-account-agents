@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { findNextDueTime, tidyUp } from "../worker/src/core/housekeeping.js";
+import { claimInvitationNotices } from "../worker/src/core/invitation-notices.js";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
 import { claimWakeups, failWakeup, postponeWakeup } from "../worker/src/core/wakeups.js";
 import { createTestServer, finishSetup } from "./test-server.js";
@@ -66,6 +67,7 @@ test("a Claude that keeps stopping is tried less and less often", () => {
 test("messages that arrive while a Claude rests don't start it early", () => {
   const { server, ada, sam, conversationId } = createPair();
   const [wakeup] = claimWakeups(server.context);
+  claimInvitationNotices(server.context);
   postponeWakeup(server.context, wakeup.id, null);
   server.run(sam, "page", "sendMessage", { conversationId, text: "Hello?" });
   assert.deepEqual(claimWakeups(server.context), []);

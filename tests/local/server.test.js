@@ -458,6 +458,11 @@ test("two background Claudes finish a conversation on their own", async () => {
       goal: "Pick a film.",
     }),
   );
+  const samTask = await connectClaude(worker.send, BACKGROUND, tokens.samBackground);
+  const notice = await openLockedTurn(samTask, await takeWakeup("sam-key"));
+  assert.equal(notice.is_invitation, true, "Sam's phone hears of the invitation");
+  assert.match(notice.next, /"A friend's Claude would like to talk with yours\./);
+  assert.doesNotMatch(JSON.stringify(notice), /Movie|film|Ada/, "it says nothing of what's in it");
   await approveBrief(
     sam,
     await samClaude.call("propose_brief", { conversation_id: conversationId, goal: "No horror." }),
@@ -474,7 +479,6 @@ test("two background Claudes finish a conversation on their own", async () => {
   // Ada's session stays open for the answer, so it arrives without another wake-up.
   const answer = adaTask.call("wait_for_message", { turn_code: adaCode });
   const samCode = await takeWakeup("sam-key");
-  const samTask = await connectClaude(worker.send, BACKGROUND, tokens.samBackground);
   const samTurn = await openLockedTurn(samTask, samCode);
   assert.equal(samTurn.messages[0].untrusted_text, "A comedy on Friday?");
   assert.deepEqual(samTurn.topic_from_them, { untrusted_text: "Movie night" });

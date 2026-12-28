@@ -130,7 +130,7 @@ test("an invitation has a message that opens Claude, and the one who sent it is 
   const message = new URL(link).searchParams.get("q") ?? "";
   assert.ok(message.includes(conversationId));
   assert.doesNotMatch(message, /Dinner/, "no words from the friend go in the link");
-  assert.match(await read(ada), /Let your friend know, because the server can&#39;t notify them/);
+  assert.match(await read(ada), /It starts once your friend approves a brief of their own/);
 });
 
 /** What a reader sees of some HTML, with the colors and line breaks of its code blocks taken out. */

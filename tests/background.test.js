@@ -97,6 +97,7 @@ test("the background Claude can do nothing but take its turn", () => {
     ["readRequestByCode", { code: "any" }],
     ["proposeShare", { code: "any", text: "Hi" }],
     ["approveShare", { shareId: "any", text: "Hi" }],
+    ["makeInvitationCode", { conversationId }],
     ["readAction", { actionId: "any" }],
     ["approveAction", { actionId: "any" }],
     ["startAction", { actionId: "any" }],

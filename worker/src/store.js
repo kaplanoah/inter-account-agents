@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { startsConversation } from "./core/briefs.js";
 import { findNextDueTime, tidyUp } from "./core/housekeeping.js";
+import { claimInvitationNotices } from "./core/invitation-notices.js";
 import { askToJoin, readJoinLink, readJoinStatus } from "./core/join-requests.js";
 import {
   acceptPrivacy,
@@ -175,13 +176,16 @@ export class ServerStore extends DurableObject {
   }
 
   async #runAlarm() {
-    const claimedWakeups = this.ctx.storage.transactionSync(() => {
+    const { wakeups, notices } = this.ctx.storage.transactionSync(() => {
       const context = this.#open();
       tidyUp(context);
-      return claimWakeups(context);
+      return { wakeups: claimWakeups(context), notices: claimInvitationNotices(context) };
     });
     await this.#deleteUnusedKeys();
-    await Promise.all(claimedWakeups.map((wakeup) => this.#deliverWakeup(wakeup)));
+    await Promise.all([
+      ...wakeups.map((wakeup) => this.#deliverWakeup(wakeup)),
+      ...notices.map((notice) => sendWakeup(notice, this.env.SERVER_SECRET, fetch)),
+    ]);
     await this.#scheduleAlarm();
   }
 

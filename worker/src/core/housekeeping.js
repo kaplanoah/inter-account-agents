@@ -167,5 +167,7 @@ export function findNextDueTime({ sql, now }) {
       LIMITS.closingMs,
     )
     .toArray();
-  return Math.min(due ?? Infinity, now + DAY_MS);
+  // On its own, because Cloudflare's SQLite joins at most five queries.
+  const [notice] = sql.exec("SELECT MIN(due_at) AS due FROM invitation_notices").toArray();
+  return Math.min(due ?? Infinity, notice.due ?? Infinity, now + DAY_MS);
 }

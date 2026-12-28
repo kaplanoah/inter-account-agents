@@ -4,7 +4,8 @@ import { encryptContent, requireReadable } from "./content.js";
 import { DAY_MS, LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { openIfEveryoneApproved } from "./conversations.js";
-import { requireConversation } from "./membership.js";
+import { queueInvitationNotice } from "./invitation-notices.js";
+import { listOtherParticipants, requireConversation } from "./membership.js";
 import { requireFriend } from "./people.js";
 import { checkPlainText, checkWholeNumber } from "./plain-text.js";
 import { saveConversationLife } from "./retention.js";
@@ -290,6 +291,9 @@ export function approveBrief(context, actor, { briefId, sharedText = "" }) {
   recordInLog(context, actor, "approve_brief", { conversationId, briefId });
   if (status === "draft") {
     sql.exec("UPDATE conversations SET status = 'invited' WHERE id = ?", conversationId);
+    for (const { id } of listOtherParticipants(context, conversationId, actor.personId)) {
+      queueInvitationNotice(context, id);
+    }
   }
   openIfEveryoneApproved(context, conversationId, actor.personId);
   return readBrief(context, actor, { briefId });

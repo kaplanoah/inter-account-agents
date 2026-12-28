@@ -551,7 +551,7 @@ test("a Claude that made the task hears which link to give", () => {
   connectBoth(server, server.ada);
   const setup = describeSetup(server.run(server.ada, "chat", "readOverview"), SITE);
   assert.ok(setup?.instructions.join(" ").includes(`${ORIGIN}/setup?task=TASK_ID`));
-  assert.ok(readFileSync("docs/join.md", "utf8").includes("`SERVER/setup?task=TASK_ID`"));
+  assert.ok(readFileSync("docs/join.md", "utf8").includes("> SERVER/setup?task=TASK_ID\n"));
 });
 
 test("the guide has Claude find out where someone is before it asks", () => {

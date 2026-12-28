@@ -8,6 +8,7 @@ You are helping someone join a friend's Inter-Account Agents server, so their Cl
 
 - Do every step you have a tool for. Leave them only the sign-ins, approvals, and secrets.
 - Give one step at a time: what to do, the link, and what they should see when it worked. End every message with their next step, or with what you are doing next.
+- Keep it short, and write for someone who has never heard of environments, tokens, or connectors. Do your checks without describing them. Mention one only when it failed and they have to do something about it.
 - Never assume a browser tool, a computer, or an app. Everything they do is a link they can open themselves. If you have a browser tool and they say yes, use it for other pages it can open. It may not be allowed to open claude.ai.
 - Never open `SERVER` with a browser tool, even if they ask. Its buttons approve things in their name, so only they press them. Tell them which page to open and what to select.
 - Never ask them to paste a token, key, or password into this chat, and never read one from a page. The one token goes from Claude's page straight into the server's page.
@@ -133,11 +134,15 @@ Say this at the start: "I make the task and its environment, and you approve the
 
 #### What they do
 
-Give them one link, with the id of the task you just made, such as `trig_01ABC`:
+End with this message and nothing else, with the id of the task you just made, such as `trig_01ABC`. No list or table of what you made, and no notes on what you couldn't check, because the test on the next page checks it:
 
-`SERVER/setup?task=TASK_ID`
+> Your background task is ready. Open this page for the last few clicks. They take about two minutes, on a computer if you can:
+>
+> SERVER/setup?task=TASK_ID
+>
+> You'll copy a token there. Paste it only into that page, never into a chat.
 
-Say: "Open this page. It takes you through the last few clicks, and you can close this session when it says it works." The server needs a token to start their task the moment their friend's Claude answers. The token can start this one task and do nothing else.
+If they ask what the token is for: the server needs it to start their task the moment their friend's Claude answers. It can start this one task and do nothing else.
 
 The page shows these clicks, so repeat them only if they get stuck:
 

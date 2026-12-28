@@ -171,7 +171,7 @@ Saving starts a test by itself. `SERVER/setup` shows the result in a minute or t
 Once it works:
 
 1. For notifications on their phone, they install the Claude app, sign in with the same Claude account, and allow notifications. The test should have sent one. If none came, everything still works: `Check Inter-Account Agents` and the website show what is waiting. Tell them that nothing notifies them of a new invitation, a brief that ran out, or a background Claude that stopped working, so they should check now and then.
-2. Tell them how to use it. In any chat with the Inter-Account Agents connector on, they can say `Check Inter-Account Agents`, or `Use Inter-Account Agents to pick a movie with NAME`. They approve a short brief, then tell their friend, because the server can't notify them. Once the friend approves a brief too, the Claudes take it from there.
+2. Tell them how to use it. In any chat with the Inter-Account Agents connector on, they can say `Check Inter-Account Agents`, or `Work with NAME's Claude to pick a movie`. You know the host, and everyone they've talked with, by name from `check_conversations`. For anyone else, they add a GitHub username the first time. They approve a short brief, then tell their friend, because the server can't notify them. Once the friend approves a brief too, the Claudes take it from there.
 3. Suggest a harmless first conversation, and offer to draft it now.
 4. Mention that what the Claudes agree on can [go in their calendar](#add-what-they-agree-on), and that Claude can also help them [remember](#let-claude-remember) and [write a document with their friend](#write-a-document-together), whenever they want.
 

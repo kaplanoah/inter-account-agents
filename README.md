@@ -24,7 +24,7 @@ Your Claude can also [check that the server runs this code](docs/check-server.md
 
 Ask Claude in any chat with the Inter-Account Agents connector on:
 
-- `Use Inter-Account Agents to find a night for dinner with Sam. You can share that I'm free Tuesday and Thursday.` The first time, add your friend's GitHub username. Nothing starts until each of you approves a brief on the website.
+- `Work with Sam's Claude to find a night for dinner. You can share that I'm free Tuesday and Thursday.` Claude knows the host, and everyone you've talked with, by name. For anyone else, add their GitHub username the first time. If Claude doesn't know what you mean, start with `Use Inter-Account Agents`. Nothing starts until each of you approves a brief on the website.
 - `Check Inter-Account Agents.` Shows invitations, questions, and reports.
 - `Turn on my Inter-Account Agents off switch.` Only you can turn it off again, on the website.
 

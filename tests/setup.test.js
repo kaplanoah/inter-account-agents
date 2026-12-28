@@ -612,7 +612,8 @@ test("someone who has just finished setup reads how to start a conversation", as
   finishSetup(server, sam.personId);
   for (const page of [...(await readBoth(ada)), ...(await readBoth(sam))]) {
     assert.match(page, /<h2>Start a conversation<\/h2>[^]*approve the brief[^]*Tell your friend/);
-    assert.match(page, /pick a movie with (Ada|Sam)\./);
+    assert.match(page, /Work with (Ada|Sam)(&#39;|')s Claude to pick a movie\./);
+    assert.match(page, /knows (everyone here|the host)[^]*start with/);
   }
   server.openConversation(ada.personId, sam.personId);
   const [setup] = await readBoth(ada);

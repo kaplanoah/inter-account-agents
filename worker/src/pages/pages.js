@@ -8,6 +8,7 @@ import { LIMITS } from "../core/limits.js";
 import {
   CONVERSATION_STEPS,
   describeConversationStart,
+  describeNames,
   writeFirstRequest,
 } from "../conversation-steps.js";
 import { FIRE_URL } from "../delivery.js";
@@ -335,6 +336,7 @@ function writeFirstConversation({ you, people }) {
       <section>
         <h2>Then start a conversation</h2>
         ${writeSteps(describeConversationStart(null))}
+        <p class="muted">${describeNames(you.isHost)}</p>
       </section>`;
   }
   return html`<section>
@@ -342,6 +344,7 @@ function writeFirstConversation({ you, people }) {
     <p>Begin with something harmless, like picking a movie.</p>
     ${writeSteps(describeConversationStart(friend.name))}
     ${writeClaudeRequest(makeSessionRequest(writeFirstRequest(friend.name)), "button")}
+    <p class="muted">${describeNames(you.isHost)}</p>
   </section>`;
 }
 
@@ -954,7 +957,7 @@ export function writePeoplePage({ people, links, overview }, { site, writeTime }
               <input name="username" autocomplete="off" autocapitalize="none" required />
             </label>
             <label>
-              What everyone here calls them
+              What everyone here calls them, and the name you use with Claude
               <input name="name" maxlength="${LIMITS.nameLength}" autocomplete="off" required />
             </label>
             <button>Find friend</button>

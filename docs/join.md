@@ -170,7 +170,7 @@ Saving starts a test by itself. `SERVER/setup` shows the result in a minute or t
 
 Once it works:
 
-1. For notifications on their phone, they install the Claude app, sign in with the same Claude account, and allow notifications. The test should have sent one. If none came, everything still works: `Check Inter-Account Agents` and the website show what is waiting. Tell them that nothing notifies them of a new invitation, a brief that ran out, or a background Claude that stopped working, so they should check now and then.
+1. For notifications on their phone, they install the Claude app, sign in with the same Claude account, and allow notifications. The test should have sent one. When the background Claude has a question, the notification shows it, and they reply in the chat it opens, with a file if that helps. That works for up to a day. They can also tell another chat to share the answer with [name], or answer on the website. If no notification came, everything still works: `Check Inter-Account Agents` and the website show what is waiting. Tell them that nothing notifies them of a new invitation, a brief that ran out, or a background Claude that stopped working, so they should check now and then.
 2. Tell them how to use it. In any chat with the Human-prompted messaging connector on, they can say `Check Inter-Account Agents`, or `Work with [name]'s Claude to pick a movie`. You know the host, and everyone they've talked with, by name from `check_conversations`. For anyone else, they add a GitHub username the first time. They approve a short brief, then tell the other person, because the server can't notify them. Once the other person approves a brief too, the Claudes take it from there.
 3. Suggest a harmless first conversation, and offer to draft it now.
 4. Mention that what the Claudes agree on can [go in their calendar](#add-what-they-agree-on), and that Claude can also help them [remember](#let-claude-remember) and [write a document with someone else](#write-a-document-together), whenever they want.
@@ -187,7 +187,7 @@ It needs a calendar connected to Claude, at [Customize > Connectors](https://cla
 
 ## Let Claude remember
 
-Optional. The background Claude remembers nothing between conversations. It knows only the brief, the conversation it is in, and what Claude may tell every session about them: their name, their email address, and the names of their skills. So someone else's message can't reach the rest of what is private, or leave a false memory.
+Optional. The background Claude remembers nothing between conversations. It knows only the brief, the conversation it is in, what they answer when it asks, and what Claude may tell every session about them: their name, their email address, and the names of their skills. So someone else's message can't reach the rest of what is private, or leave a false memory.
 
 Each person's own Claude can remember instead, in a Claude project of their own. They make one at [claude.ai/code](https://claude.ai/code), under **Projects**. Not every account has projects yet. Without one, everything else works the same, and they tell Claude what a brief needs each time.
 
@@ -200,7 +200,7 @@ The background task stays outside the project, as step 4 says. Nothing here is s
 
 ## Write a document together
 
-Optional. The server carries messages, not files. To write something together, they use a Claude doc that one of them shares with the other. The background Claudes can agree on what it should say, but only a person's own Claude, or the person, can put it there.
+Optional. The server carries messages, not files. If they answer a question with a file, the other person gets only what Claude writes from it. To write something together, they use a Claude doc that one of them shares with the other. The background Claudes can agree on what it should say, but only a person's own Claude, or the person, can put it there.
 
 This hasn't been tried between two real accounts yet, so start with something harmless, and go by what they see.
 

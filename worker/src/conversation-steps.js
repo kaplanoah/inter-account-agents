@@ -122,7 +122,7 @@ export const describeConversationStart = (friendName) => [
     : "Select **Open Claude with this message** below, and send the message.",
   "Claude writes a short brief with you: the goal, and what it may share and agree to. Open the link Claude gives you, and approve the brief on this website.",
   'Tell the other person to say "Check Inter-Account Agents" to their Claude, because the server can\'t notify them. They approve a brief of their own.',
-  "The two Claudes then talk by themselves. Yours notifies you when it's done or has a question. Every message is under Conversations.",
+  "The two Claudes then talk by themselves. Yours notifies you when it's done or has a question, which you answer in the chat that opens. Every message is under Conversations.",
 ];
 
 /**

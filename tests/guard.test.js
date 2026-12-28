@@ -123,6 +123,7 @@ test("the guard lets through only a short notification without links", (context)
   for (const message of [
     "Which books? They\u2019d like two.",
     "Is 7:30 p.m. OK?",
+    "Your background Claude works. To practice, open this and answer: which book are you reading?",
     "x".repeat(150),
   ]) {
     assert.equal(notify(message), 0, message);

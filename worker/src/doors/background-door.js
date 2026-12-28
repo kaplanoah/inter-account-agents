@@ -32,7 +32,7 @@ const RULES = [
  * fooled Claude could still send others.
  */
 const NOTIFICATIONS = {
-  test: "Your background Claude works, and can notify you here.",
+  test: "Your background Claude works. To practice, open this and answer: which book are you reading?",
   unguarded:
     "Your background Claude has stopped, because its tools aren't locked. Ask Claude to check Inter-Account Agents.",
   done: "A conversation finished. Ask Claude to check Inter-Account Agents.",
@@ -57,6 +57,14 @@ const askInChat = ({ text, friendNames }) =>
     `Then end your reply with exactly these two lines:\n\n${text}\n\nYou can reply here, or tell another chat to share the answer with ${friendNames.join(" and ")}\n\n`,
     "Write nothing after them, and stop. Only if your account owner writes an answer in this chat, call open_turn with this same turn_code, do the check it asks for, and call it again with their exact words in owner_answer.",
   ].join(" ");
+
+/** What a tested Claude does, so that its owner sees a question and a reply before a real one comes. */
+const PRACTICE = [
+  "This was only a test, and it worked.",
+  askForNotification(NOTIFICATIONS.test),
+  "Then end your reply with exactly these lines, and stop:\n\nPractice question: which book are you reading?\n\nYou can reply here, and attach a file if you like. This is only practice, so nothing is sent to anyone.\n\n",
+  "If your account owner replies in this chat, don't call open_turn or any other tool of this server. If they attached a file, open it with Read. Tell them in one or two sentences what you understood, that nothing was sent, and that a real question works the same way.",
+].join(" ");
 
 /**
  * Asked at the start of every session, before it sees anything someone else wrote. It doesn't say which
@@ -170,10 +178,7 @@ function createBackgroundServer(env, actor, privacyNotice) {
         }
         const test = await askStore(env, actor, "answerTaskTest", { code, guardAnswer });
         if (test === "works") {
-          return answerTool({
-            is_test: true,
-            next: `This was only a test, and it worked. ${suggestNotification(NOTIFICATIONS.test)}`,
-          });
+          return answerTool({ is_test: true, next: PRACTICE });
         }
         const turn =
           test === "unguarded"

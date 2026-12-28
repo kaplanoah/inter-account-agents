@@ -440,6 +440,8 @@ test("setup follows each person through to a background Claude that works", asyn
     const answer = await openLockedTurn(task, code);
     assert.equal(answer.is_test, true);
     assert.match(answer.next, /PushNotification tool, use it once, with exactly this message/);
+    assert.match(answer.next, /Practice question: .*\n\nYou can reply here/);
+    assert.match(answer.next, /nothing is sent to anyone/);
     assert.equal((await chat.call("check_conversations")).setup, null);
     assert.match(await (await browser.visit("/setup")).text(), /You&#39;re set up/);
   }

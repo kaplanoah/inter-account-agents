@@ -119,6 +119,12 @@ const writeConnectorHelp = (name, address) => [
 
 const TASKS_LINK = { label: "Open my scheduled tasks", href: TASKS_PAGE };
 
+const ADD_CONNECTOR_STEPS = [
+  "Open the menu next to the task's name, and select **Edit**.",
+  "Open **Advanced settings**, then **Connectors**, and add **Inter-Account Agents background**. It should be the only one.",
+  "Select **Save changes**.",
+];
+
 /** What the setup page's address has for a task whose id isn't known. */
 const SOME_TASK = "ready";
 export const CONNECT_TASK_PATH = `/setup?task=${SOME_TASK}`;
@@ -130,8 +136,8 @@ const writeFireUrl = (taskId) => `https://api.anthropic.com/v1/claude_code/routi
 
 /**
  * How someone connects the task that Claude made to this server: one visit to the task's page in
- * Claude, and one paste. Generating a token takes effect at once, but the connector needs Save
- * changes, so that comes before the last line here starts the test.
+ * Claude, and one paste. The connector comes first, with its own Save changes, because someone who
+ * has just copied a token goes straight to paste it. The token itself takes effect at once.
  *
  * Claude gives them a link here with the task's id. The Fire URL is made from it, so the token is all
  * they copy. An id that isn't the token's own task only makes the test fail.
@@ -149,12 +155,10 @@ export function describeTaskConnection(task) {
       taskId === null
         ? "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**."
         : "Select **Open the task**. Claude opens in a new tab.",
-      "Open the menu next to the task's name, and select **Edit**.",
-      "In the **Trigger** row, select **+**, then **API**.",
+      ...ADD_CONNECTOR_STEPS,
+      "Open that menu and select **Edit** again. In the **Trigger** row, select **+**, then **API**.",
       ...(taskId === null ? ["Copy the **Fire URL** into the form on the setup page."] : []),
       "Select **Generate token**, and copy the token. Claude shows it only once. Never paste it into a chat.",
-      "Open **Advanced settings**, then **Connectors**, and add **Inter-Account Agents background**. It should be the only one.",
-      "Select **Save changes**.",
       "On the setup page, paste the token, and select **Save**. That starts a test by itself.",
     ],
     link:
@@ -289,23 +293,27 @@ const STEPS = {
     },
     byHand: { steps: NEW_TOKEN_STEPS, links: [TASKS_LINK] },
   }),
-  fix_task: (site) => ({
+  fix_task: () => ({
     number: 5,
     title: "Fix the background task",
     instructions: [
-      "The task started, but its Claude never reported back. First check that your Claude plan has usage left, at claude.ai/settings/usage.",
+      "The task started, but its Claude never reported back. Most often, the task has no connector saved, so its Claude can't reach this server.",
     ],
-    aboutClaude: ["Claude checks the task with you. Keep this page open, to test it again."],
-    here: { title: "When it's fixed, test it again", form: "test_task" },
-    byHand: {
+    clicks: {
       steps: [
-        "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**. Its latest run shows what went wrong.",
-        "Check that it has one connector, that it's still connected, and that its name is exactly **Inter-Account Agents background**.",
-        "Select **See the instructions**, and check that the task has exactly the same ones.",
+        "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**.",
+        ...ADD_CONNECTOR_STEPS,
         "On the setup page, select **Test it**.",
       ],
-      links: [TASKS_LINK, linkToInstructions(site)],
+      link: TASKS_LINK,
+      help: [
+        "If the connector was there already, open your connectors. Check that its name is exactly Inter-Account Agents background, and that it doesn't show Connect.",
+        "Check that your Claude plan has usage left, at claude.ai/settings/usage.",
+        "If both are fine, let Claude check the task with you.",
+      ],
+      copy: [],
     },
+    here: { title: "When it's fixed, test it again", form: "test_task" },
   }),
   fix_guard: (site) => ({
     number: 5,

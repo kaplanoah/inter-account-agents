@@ -148,13 +148,13 @@ The page shows these clicks, so repeat them only if they get stuck:
 
 1. Select **Open the task**. Claude opens in a new tab.
 2. Open the menu next to the task's name, and select **Edit**.
-3. In the **Trigger** row, select **+**, then **API**.
-4. Select **Generate token**, and copy the token. Claude shows it only once. They never paste it into a chat, this one included.
-5. Open **Advanced settings**, then **Connectors**, and add **Inter-Account Agents background**. It should be the only one.
-6. Select **Save changes**.
+3. Open **Advanced settings**, then **Connectors**, and add **Inter-Account Agents background**. It should be the only one.
+4. Select **Save changes**.
+5. Open that menu and select **Edit** again. In the **Trigger** row, select **+**, then **API**.
+6. Select **Generate token**, and copy the token. Claude shows it only once. They never paste it into a chat, this one included.
 7. On the setup page, paste the token, and select **Save**. That starts a test by itself.
 
-The connector has to be saved before the last line, or the test finds no connector. If they lost the token, they select **Regenerate** for another. If the page has no **Edit** or no **API** on a phone, asking the browser for the desktop site may help. If not, this is a step for a computer: they sign in at `SERVER` there and open the same link. Everything so far is saved.
+The connector comes first, because without it the task can't reach the server and the test gets no answer. If they lost the token, they select **Regenerate** for another. If the page has no **Edit** or no **API** on a phone, asking the browser for the desktop site may help. If not, this is a step for a computer: they sign in at `SERVER` there and open the same link. Everything so far is saved.
 
 The server keeps the token encrypted.
 
@@ -164,7 +164,7 @@ Saving starts a test by itself. `SERVER/setup` shows the result in a minute or t
 
 - **It works:** say so, and go on below.
 - **Claude refused:** they open `SERVER/setup?task=TASK_ID` again, and select **Regenerate** for a new token.
-- **No answer after five minutes:** check the task against step 4 with your tools, or with them: one connector, named exactly `Inter-Account Agents background` and still connected, the exact prompt, the right environment, and turned on. The task's latest run shows what went wrong. Then they select **Test it**.
+- **No answer after five minutes:** most often the task has no connector saved, so start there. Then check the rest against step 4 with your tools, or with them: one connector, named exactly `Inter-Account Agents background` and still connected, the exact prompt, the right environment, and turned on. The task's latest run shows what went wrong. Then they select **Test it**.
 - **The background task isn't locked:** every run first tries one harmless tool, and the server gives it nothing until that is refused. So the task runs in the wrong environment, or in one with an older script. Make a new environment as in step 4. Then they open the task, select **Edit**, choose the new one for **Cloud environment**, select **Save changes**, and select **Test it** on the setup page.
 - **Claude was busy:** they wait a few minutes and select **Test it**.
 

@@ -210,11 +210,12 @@ const writeCheckingNote = ({ isChecking }) =>
  * @param {import("../setup-steps.js").StepGuide & { clicks: import("../setup-steps.js").Clicks }} guide
  * @param {{ isChecking: boolean }} page
  */
-const writeClicksStep = ({ instructions, clicks }, { isChecking }) =>
+const writeClicksStep = ({ instructions, clicks, here }, { isChecking }) =>
   html`<section>
       ${writeParagraphs(instructions)} ${writeSteps(clicks.steps)} ${writeButtons([clicks.link])}
-      ${writeCheckingNote({ isChecking })}
+      ${here === undefined && writeCheckingNote({ isChecking })}
     </section>
+    ${here && html`<section>${writeHere(here)}</section>`}
     <section>
       <h2>Stuck?</h2>
       <p><a class="button quiet" href="/setup?help=on">Show me what to try</a></p>

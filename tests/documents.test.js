@@ -55,8 +55,6 @@ test("nothing new is stored without the privacy page being checked", () => {
       ...[
         "agreed_actions",
         "briefs",
-        "chat_approval_off",
-        "chat_passes",
         "connections",
         "conversation_lives",
         "conversations",

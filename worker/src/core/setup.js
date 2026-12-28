@@ -1,4 +1,3 @@
-import { deletePasses } from "./chat-passes.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { readTaskStatus } from "./task-status.js";
@@ -64,7 +63,6 @@ export function saveConnection(context, actor, { door }) {
  */
 export function forgetConnections(context, actor) {
   context.sql.exec("DELETE FROM connections WHERE person_id = ?", actor.personId);
-  deletePasses(context, { personId: actor.personId });
   recordInLog(context, actor, "disconnect");
 }
 

@@ -254,7 +254,7 @@ test("connecting a background Claude again starts only the turns that are its ow
     return server.wake().length;
   };
   assert.equal(reconnect(), 0, "it is Sam's move");
-  server.run(sam, "page", "sendMessage", { conversationId, text: "Yes" });
+  server.run(sam, "chat", "sendMessage", { conversationId, text: "Yes" });
   assert.equal(reconnect(), 1);
 });
 
@@ -399,13 +399,17 @@ test("a background Claude either fixes a refusal, stops, or leaves it to its per
   assert.match(suggest("message_limit"), /finish_turn with outcome needs_owner.*Shorten it\./);
 });
 
-test("what an earlier version kept for alerts is deleted, and that version can start again", () => {
+test("what earlier versions kept for features that are gone is deleted", () => {
   const { sql } = createTestServer();
-  sql.exec("CREATE TABLE alert_settings (person_id TEXT PRIMARY KEY, channel TEXT NOT NULL)");
-  sql.exec("INSERT INTO alert_settings VALUES ('someone', 'topic')");
+  const tables = ["alerts", "alert_settings", "chat_passes", "chat_approval_off"];
+  for (const table of tables) {
+    sql.exec(`CREATE TABLE ${table} (person_id TEXT PRIMARY KEY)`);
+    sql.exec(`INSERT INTO ${table} VALUES ('someone')`);
+  }
   createTables(sql);
+  const kept = sql.exec("SELECT name FROM sqlite_master WHERE type = 'table'").toArray();
   assert.deepEqual(
-    sql.exec("SELECT name FROM sqlite_master WHERE name LIKE 'alert%'").toArray(),
+    kept.filter(({ name }) => tables.includes(name)),
     [],
   );
 });

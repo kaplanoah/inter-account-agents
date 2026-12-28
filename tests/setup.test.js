@@ -524,37 +524,27 @@ test("setup explains both connectors before anyone adds one, and each names itse
   }
 });
 
-test("the picture of both connectors stays a click away at every step, and leads back", async () => {
+test("only the page before the first connector explains both, and no later page leads back", async () => {
   const { server, browse, ada } = createTestWebsite();
   const task = { fireUrl: "https://api.anthropic.com/v1/claude_code/routines/trig_1/fire" };
-  const steps = /** @type {const} */ ([
-    ["/setup?add=first", "Add the first connector", () => {}],
-    [
-      "/setup",
-      "Continue setup",
-      () => server.run(server.ada, "page", "saveConnection", { door: "chat" }),
-    ],
-    [
-      "/setup",
-      "Continue setup",
-      () => server.run(server.ada, "page", "saveConnection", { door: "background" }),
-    ],
-    [
-      "/setup",
-      "Continue setup",
-      () => server.run(server.ada, "page", "saveWakeSettings", { ...task, sealedKey: "x" }),
-    ],
-    ["/setup", "See setup", () => finishSetup(server, server.ada)],
-  ]);
-  for (const [path, button, takeStep] of steps) {
+  const read = async (/** @type {string} */ path) => (await browse(ada, path)).text();
+  assert.equal((await read("/setup")).match(/<svg\s+class="picture"/g)?.length, 1);
+  const steps = [
+    () => {},
+    () => server.run(server.ada, "page", "saveConnection", { door: "chat" }),
+    () => server.run(server.ada, "page", "saveConnection", { door: "background" }),
+    () => server.run(server.ada, "page", "saveWakeSettings", { ...task, sealedKey: "x" }),
+    () => finishSetup(server, server.ada),
+  ];
+  for (const [index, takeStep] of steps.entries()) {
     takeStep();
-    const step = await (await browse(ada, path)).text();
-    assert.match(step, /href="\/setup\?show=connectors"\s*>See how the two connectors work</);
-    const response = await browse(ada, "/setup?show=connectors");
-    assert.equal(response.headers.get("Refresh"), null, "nothing moves while someone reads");
-    const page = await response.text();
-    assert.equal(page.match(/<svg\s+class="picture"/g)?.length, 1);
-    assert.match(page, new RegExp(`href="${path.replace("?", "\\?")}"\\s*>${button}<`));
+    for (const path of ["/setup?add=first", "/setup", "/setup?show=connectors"]) {
+      // An address from before this change shows the step someone is on, never a dead end.
+      if (index === 0 && path !== "/setup?add=first") continue;
+      const page = await read(path);
+      assert.doesNotMatch(page, /two connectors work|show=connectors/, `${index} ${path}`);
+      assert.doesNotMatch(page, /<svg\s+class="picture"/, `${index} ${path}`);
+    }
   }
 });
 
@@ -768,7 +758,7 @@ test("the finished setup page is the same two steps for everyone", async () => {
   const page = await read(ada);
   assert.equal(await read(sam), page);
   const start =
-    /Tell Claude<\/strong> what to work on, such as "Work with \[name\] on \.\.\."[^]*Approve the brief<[^]*\[name\] gets a notification to approve theirs[^]*but if not, try "Use Human-prompted messaging to work with \[name\]'s Claude on/;
+    /Tell Claude<\/strong> what to work on, such as "Work with \[name\] on\.\.\."[^]*Approve the brief<[^]*\[name\] gets a notification to approve theirs[^]*but if not, try "Use Human-prompted messaging to work with \[name\]'s Claude on/;
   assert.match(page, start);
   assert.doesNotMatch(
     page,
@@ -837,6 +827,11 @@ test("the guide Claude is sent to is the one from the version the server runs", 
   const { env, ada, browse, server } = createTestWebsite();
   env.VERSION.tag = SITE.release;
   const guide = `${REPOSITORY}/blob/${SITE.release}/docs/join.md`;
+  server.run(server.ada, "page", "invitePerson", {
+    name: "Sam",
+    signInId: "github:2",
+    username: "sam",
+  });
   const joining = await (await browse(ada, "/people")).text();
   assert.ok(joining.includes(guide));
   for (const door of /** @type {const} */ (["chat", "background"])) {

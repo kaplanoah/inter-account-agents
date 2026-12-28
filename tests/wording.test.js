@@ -40,3 +40,17 @@ test("people read about the server, never this server", () => {
   );
   assert.deepEqual(found, []);
 });
+
+test("an ellipsis follows its word with no space", () => {
+  const files = execFileSync("git", ["ls-files", ...PLACES], { encoding: "utf8" })
+    .split("\n")
+    .filter((name) => /\.(js|md|txt)$/.test(name));
+  const found = files.flatMap((file) =>
+    readFileSync(file, "utf8")
+      .split("\n")
+      // Code spreads a value with the same three dots, right before a name or a bracket.
+      .filter((line) => /[\w\]] \.\.\.(?![\w([{])/.test(line))
+      .map((line) => `${file}: ${line.trim().slice(0, 200)}`),
+  );
+  assert.deepEqual(found, []);
+});

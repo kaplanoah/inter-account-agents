@@ -9,6 +9,7 @@ import {
 import { tidyUp } from "../worker/src/core/housekeeping.js";
 import { askToJoin, readJoinLink, readJoinStatus } from "../worker/src/core/join-requests.js";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
+import { acceptPrivacy, findPersonBySignIn } from "../worker/src/core/people.js";
 import { suggestAfterOverview } from "../worker/src/doors/next-steps.js";
 import { createTestServer, finishSetup } from "./test-server.js";
 import { PUBLIC_FILES, answerRequest, createTestWebsite } from "./test-website.js";
@@ -225,6 +226,39 @@ test("a friend goes from the link to joining, with a next step on every page", a
   assert.deepEqual([...cookies.keys()], [SESSION_COOKIE]);
   assert.match(await (await visit("/setup")).text(), /Before you join, Sam/);
   assert.equal(server.run(server.ada, "page", "listEveryone").length, 2);
+});
+
+test("the host sees that nothing was sent to someone they let in, and what to send", async () => {
+  const website = createTestWebsite(async () =>
+    Response.json({ id: 3, type: "User", login: "eve" }),
+  );
+  const { server, ada, browse, submit } = website;
+  const readRow = async (/** @type {string} */ name) => {
+    const page = await (await browse(ada, "/people")).text();
+    const everyone = page.slice(page.indexOf('id="everyone"'));
+    return everyone.split("<li>").find((row) => row.trimStart().startsWith(name)) ?? "";
+  };
+  const message = /Copy this message and send it to (Sam|Eve)[^]*paste this: [^]*docs\/join\.md/;
+
+  const checked = await submit(ada, "/do/find-person", { username: "eve", name: "Eve" });
+  assert.match(await checked.text(), /Nothing is sent to them/);
+  const invited = await submit(ada, "/do/invite-person", { username: "eve", name: "Eve" });
+  assert.equal(invited.headers.get("Location"), "/people#everyone");
+  askToJoin(server.context, { token: makeLink(server), ...SAM });
+  await submit(ada, "/do/approve-join-request", {
+    requestId: listRequests(server)[0].id,
+    name: "Sam",
+  });
+  for (const name of ["Eve", "Sam"]) {
+    const row = await readRow(name);
+    assert.match(row, new RegExp(`${name} hasn(&#39;|')t joined yet. Nothing was sent to them`));
+    assert.equal(message.exec(row)?.[1], name);
+  }
+
+  const eve = findPersonBySignIn(server.context, "github:3");
+  acceptPrivacy(server.context, { personId: eve?.id ?? "", via: "page" });
+  assert.doesNotMatch(await readRow("Eve"), /joined yet|Copy this message/);
+  assert.match(await readRow("Sam"), message);
 });
 
 test("a link opens the front page, with a way to ask in place of signing in", async () => {

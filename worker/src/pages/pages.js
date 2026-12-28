@@ -16,7 +16,6 @@ import { FIRE_URL } from "../delivery.js";
 import { describeHostAccess } from "../host-access.js";
 import {
   CONNECTORS_INTRODUCTION,
-  CONNECTORS_PATH,
   CONTINUE_SETUP,
   SETUP_STEP_COUNT,
   TEST_TASK_AGAIN,
@@ -220,19 +219,12 @@ const writeCheckingNote = ({ isChecking, stepPath }) =>
     }
   </p>`;
 
-/** For someone past the first step, who would otherwise not find it. */
-const CONNECTORS_LINK = html`<p>
-  <a href="${CONNECTORS_PATH}">${CONNECTORS_INTRODUCTION.link}</a>
-</p>`;
-
 /**
- * What the two connectors are for: before someone adds the first, or again later.
- * @param {import("../core/setup.js").SetupStep} setupStep
+ * What the two connectors are for, before someone adds the first.
  * @param {Site} site
  */
-const writeConnectorsIntroduction = (setupStep, { release }) => {
+const writeConnectorsIntroduction = ({ release }) => {
   const { instructions, chat, background, limits, button } = CONNECTORS_INTRODUCTION;
-  const isFirst = setupStep === "connect_chat";
   return html`<section>
     ${writeParagraphs(instructions)}
     <div class="key">
@@ -247,11 +239,7 @@ const writeConnectorsIntroduction = (setupStep, { release }) => {
     <p>
       ${writeNewTabLink(linkToFile("docs/how-it-works.md", release), "More details on how it works")}
     </p>
-    <p>
-      <a class="button" href="${findStepPath(setupStep)}"
-        >${isFirst ? button : nameSetupButton(setupStep)}</a
-      >
-    </p>
+    <p><a class="button" href="${findStepPath("connect_chat")}">${button}</a></p>
   </section>`;
 };
 
@@ -370,20 +358,17 @@ export function writeSetupPage(overview, { site, writeTime, ...view }) {
   const { setupStep, you } = overview;
   const guide = describeSetupStep(setupStep, site);
   if (view.isIntroducing) {
-    const { title, titleLater } = CONNECTORS_INTRODUCTION;
-    return writePage(
-      setupStep === "connect_chat" ? title : titleLater,
-      writeConnectorsIntroduction(setupStep, site),
-      you,
-      { ...(guide !== null && { above: writeProgress(guide.number) }), current: "/setup" },
-    );
+    return writePage(CONNECTORS_INTRODUCTION.title, writeConnectorsIntroduction(site), you, {
+      ...(guide !== null && { above: writeProgress(guide.number) }),
+      current: "/setup",
+    });
   }
   if (guide === null) {
     return writePage(
       "You're set up",
       html`${writeHold(overview.hold, writeTime)}
         <section>
-          ${CONVERSATION_START} ${CONNECTORS_LINK}
+          ${CONVERSATION_START}
           ${
             overview.conversations.length > 0 &&
             html`<p><a class="button quiet" href="/conversations">See your conversations</a></p>`
@@ -393,7 +378,7 @@ export function writeSetupPage(overview, { site, writeTime, ...view }) {
       { current: "/setup" },
     );
   }
-  const above = html`${writeProgress(guide.number)} ${CONNECTORS_LINK}`;
+  const above = writeProgress(guide.number);
   if (view.task !== null && needsTask(setupStep)) {
     const { title } = describeTaskConnection(view.task);
     return writePage(title, writeTaskConnection(view.task), you, { above, current: "/setup" });
@@ -982,6 +967,7 @@ export const writeInvitePage = ({ username, name }, host) =>
     html`<section>
       <p>GitHub has this account: ${writeProfileLink(username)}</p>
       <p>Open it and check that it's the right person's. Whoever owns it can join as ${name}.</p>
+      <p>Nothing is sent to them. The next page has a message for you to send.</p>
       <div class="actions">
         ${writeAction("invite-person", { username, name }, `Invite @${username}`)}
         <a class="button quiet" href="/people">Go back</a>
@@ -989,6 +975,21 @@ export const writeInvitePage = ({ username, name }, host) =>
     </section>`,
     host,
   );
+
+/**
+ * What the host does about someone who can join and hasn't, whichever way they were let in.
+ * @param {string} name
+ * @param {Site} site
+ */
+const writeInvitedPerson = (name, site) =>
+  html`<p>${name} hasn't joined yet. Nothing was sent to them.</p>
+    ${writeCopyText(
+      `Copy this message and send it to ${name}`,
+      `Let's have our Claudes talk to each other. Open claude.ai/code, or Code in the Claude app, start a session, and paste this: "${writeSetupRequest(site)}"`,
+    )}
+    <p class="muted">
+      If they asked with your link and still have its page open, it moves on by itself.
+    </p>`;
 
 /**
  * @param {{ people: (Person & { username: string | null })[], links: { id: string, expiresAt: number }[], overview: ReturnType<import("../operations.js").Operations["readOverview"]["run"]> }} here
@@ -1019,28 +1020,17 @@ export function writePeoplePage({ people, links, overview }, { site, writeTime }
             </label>
             <button>Find person</button>
           </form>
-          <p>Then send them the message below. Their Claude does the rest with them.</p>
-          ${writeCopyText(
-            "Copy this message and send it to the person you're inviting",
-            `Let's have our Claudes talk to each other. Open claude.ai/code, or Code in the Claude app, start a session, and paste this: "${writeSetupRequest(site)}"`,
-          )}
         </details>
       </section>
       <section>
-        <h2>Everyone</h2>
+        <h2 id="everyone">Everyone</h2>
         <ul class="plain">
           ${people.map(
             ({ id, name, status, isHost, username }) =>
               html`<li>
                 ${name} ${username !== null && writeProfileLink(username)}
                 <span class="muted">${isHost ? "host" : status}</span>
-                ${
-                  status === "invited" &&
-                  html`<div class="muted">
-                    You said yes, and they haven't joined yet. If they've closed the page, tell them
-                    to sign in at ${site.origin}
-                  </div>`
-                }
+                ${status === "invited" && writeInvitedPerson(name, site)}
                 ${
                   !isHost &&
                   status !== "removed" &&

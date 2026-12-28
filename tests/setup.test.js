@@ -402,6 +402,22 @@ test("what an earlier version kept for alerts is deleted, and that version can s
   );
 });
 
+test("only the first message to Claude asks to be set up, and later ones ask to continue", () => {
+  assert.match(writeSetupRequest(SITE), /^Set me up on Inter-Account Agents\./);
+  const read = (/** @type {Parameters<typeof describeSetupStep>[0]} */ step) =>
+    describeSetupStep(step, SITE)?.claude?.text ?? "";
+  assert.match(read("connect_chat"), /^Set me up on Inter-Account Agents\./);
+  for (const step of /** @type {const} */ ([
+    "connect_background",
+    "save_task",
+    "fix_token",
+    "fix_task",
+    "fix_guard",
+  ])) {
+    assert.match(read(step), /^Continue setting me up on Inter-Account Agents\./, step);
+  }
+});
+
 test("setup says why there are two connectors, at both of them", () => {
   const [first, second] = /** @type {const} */ (["connect_chat", "connect_background"]).map(
     (step) => describeSetupStep(step, SITE)?.instructions.join(" ") ?? "",
@@ -433,7 +449,10 @@ test("the setup page loads again by itself only while the next step happens some
 test("making the task starts with a session that has the message filled in", async () => {
   const guide = describeSetupStep("save_task", SITE);
   const link = guide?.claude?.link.href ?? "";
-  assert.ok(link.startsWith("https://claude.ai/code/new?q=Set%20me%20up%20on"), link);
+  assert.ok(
+    link.startsWith("https://claude.ai/code/new?q=Continue%20setting%20me%20up%20on"),
+    link,
+  );
   assert.equal(new URL(link).searchParams.get("q"), guide?.claude?.text);
   assert.match(
     guide?.claude?.text ?? "",

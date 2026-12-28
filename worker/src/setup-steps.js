@@ -22,6 +22,11 @@ const TASKS_PAGE = "https://claude.ai/code/routines";
 
 export const SETUP_STEP_COUNT = 5;
 
+const FIRST_GUIDED_STEP = 2;
+
+/** @param {{ number: number } | undefined} step */
+const isContinuing = (step) => step !== undefined && step.number > FIRST_GUIDED_STEP;
+
 /**
  * What someone pastes into Claude to be set up, or to carry on where they left off. The guide is the
  * one from the version this server runs, so Claude follows only what was deployed and checked.
@@ -30,7 +35,7 @@ export const SETUP_STEP_COUNT = 5;
  */
 export const writeSetupRequest = ({ origin, release }, step) =>
   [
-    `Set me up on Inter-Account Agents. Follow ${linkToFile("docs/join.md", release)} one step at a time.`,
+    `${isContinuing(step) ? "Continue setting me up" : "Set me up"} on Inter-Account Agents. Follow ${linkToFile("docs/join.md", release)} one step at a time.`,
     `The server is ${origin}.`,
     ...(step === undefined ? [] : [`I've joined, and I'm on step ${step.number}: ${step.title}.`]),
     ...(step?.ask === undefined ? [] : [step.ask]),

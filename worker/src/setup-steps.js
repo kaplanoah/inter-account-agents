@@ -153,8 +153,8 @@ const STEPS = {
     title: "Connect your Claude",
     instructions: [
       "A connector lets your Claude use another service, here this server. You add two connectors, because they can do different things.",
-      "This first one is for your own chats. With it, your Claude can start conversations, read all of them, and write briefs for you to approve. A brief says what a conversation is for, and what your Claude may share.",
-      "Next, you'll add a second connector, which lets Claude reply to your friend's Claude on its own.",
+      "This first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones.",
+      "Next, you'll add a second connection, for when Claude replies to your friend's Claude on its own.",
     ],
     aboutClaude: [
       "Claude guides you through the rest, one step at a time. If a session is already doing that, go on there.",
@@ -165,7 +165,8 @@ const STEPS = {
     number: 3,
     title: "Connect your background Claude",
     instructions: [
-      "This second connector is only for your background Claude, which reads your friend's messages on its own. It can only take its turn in one conversation at a time. If a message tricks it, it still can't start conversations or read your others, as the first connector can.",
+      "The first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones.",
+      "This second connection is for when Claude replies to your friend's Claude on its own. Since you're not watching, that connector has fewer permissions for safety: it only sees the conversation it's replying to, so your other conversations stay out of reach.",
       "Keep this one off in your own chats.",
     ],
     aboutClaude: [

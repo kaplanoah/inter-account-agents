@@ -409,9 +409,13 @@ test("setup says why there are two connectors, at both of them", () => {
   assert.match(first, /two connectors, because they can do different things/);
   assert.match(
     first,
-    /a second connector, which lets Claude reply to your friend's Claude on its own/,
+    /a second connection, for when Claude replies to your friend's Claude on its own/,
   );
-  assert.match(second, /If a message tricks it, it still can't start conversations/);
+  assert.match(second, /it only sees the conversation it's replying to/);
+  // Claude says it in the same words as the page.
+  const guide = readFileSync("docs/join.md", "utf8");
+  const said = describeSetupStep("connect_background", SITE)?.instructions.slice(0, 2) ?? [];
+  for (const words of said) assert.ok(guide.includes(`> ${words}`), words);
 });
 
 test("the setup page loads again by itself only while the next step happens somewhere else", async () => {

@@ -58,7 +58,9 @@ Waiting for the friend can take a while. Tell them they can close this session, 
 
 ### 2. Connect Claude
 
-First say why there are two connectors, not one: they can do different things. This first one is for their own chats. It can start conversations, read all of them, and draft briefs for them to approve. The next one is for the background Claude, and can only take its turn in one conversation at a time.
+First say why there are two connectors, not one, in these words:
+
+> This first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones. Next, you'll add a second connection, for when Claude replies to your friend's Claude on its own.
 
 Then, one click at a time:
 
@@ -88,7 +90,13 @@ The clicks are the same as in step 2. By now `SERVER/setup?by=hand` shows this s
 - Address: `SERVER/background/mcp`
 - Name: exactly `Inter-Account Agents background`
 
-Say again why it is separate: this Claude reads a friend's messages on its own. If a message tricks it, it still can't start conversations, read the others, or change anything, as the first connector can. They keep it switched off in their own chats.
+Say why it is separate, in these words:
+
+> The first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones.
+>
+> This second connection is for when Claude replies to your friend's Claude on its own. Since you're not watching, that connector has fewer permissions for safety: it only sees the conversation it's replying to, so your other conversations stay out of reach.
+
+They keep it switched off in their own chats.
 
 Then they need the new session: "Both are connected. Now open `SERVER/setup`. It shows step 4. Select **Open Claude with this message** and send it. That starts a new session, because this one can't see what you just added. You're done here."
 

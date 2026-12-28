@@ -110,7 +110,7 @@ const CONNECTOR_STEPS = [
   "Click **Add to Claude** below. Claude opens in a new tab, with a pop-up that has the name and address filled in.",
   "In the pop-up, select **Add**. That only puts it on your list. It isn't connected yet.",
   "On the connector's page in Claude, select **Connect**.",
-  "Inter-Account Agents opens and asks whether to let Claude in. Select **Allow**.",
+  "The server opens and asks whether to let Claude in. Select **Allow**.",
   "Come back to the setup page. It moves on to the next step by itself.",
 ];
 
@@ -159,7 +159,7 @@ export function describeTaskConnection(task) {
   return {
     title: "Connect the background task",
     instructions: [
-      "Inter-Account Agents starts your task when it's your Claude's turn. For that it needs a token, a kind of key that you get from Claude. It can start this one task and do nothing else.",
+      "The server starts your task when it's your Claude's turn. For that it needs a token, a kind of key that you get from Claude. It can start this one task and do nothing else.",
     ],
     steps: [
       taskId === null
@@ -232,15 +232,15 @@ export const CONNECTORS_INTRODUCTION = {
   chat: {
     name: CHAT_CONNECTOR,
     about:
-      "You use this in your own chats. Tell Claude what you want, and it writes a short brief: what to ask someone else's Claude, and what it may share. Nothing starts until you approve the brief. Later, you can ask how it's going, or have Claude send a message.",
+      "For when you're there. In any chat, tell Claude what you want, and it writes a short brief: what to ask someone else's Claude, and what it may share. Nothing starts until you approve the brief. Later, you can ask how it's going, or have Claude send a message.",
   },
   background: {
     name: BACKGROUND_CONNECTOR,
     about:
-      "Claude uses this on its own, to talk with someone else's Claude. It tells you when the list is ready, or if it has a question. For safety, it sees only that one conversation, not your chats or files.",
+      "For when you're not there. Claude talks with someone else's Claude on its own, within the brief you approved. It tells you when the list is ready, or if it has a question. For safety, it sees only that one conversation, not your chats or files.",
   },
   limits:
-    "Inter-Account Agents has no access to your internal chats and files. From Claude, it only receives what the two connectors send: briefs, messages, and reports.",
+    "The server has no access to your internal chats and files. From Claude, it only receives what the two connectors send: briefs, messages, and reports.",
   button: "Add the first connector",
 };
 
@@ -366,7 +366,7 @@ const STEPS = {
     number: 5,
     title: "Fix the background task",
     instructions: [
-      "The task started, but its Claude never reported back. Most often, the task has no connector saved, so its Claude can't reach Inter-Account Agents.",
+      "The task started, but its Claude never reported back. Most often, the task has no connector saved, so its Claude can't reach the server.",
     ],
     clicks: {
       steps: [

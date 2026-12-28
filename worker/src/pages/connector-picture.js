@@ -64,12 +64,12 @@ const drawArrow = (from, to, x = ICON_MIDDLE) =>
 const drawConnectors = (from, to) => {
   const middle = (from + to) / 2;
   return [
-    { number: 1, x: ICON_MIDDLE - CONNECTOR_OFFSET, y: middle - 6, use: "from your own chats" },
+    { number: 1, x: ICON_MIDDLE - CONNECTOR_OFFSET, y: middle - 6, use: "you ask, in a chat" },
     {
       number: 2,
       x: ICON_MIDDLE + CONNECTOR_OFFSET,
       y: middle + 16,
-      use: "when Claude is on its own",
+      use: "Claude answers on its own",
     },
   ].map(
     ({ number, x, y, use }) =>
@@ -110,7 +110,7 @@ const writeWords = (middle, lines) => {
 
 const { request, question } = CONNECTORS_EXAMPLE;
 
-const DESCRIPTION = `You tell your Claude: ${request.join(" ")}. Your Claude reaches the Inter-Account Agents server through two connectors: the first from your own chats, and the second when Claude is on its own. Through the server, it asks someone else's Claude: ${question.join(" ")}`;
+const DESCRIPTION = `You tell your Claude: ${request.join(" ")}. Your Claude reaches the server through two connectors: the first when you ask, in a chat, and the second when Claude answers on its own. Through the server, it asks someone else's Claude: ${question.join(" ")}`;
 
 export const CONNECTOR_PICTURE = html`<svg
   class="picture"
@@ -120,7 +120,7 @@ export const CONNECTOR_PICTURE = html`<svg
 >
   ${drawPerson(30)} ${writeName(30, "You")} ${drawArrow(59, 139)} ${writeWords(99, quote(request))}
   ${drawChats(177, "filled")} ${writeName(175, "Your Claude")} ${drawConnectors(212, 292)}
-  ${drawServer(322)} ${writeName(322, "Inter-Account Agents")} ${drawArrow(352, 412)}
+  ${drawServer(322)} ${writeName(322, "The server")} ${drawArrow(352, 412)}
   ${writeWords(382, quote(question))} ${drawChats(450, "outlined")}
   ${writeName(448, "Someone else's Claude")}
 </svg>`;

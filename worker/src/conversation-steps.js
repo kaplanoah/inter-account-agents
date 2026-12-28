@@ -22,7 +22,7 @@ export const CONVERSATION_STEPS = {
   },
   invitation: {
     person:
-      "You're invited. If you want this, Claude helps you draft your own brief. If not, select End it.",
+      "You're invited. If you want this, Claude helps you draft your own brief. If not, select End conversation.",
     claude:
       "Ask your account owner whether they want this. If so, call propose_brief with this conversation_id. If not, call stop_conversation.",
   },
@@ -40,13 +40,13 @@ export const CONVERSATION_STEPS = {
   },
   question_closed: {
     person:
-      "Your friend's side has finished, so your Claude's question no longer needs an answer. Read the messages here, then select End it.",
+      "Your friend's side has finished, so your Claude's question no longer needs an answer. Read the messages here, then select End conversation.",
     claude:
       "The friend's side has finished, so the question no longer needs an answer. Tell your account owner how it went, then offer to call stop_conversation.",
   },
   brief_used_up: {
     person:
-      "Your brief has reached its limit or its end date, so your Claude has stopped. To go on, ask Claude to renew it. Otherwise select End it.",
+      "Your brief has reached its limit or its end date, so your Claude has stopped. To go on, ask Claude to renew it. Otherwise select End conversation.",
     claude:
       "Your account owner's brief has reached its limit or end date. Ask whether to go on. If so, call propose_brief with this conversation_id. If not, call stop_conversation.",
   },

@@ -33,7 +33,7 @@ async function testTask({ env, actor, fetcher }) {
   const result = await sendWakeup(wakeup, env.SERVER_SECRET, fetcher);
   if (result !== "sent") {
     const status = result === "refused" ? "refused" : "unreached";
-    await askStore(env, actor, "failTaskTest", { status });
+    await askStore(env, actor, "failTaskTest", { code: wakeup.turnCode, status });
   }
   return "/setup";
 }

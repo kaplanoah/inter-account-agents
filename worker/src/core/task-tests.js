@@ -40,14 +40,14 @@ export function startTaskTest(context, actor) {
     throw new RuleError(
       "server_paused",
       "Your task is saved, but the host has switched everything off for now.",
-      "Test it on the setup page once they switch it back on.",
+      "Test the task on the setup page once they switch it back on.",
     );
   }
   if (findNextAllowedWakeup(context, personId) > context.now) {
     throw new RuleError(
       "daily_limit",
       `Your background Claude has already started ${LIMITS.wakeupsPerPersonPerDay} times today.`,
-      "Test it on the setup page tomorrow.",
+      "Test the task on the setup page tomorrow.",
     );
   }
   const code = createSecret();
@@ -58,13 +58,15 @@ export function startTaskTest(context, actor) {
 }
 
 /**
- * Records a test that Claude never started. One it did start is finished by the task's answer.
+ * Records a test that Claude never started. One it did start is finished by the task's answer. The
+ * code says which test it was, so an older one can't end the one that took its place.
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ status: "refused" | "unreached" }} input
+ * @param {{ code: string, status: "refused" | "unreached" }} input
  */
-export function failTaskTest(context, { personId }, { status }) {
-  if (readTaskStatus(context, personId)?.status !== "testing") return;
+export function failTaskTest(context, { personId }, { code, status }) {
+  const current = readTaskStatus(context, personId);
+  if (current?.status !== "testing" || current.testCodeHash !== hashSecret(code)) return;
   saveTaskStatus(context, personId, status);
 }
 

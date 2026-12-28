@@ -15,7 +15,7 @@ import { writeSessionLink } from "./session-link.js";
  * @typedef {{ about: string[], text: string, link: Link }} ClaudeRequest
  * @typedef {{ steps: string[], links: Link[] }} ByHand
  * @typedef {{ steps: string[], link: Link, help: string[], copy: { label: string, text: string }[] }} Clicks
- * @typedef {{ title?: string, text?: string, form: "save_task" | "test_task" }} Here
+ * @typedef {{ title?: string, text?: string, form: "save_task" } | { title?: string, text?: string, form: "test_task", button: string }} Here
  * @typedef {{ title: string, text: string, link: Link }} AfterClaude
  * @typedef {{ number: number, title: string, ask?: string, instructions: string[], clicks?: Clicks, claude?: ClaudeRequest, byHand?: ByHand, here?: Here, afterClaude?: AfterClaude }} StepGuide
  * @typedef {StepGuide & { claude: ClaudeRequest, byHand: ByHand }} GuidedStep
@@ -35,6 +35,15 @@ export function nameSetupButton(step) {
   if (step === "done") return "See setup";
   return step === "connect_chat" ? "Set up" : CONTINUE_SETUP;
 }
+
+const TEST_TASK = "Test background task";
+export const TEST_TASK_AGAIN = `${TEST_TASK} again`;
+
+/**
+ * What a button that tests the background task says.
+ * @param {SetupStep} step
+ */
+export const nameTestButton = (step) => (step === "test_task" ? TEST_TASK : TEST_TASK_AGAIN);
 
 const FIRST_GUIDED_STEP = 2;
 
@@ -119,6 +128,12 @@ const writeConnectorHelp = (name, address) => [
 
 const TASKS_LINK = { label: "Open my scheduled tasks", href: TASKS_PAGE };
 
+const ADD_CONNECTOR_STEPS = [
+  "Open the menu next to the task's name, and select **Edit**.",
+  "Open **Advanced settings**, then **Connectors**, and add **Inter-Account Agents background**. It should be the only one.",
+  "Select **Save changes**.",
+];
+
 /** What the setup page's address has for a task whose id isn't known. */
 const SOME_TASK = "ready";
 export const CONNECT_TASK_PATH = `/setup?task=${SOME_TASK}`;
@@ -130,8 +145,8 @@ const writeFireUrl = (taskId) => `https://api.anthropic.com/v1/claude_code/routi
 
 /**
  * How someone connects the task that Claude made to this server: one visit to the task's page in
- * Claude, and one paste. Generating a token takes effect at once, but the connector needs Save
- * changes, so that comes before the last line here starts the test.
+ * Claude, and one paste. The connector comes first, with its own Save changes, because someone who
+ * has just copied a token goes straight to paste it. The token itself takes effect at once.
  *
  * Claude gives them a link here with the task's id. The Fire URL is made from it, so the token is all
  * they copy. An id that isn't the token's own task only makes the test fail.
@@ -149,12 +164,10 @@ export function describeTaskConnection(task) {
       taskId === null
         ? "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**."
         : "Select **Open the task**. Claude opens in a new tab.",
-      "Open the menu next to the task's name, and select **Edit**.",
-      "In the **Trigger** row, select **+**, then **API**.",
+      ...ADD_CONNECTOR_STEPS,
+      "Open that menu and select **Edit** again. In the **Trigger** row, select **+**, then **API**.",
       ...(taskId === null ? ["Copy the **Fire URL** into the form on the setup page."] : []),
       "Select **Generate token**, and copy the token. Claude shows it only once. Never paste it into a chat.",
-      "Open **Advanced settings**, then **Connectors**, and add **Inter-Account Agents background**. It should be the only one.",
-      "Select **Save changes**.",
       "On the setup page, paste the token, and select **Save**. That starts a test by itself.",
     ],
     link:
@@ -253,8 +266,10 @@ const STEPS = {
   test_task: () => ({
     number: 5,
     title: "Test the background task",
-    instructions: ["Select Test it on the setup page. It starts the task once, with no message."],
-    here: { form: "test_task" },
+    instructions: [
+      `Select ${TEST_TASK} on the setup page. It starts the task once, with no message.`,
+    ],
+    here: { form: "test_task", button: TEST_TASK },
   }),
   wait_for_test: () => ({
     number: 5,
@@ -263,15 +278,21 @@ const STEPS = {
       "Claude is starting your task. This usually takes a minute or two.",
       "The setup page shows the result by itself. After five minutes without an answer, it says what to look at.",
     ],
+    here: {
+      title: "Fixed something?",
+      text: "Start a new test now, without waiting. It takes the place of this one.",
+      form: "test_task",
+      button: TEST_TASK_AGAIN,
+    },
   }),
   retry_test: () => ({
     number: 5,
     title: "Test the background task again",
     instructions: [
       "Claude was busy or couldn't be reached, so the task didn't start. Nothing is wrong with your setup.",
-      "Wait a few minutes, then select Test it on the setup page. If it keeps happening, check whether you've reached your Claude plan's limit.",
+      `Wait a few minutes, then select ${TEST_TASK_AGAIN} on the setup page. If it keeps happening, check whether you've reached your Claude plan's limit.`,
     ],
-    here: { form: "test_task" },
+    here: { form: "test_task", button: TEST_TASK_AGAIN },
   }),
   fix_token: () => ({
     number: 4,
@@ -289,23 +310,27 @@ const STEPS = {
     },
     byHand: { steps: NEW_TOKEN_STEPS, links: [TASKS_LINK] },
   }),
-  fix_task: (site) => ({
+  fix_task: () => ({
     number: 5,
     title: "Fix the background task",
     instructions: [
-      "The task started, but its Claude never reported back. First check that your Claude plan has usage left, at claude.ai/settings/usage.",
+      "The task started, but its Claude never reported back. Most often, the task has no connector saved, so its Claude can't reach this server.",
     ],
-    aboutClaude: ["Claude checks the task with you. Keep this page open, to test it again."],
-    here: { title: "When it's fixed, test it again", form: "test_task" },
-    byHand: {
+    clicks: {
       steps: [
-        "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**. Its latest run shows what went wrong.",
-        "Check that it has one connector, that it's still connected, and that its name is exactly **Inter-Account Agents background**.",
-        "Select **See the instructions**, and check that the task has exactly the same ones.",
-        "On the setup page, select **Test it**.",
+        "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**.",
+        ...ADD_CONNECTOR_STEPS,
+        `On the setup page, select **${TEST_TASK_AGAIN}**.`,
       ],
-      links: [TASKS_LINK, linkToInstructions(site)],
+      link: TASKS_LINK,
+      help: [
+        "If the connector was there already, open your connectors. Check that its name is exactly Inter-Account Agents background, and that it doesn't show Connect.",
+        "Check that your Claude plan has usage left, at claude.ai/settings/usage.",
+        "If both are fine, let Claude check the task with you.",
+      ],
+      copy: [],
     },
+    here: { title: "When it's fixed, test it again", form: "test_task", button: TEST_TASK_AGAIN },
   }),
   fix_guard: (site) => ({
     number: 5,
@@ -318,14 +343,14 @@ const STEPS = {
     aboutClaude: [
       "Claude makes a new environment for you, and says how to choose it for the task. Keep this page open, to test it again.",
     ],
-    here: { title: "When it's locked, test it again", form: "test_task" },
+    here: { title: "When it's locked, test it again", form: "test_task", button: TEST_TASK_AGAIN },
     byHand: {
       steps: [
         ...ENVIRONMENT_STEPS,
         "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**. Open the menu next to its name, and select **Edit**.",
         "For **Cloud environment**, choose the one you just made. If you don't see it, look under **Advanced settings**, then **General**.",
         "Select **Save changes**.",
-        "On the setup page, select **Test it**.",
+        `On the setup page, select **${TEST_TASK_AGAIN}**.`,
       ],
       links: [linkToSetupScript(site), CLAUDE_CODE_LINK, TASKS_LINK],
     },

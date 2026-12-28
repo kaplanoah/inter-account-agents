@@ -6,13 +6,15 @@ import { writeSessionLink } from "./session-link.js";
  * @typedef {import("./core/agreed-actions.js").AgreedAction} AgreedAction
  */
 
-/** @type {Record<import("./core/agreed-actions.js").ActionKind, { question: string, task: string }>} */
+/** @type {Record<import("./core/agreed-actions.js").ActionKind, { noun: string, question: string, task: string }>} */
 export const ACTION_KINDS = {
   calendar_event: {
+    noun: "event",
     question: "Add this to your calendar?",
     task: "Add one event to your account owner's own calendar. If the same event is already there, leave it and count this as done.",
   },
   reminder: {
+    noun: "reminder",
     question: "Set this reminder?",
     task: "Set one reminder for your account owner, with a reminder tool or as an event in their own calendar. If the same one is already there, leave it and count this as done.",
   },

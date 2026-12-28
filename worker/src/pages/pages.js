@@ -9,8 +9,8 @@ import { BACKGROUND_CONNECTOR, CHAT_CONNECTOR } from "../connector-names.js";
 import { LIMITS } from "../core/limits.js";
 import {
   CONVERSATION_STEPS,
-  CLAUDE_IS_UNSURE,
-  describeConversationStart,
+  CONVERSATION_START_HELP,
+  CONVERSATION_START_STEPS,
 } from "../conversation-steps.js";
 import { FIRE_URL } from "../delivery.js";
 import { describeHostAccess } from "../host-access.js";
@@ -346,19 +346,9 @@ const writeSetupStep = (guide, setupStep) =>
     <p><a class="button" href="/setup">${nameSetupButton(setupStep)}</a></p>
   </section>`;
 
-/**
- * How to start a conversation, for someone whose setup is done and who hasn't had one yet. A host
- * who is alone here reads the same as everyone else, with a name to fill in.
- * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
- */
-function writeFirstConversation({ people }) {
-  const [friend] = people;
-  return html`<section>
-    <h2>Start a conversation</h2>
-    ${writeSteps(describeConversationStart(friend?.name))}
-    <p class="muted">${writeMarkedText(CLAUDE_IS_UNSURE)}</p>
-  </section>`;
-}
+/** How to start a conversation, the same for everyone. */
+const CONVERSATION_START = html`${writeSteps(CONVERSATION_START_STEPS)}
+  <p class="muted">${CONVERSATION_START_HELP}</p>`;
 
 /**
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
@@ -378,13 +368,12 @@ export function writeSetupPage(overview, { site, writeTime, ...view }) {
       "You're set up",
       html`${writeHold(overview.hold, writeTime)}
         <section>
-          <p>Everything is connected, and your background Claude has answered.</p>
+          ${CONVERSATION_START}
           ${
             overview.conversations.length > 0 &&
-            html`<p><a class="button" href="/conversations">See your conversations</a></p>`
+            html`<p><a class="button quiet" href="/conversations">See your conversations</a></p>`
           }
-        </section>
-        ${overview.conversations.length === 0 && writeFirstConversation(overview)}`,
+        </section>`,
       you,
       { current: "/setup" },
     );
@@ -519,7 +508,10 @@ export function writeConversationListPage(overview, site, writeTime) {
       }
       ${
         conversations.length === 0 && guide === null
-          ? writeFirstConversation(overview)
+          ? html`<section>
+              <h2>Start a conversation</h2>
+              ${CONVERSATION_START}
+            </section>`
           : html`<section>
               <h2>All conversations</h2>
               ${

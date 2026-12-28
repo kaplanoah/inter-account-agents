@@ -460,7 +460,7 @@ test("setup explains both connectors before anyone adds one, and each names itse
   assert.match(introduction, new RegExp(`<h2>${chat.name}</h2>[^]*<h2>${background.name}</h2>`));
   assert.equal(introduction.match(/<svg class="picture"/g)?.length, 1);
   for (const line of [...CONNECTORS_EXAMPLE.request, ...CONNECTORS_EXAMPLE.question]) {
-    assert.match(introduction, new RegExp(`>"?${line.replace("?", "\\?")}"?</text>`));
+    assert.ok(introduction.replaceAll('"', "").includes(`>${line}</text>`), line);
   }
   assert.doesNotMatch(introduction, /Add to Claude/, "one thing at a time");
   assert.match(introduction, new RegExp(`href="/setup\\?add=first" ?>${button}<`));

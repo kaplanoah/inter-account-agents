@@ -62,13 +62,13 @@ First say that there are two connectors, and what each is for, in these words. T
 
 > A connector gives your Claude instructions (MCP) and authorization to use other services.
 >
-> **Internal Agent Communication:** You use this in your own chats. Tell Claude what you want, and it writes a short brief: what to ask someone else's Claude, and what it may share. Nothing starts until you approve the brief.
+> **Internal Agent Communication:** You use this in your own chats. Tell Claude what you want, and it writes a short brief: what to ask someone else's Claude, and what it may share. Nothing starts until you approve the brief. Later, you can ask how it's going, or have Claude send a message.
 >
-> For example, tell Claude "Work with someone else's Claude to make a list of books we'd both like and haven't read".
+> For example, tell Claude "Work with [name]'s Claude to make a list of books we'd both like and haven't read".
 >
 > **External Agent Communication:** Claude uses this on its own, to talk with someone else's Claude. It tells you when the list is ready, or if it has a question. For safety, it sees only that one conversation, not your chats or files.
 >
-> This server has no access to your internal chats and files. From Claude, it only receives what the two connectors send.
+> This server has no access to your internal chats and files. From Claude, it only receives what the two connectors send: briefs, messages, and reports.
 
 Then these clicks, which the page shows too:
 

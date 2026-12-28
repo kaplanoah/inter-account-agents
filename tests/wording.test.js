@@ -7,6 +7,8 @@ import { test } from "node:test";
 const PLACES = ["worker/src", "docs", "README.md"];
 const FRIEND = /\b(a|the|their|your|one|each|invite|find) friends?\b/i;
 const MADE_UP_NAME = /\bSam('s)?\b/;
+/** What people say to their Claude names the person: "Work with [name]'s Claude". */
+const REQUEST_WITHOUT_NAME = /\bWork with someone else's\b/;
 
 test("the other person is someone else, never a friend or a made-up name", () => {
   const files = execFileSync("git", ["ls-files", ...PLACES], { encoding: "utf8" })
@@ -17,7 +19,9 @@ test("the other person is someone else, never a friend or a made-up name", () =>
     readFileSync(file, "utf8")
       .replace(/\s+/g, " ")
       .split(/(?<=[.:;>]) /)
-      .filter((sentence) => FRIEND.test(sentence) || MADE_UP_NAME.test(sentence))
+      .filter((sentence) =>
+        [FRIEND, MADE_UP_NAME, REQUEST_WITHOUT_NAME].some((wrong) => wrong.test(sentence)),
+      )
       .map((sentence) => `${file}: ${sentence.slice(0, 200)}`),
   );
   assert.deepEqual(found, []);

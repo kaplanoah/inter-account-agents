@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
+import { GUARD_REFUSAL, startCheck } from "../worker/src/core/guard.js";
 import { holdTask } from "../worker/src/core/holds.js";
 import { tidyUp } from "../worker/src/core/housekeeping.js";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
@@ -159,7 +159,11 @@ test("removing someone deletes their connections, keys, and sign-ins at once", (
   startWebSession(server.context, sam);
   saveTaskStatus(server.context, sam, "works");
   holdTask(server.context, sam, "resting");
-  const tables = [...["web_sessions", "connections", "wake_settings", "task_status", "task_holds"]];
+  startCheck(server.context, sam, "code");
+  const tables = [
+    ...["web_sessions", "connections", "wake_settings", "task_status", "guard_checks"],
+    "task_holds",
+  ];
   const listFilled = () =>
     tables.filter(
       (table) =>

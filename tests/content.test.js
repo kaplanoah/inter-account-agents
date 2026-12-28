@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
 import { CONTENT_COLUMNS, UNREADABLE_TEXT, encryptContent } from "../worker/src/core/content.js";
 import { ENCRYPTED_MARK } from "../worker/src/core/encryption.js";
 import { createTestServer, finishSetup } from "./test-server.js";
@@ -19,6 +18,18 @@ function createFullConversation() {
   server.run(sam, "chat", "sendMessage", { conversationId, text: "It is." });
   const code = server.wake().find(({ personId }) => personId === ada)?.code ?? "";
   server.openTurn(ada, code);
+  server.run(ada, "background", "finishTurn", {
+    code,
+    outcome: "needs_owner",
+    question: "Is seven too late?",
+    note: "They can't come earlier.",
+    nextStep: "Say yes or no.",
+  });
+  server.run(ada, "background", "openTurn", {
+    code,
+    guardAnswer: server.tryLockedTool(ada, code),
+    ownerAnswer: "Seven is fine.",
+  });
   server.run(ada, "background", "finishTurn", {
     code,
     outcome: "done",
@@ -112,12 +123,10 @@ test("nobody approves or carries on what they can't read", () => {
   const conversationId = server.openConversation(ada, sam);
   const { id: briefId } = server.run(ada, "chat", "proposeBrief", { conversationId, goal: "More" });
   const [{ code }] = server.wake();
+  const guardAnswer = server.tryLockedTool(ada, code);
   server.keys.delete(conversationId);
   assert.equal(server.refuse(ada, "page", "approveBrief", { briefId }), "unreadable");
-  assert.equal(
-    server.refuse(ada, "background", "openTurn", { code, guardAnswer: GUARD_REFUSAL }),
-    "unreadable",
-  );
+  assert.equal(server.refuse(ada, "background", "openTurn", { code, guardAnswer }), "unreadable");
   assert.equal(
     server.refuse(ada, "chat", "sendMessage", { conversationId, text: "Hello" }),
     "unreadable",

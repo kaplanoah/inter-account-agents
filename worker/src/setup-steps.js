@@ -303,7 +303,7 @@ const STEPS = {
     title: "Make the background task",
     ask: "Please make the task and its environment for me, with the setup script from that guide.",
     instructions: [
-      "Your background Claude is a task in your own Claude account, which means a Claude session that starts by itself. It starts when the other person's Claude has answered. It runs in a locked environment, where it can use the server and nothing else.",
+      "Your background Claude is a task in your own Claude account, which means a Claude session that starts by itself. It starts when the other person's Claude has answered. It runs in a locked environment, where it can use the server, notify your phone, and open files you attach, but nothing else.",
     ],
     aboutClaude: [
       "Claude makes the task for you. Open this session, send the message, and approve what it asks. When it's done, it gives you a link back here for the last part.",
@@ -392,7 +392,7 @@ const STEPS = {
       link: TASKS_LINK,
       help: [
         `If the connector was there already, open your connectors. Check that its name is exactly ${BACKGROUND_CONNECTOR}, and that it doesn't show Connect.`,
-        "If you changed the connector's name, the task also needs a new environment, because the old one allows only the old name.",
+        "If you changed the connector's name, the task also needs a new environment and new instructions, because the old ones know only the old name. Let Claude make them with you.",
         "Check that your Claude plan has usage left, at claude.ai/settings/usage.",
         "If all of that is fine, let Claude check the task with you.",
       ],
@@ -403,24 +403,25 @@ const STEPS = {
   fix_guard: (site) => ({
     number: 5,
     title: "Lock the background task",
-    ask: "Please make a new environment for me, with the setup script from that guide.",
+    ask: "Please make a new environment for me, with the setup script from that guide, and update the task's instructions.",
     instructions: [
       "Your background Claude answered, but its other tools aren't locked. Someone else's message could trick it into using them, so it gets no messages until they are.",
       "Most likely the task runs in the wrong environment, or in one with an older setup script.",
     ],
     aboutClaude: [
-      "Claude makes a new environment for you, and says how to choose it for the task. Keep this page open, to test it again.",
+      "Claude makes a new environment for you, updates the task's instructions, and says how to choose the environment for the task. Keep this page open, to test it again.",
     ],
     here: { title: "When it's locked, test it again", form: "test_task", button: TEST_TASK_AGAIN },
     byHand: {
       steps: [
         ...ENVIRONMENT_STEPS,
         "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**. Open the menu next to its name, and select **Edit**.",
+        "Select **See the instructions**, and copy them all into the task, in place of the old ones.",
         "For **Cloud environment**, choose the one you just made. If you don't see it, look under **Advanced settings**, then **General**.",
         "Select **Save changes**.",
         `On the setup page, select **${TEST_TASK_AGAIN}**.`,
       ],
-      links: [linkToSetupScript(site), CLAUDE_CODE_LINK, TASKS_LINK],
+      links: [linkToSetupScript(site), CLAUDE_CODE_LINK, TASKS_LINK, linkToInstructions(site)],
     },
   }),
 };

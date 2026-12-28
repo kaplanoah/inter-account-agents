@@ -5,6 +5,7 @@ import { recordInLog } from "./log.js";
 import { listOtherParticipants, requireConversation } from "./membership.js";
 import { findPerson, isServerPaused } from "./people.js";
 import { checkPlainText } from "./plain-text.js";
+import { closeQuestion, findOpenQuestion } from "./questions.js";
 import { RuleError, refuseOverConversation } from "./rule-error.js";
 import { queueWakeup } from "./wakeups.js";
 
@@ -92,17 +93,34 @@ function findRepeatedMessage(context, actor, conversationId, text) {
 }
 
 /**
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {string} conversationId
+ * @param {string} questionId
+ */
+function requireOpenQuestion(context, { personId }, conversationId, questionId) {
+  if (findOpenQuestion(context, { conversationId, personId })?.id === questionId) return;
+  throw new RuleError(
+    "already_answered",
+    "That question was already answered or closed, so nothing was sent.",
+    "Call read_conversation, and tell your account owner what was sent. If they still want to send theirs, send it without question_id.",
+  );
+}
+
+/**
  * Sends a message as the signed-in person: the sender is never taken from the request.
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ conversationId: string, text: string }} input
+ * @param {{ conversationId: string, text: string, questionId?: string }} input A question it answers
+ *   has to be open still, so that two chats can't both answer it.
  */
-export function sendMessage(context, actor, { conversationId, text: rawText }) {
+export function sendMessage(context, actor, { conversationId, text: rawText, questionId }) {
   const { sql, now } = context;
   requireConversation(context, actor, conversationId);
   const text = checkPlainText(rawText, { name: "message", maxLength: LIMITS.messageLength });
   const repeated = findRepeatedMessage(context, actor, conversationId, text);
   if (repeated !== null) return { number: repeated };
+  if (questionId !== undefined) requireOpenQuestion(context, actor, conversationId, questionId);
   checkSendingAllowed(context, actor, conversationId);
   const [{ number }] = sql
     .exec(
@@ -127,6 +145,7 @@ export function sendMessage(context, actor, { conversationId, text: rawText }) {
     conversationId,
     actor.personId,
   );
+  closeQuestion(context, { conversationId, personId: actor.personId });
   const brief = findApprovedBrief(context, conversationId, actor.personId);
   recordInLog(context, actor, "send_message", { conversationId, briefId: brief?.id });
   const others = listOtherParticipants(context, conversationId, actor.personId);

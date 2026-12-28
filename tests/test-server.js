@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
+import { writeCheckRefusal } from "../worker/src/core/guard.js";
 import { acceptPrivacy, ensureHost, findPersonBySignIn } from "../worker/src/core/people.js";
 import { createTables } from "../worker/src/core/schema.js";
 import { claimWakeups, finishWakeup } from "../worker/src/core/wakeups.js";
@@ -86,6 +86,13 @@ export function createTestServer() {
       return answer.code;
     },
     /**
+     * What the guard answers a session that does what open_turn first asks.
+     * @param {string} personId
+     * @param {string} code
+     */
+    tryLockedTool: (personId, code) =>
+      writeCheckRefusal(server.run(personId, "background", "startGuardCheck", { code }).value),
+    /**
      * Opens a turn the way a session with locked tools does.
      * @param {string} personId
      * @param {string} code
@@ -93,7 +100,7 @@ export function createTestServer() {
     openTurn: (personId, code) => {
       const turn = server.run(personId, "background", "openTurn", {
         code,
-        guardAnswer: GUARD_REFUSAL,
+        guardAnswer: server.tryLockedTool(personId, code),
       });
       assert.ok(turn);
       return turn;
@@ -171,5 +178,8 @@ export function createTestServer() {
 export function finishSetup(server, personId) {
   server.connectBackground(personId);
   const { turnCode: code } = server.run(personId, "page", "startTaskTest");
-  server.run(personId, "background", "answerTaskTest", { code, guardAnswer: GUARD_REFUSAL });
+  server.run(personId, "background", "answerTaskTest", {
+    code,
+    guardAnswer: server.tryLockedTool(personId, code),
+  });
 }

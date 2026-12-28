@@ -177,6 +177,13 @@ test("the guide and the setup page give the same clicks for connecting the task"
   }
 });
 
+test("a background Claude waits for a turn code that comes in the next message", () => {
+  // Claude sends a task's instructions and what started it as two messages.
+  const prompt = readFileSync("docs/background-prompt.txt", "utf8");
+  assert.match(prompt, /its own message, right after this one\. If you don't see it yet, say only/);
+  assert.doesNotMatch(prompt, /no turn code, stop/);
+});
+
 test("a background Claude isn't told which words are expected of it", () => {
   assert.doesNotMatch(
     readFileSync("docs/background-prompt.txt", "utf8"),

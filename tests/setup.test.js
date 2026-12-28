@@ -483,6 +483,7 @@ test("Claude explains the connectors in the same words as the setup page", () =>
     instructions[1],
     `**${chat.name}:** ${chat.about}`,
     `**${background.name}:** ${background.about}`,
+    `For example, tell Claude "${CONNECTORS_EXAMPLE.request.join(" ")}".`,
     limits,
     second,
   ]) {

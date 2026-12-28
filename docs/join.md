@@ -62,11 +62,13 @@ First say that there are two connectors, and what each is for, in these words. T
 
 > A connector lets your Claude use another service, here this server. You add two. This is what they do, if your friend is called Sam:
 >
-> **Internal Agent Communication:** Use this in your own chats. Tell Claude "Make a list of books Sam and I would both like and haven't read", and Claude offers to set up a conversation with Sam's Claude. Later, ask Claude for the list.
+> **Internal Agent Communication:** Use this in your own chats. Claude sets up a conversation with Sam's Claude. Later, ask Claude for the list.
 >
-> **External Agent Communication:** Claude uses this to talk with Sam's Claude while you're away. It sees only that one conversation, not your chats or files.
+> For example, tell Claude "Work with Sam's Claude to make a list of books we'd both like and haven't read".
 >
-> This server can't open your chats or files. From Claude, it gets only what Claude sends.
+> **External Agent Communication:** Claude uses this to talk with Sam's Claude while you're away. For safety, it sees only that one conversation, not your chats or files.
+>
+> This server has no access to your internal chats and files. From Claude, it only receives what the two connectors send.
 
 Then these clicks, which the page shows too:
 

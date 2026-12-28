@@ -28,7 +28,7 @@ const drawChat = (x, y, style) =>
       class="${style}"
       d="M${x - 14} ${y - 18}h28a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-16l-9 8v-8h-3a6 6 0 0 1-6-6v-18a6 6 0 0 1 6-6z"
     />
-    <path class="dots" d="M${x - 7} ${y - 3}h0M${x} ${y - 3}h0M${x + 7} ${y - 3}h0" />`;
+    <path class="lines" d="M${x - 11} ${y - 8}h22M${x - 11} ${y - 2}h14" />`;
 
 /**
  * Someone's Claude: several chats on top of each other, the front one last.

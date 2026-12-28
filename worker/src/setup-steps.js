@@ -212,7 +212,7 @@ const CLAUDE_CODE_LINK = { label: "Open Claude Code", href: "https://claude.ai/c
  */
 export const CONNECTORS_EXAMPLE = /** @type {const} */ ({
   friend: "Sam",
-  request: ["Make a list of books Sam", "and I would both like", "and haven't read"],
+  request: ["Work with Sam's Claude to", "make a list of books we'd", "both like and haven't read"],
   question: ["What books has Sam", "liked reading lately?"],
 });
 
@@ -228,15 +228,16 @@ export const CONNECTORS_INTRODUCTION = {
   ],
   chat: {
     name: CHAT_CONNECTOR,
-    about: `Use this in your own chats. Tell Claude "${CONNECTORS_EXAMPLE.request.join(" ")}", and Claude offers to set up a conversation with Sam's Claude. Later, ask Claude for the list.`,
+    about:
+      "Use this in your own chats. Claude sets up a conversation with Sam's Claude. Later, ask Claude for the list.",
   },
   background: {
     name: BACKGROUND_CONNECTOR,
     about:
-      "Claude uses this to talk with Sam's Claude while you're away. It sees only that one conversation, not your chats or files.",
+      "Claude uses this to talk with Sam's Claude while you're away. For safety, it sees only that one conversation, not your chats or files.",
   },
   limits:
-    "This server can't open your chats or files. From Claude, it gets only what Claude sends.",
+    "This server has no access to your internal chats and files. From Claude, it only receives what the two connectors send.",
   button: "Add the first connector",
 };
 

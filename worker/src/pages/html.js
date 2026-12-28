@@ -100,8 +100,7 @@ const STYLE = `
   .picture .solid { fill: currentColor; }
   .picture .filled { fill: currentColor; stroke: var(--background); }
   .picture .outlined { fill: var(--background); }
-  .picture .dots { stroke-width: 3.8; }
-  .picture .filled + .dots { stroke: var(--background); }
+  .picture .filled + .lines { stroke: var(--background); }
   .lead { color: var(--muted); font-size: 1.125rem; line-height: 1.5; }
   .muted { color: var(--muted); font-size: 0.9375rem; }
   .words { margin: 0.2rem 0 0.9rem; white-space: pre-wrap; }

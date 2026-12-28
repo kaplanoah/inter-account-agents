@@ -197,7 +197,7 @@ test("a friend goes from the link to joining, with a next step on every page", a
   const link = new URL(/Ask to join here: (\S+?)<\/div>/.exec(made)?.[1] ?? "");
   const opened = await (await visit(link.pathname + link.search)).text();
   await visit(link.pathname + link.search);
-  assert.match(opened, /Ask to join Ada(&#39;|')s server[^]*account number, and when you asked/);
+  assert.match(opened, /account number, and when you asked/);
   const button = /href="(\/sign-in\?link=[^"]+)"/.exec(opened)?.[1] ?? "";
 
   const asked = await signIn(button);
@@ -221,6 +221,40 @@ test("a friend goes from the link to joining, with a next step on every page", a
   assert.deepEqual([...cookies.keys()], [SESSION_COOKIE]);
   assert.match(await (await visit("/")).text(), /Before you join, Sam/);
   assert.equal(server.run(server.ada, "page", "listEveryone").length, 2);
+});
+
+test("a link opens the front page, with a way to ask in place of signing in", async () => {
+  const { server, browse } = createTestWebsite();
+  const path = `/join?link=${makeLink(server)}`;
+  const response = await browse(null, path);
+  const linked = await response.text();
+  const front = await (await browse(null, "/")).text();
+  const readSections = (/** @type {string} */ page) =>
+    page.slice(page.indexOf("<section>")).replace(/class="refresh" href="[^"]*"/, "");
+  assert.equal(readSections(linked), readSections(front));
+  assert.equal(/<h1>.*<\/h1>/.exec(linked)?.[0], /<h1>.*<\/h1>/.exec(front)?.[0]);
+  assert.match(linked, /Share my GitHub username/);
+  assert.doesNotMatch(linked, />Sign in with GitHub</);
+
+  const again = /class="refresh" href="([^"]+)"/.exec(linked)?.[1].replaceAll("&amp;", "&") ?? "";
+  assert.match(await (await browse(null, again)).text(), /Share my GitHub username/);
+});
+
+test("a link's token goes nowhere but back to this server's own two addresses for it", async () => {
+  const { server, browse } = createTestWebsite();
+  const token = makeLink(server);
+  const response = await browse(null, `/join?link=${token}`);
+  assert.equal(response.headers.get("Referrer-Policy"), "no-referrer");
+  const page = await response.text();
+  const holders = [...page.matchAll(/="([^"]*)"/g)]
+    .map(([, value]) => value)
+    .filter((value) => value.includes(token));
+  assert.deepEqual(
+    holders.map((value) => value.split("?")[0]),
+    ["/sign-in", "/join"],
+  );
+  assert.equal(page.split(token).length - 1, holders.length, "and it is never shown");
+  assert.doesNotMatch(page, /<form/, "no-referrer would stop a form from working");
 });
 
 test("a stranger without a link that works gets nowhere, and learns nothing", async () => {

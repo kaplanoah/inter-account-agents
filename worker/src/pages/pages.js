@@ -7,7 +7,6 @@ import {
 import { LIMITS } from "../core/limits.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
 import { describeHostAccess } from "../host-access.js";
-import { REPOSITORY, findPublicCommit, linkToFile } from "../repository.js";
 import {
   SETUP_STEP_COUNT,
   describeSetupStep,
@@ -15,12 +14,11 @@ import {
   isGuided,
   writeSetupRequest,
 } from "../setup-steps.js";
-import { describeForAgents } from "./agent-page.js";
 import { writeNewTabLink } from "./new-tab-link.js";
-import { COPY_HINT, writeCopyCommand, writeCopyText } from "./copy-text.js";
+import { COPY_HINT, writeCopyText } from "./copy-text.js";
 import { html, writeAction, writePage } from "./html.js";
 import { writeJoinLinks, writeJoinRequests } from "./join-pages.js";
-import { colorCommands, colorJson, writeMarkedText } from "./marked-text.js";
+import { writeMarkedText } from "./marked-text.js";
 import { writeProfileLink } from "./profile-link.js";
 
 /**
@@ -60,178 +58,6 @@ const PRIVACY_LINKS = html`<p>
 </p>`;
 
 /**
- * A call to the server and what came back.
- * @typedef {{ address: string, body: string, answeredAt: number }} Exchange
- */
-
-const REFRESH_ICON = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-  <path
-    d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.75"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-</svg>`;
-
-/**
- * A call the server just made and its answer. This page has no scripts, so the link loads the page
- * again. Its address differs each time, because a browser wouldn't reload the one it is already on.
- * @param {string} release
- * @param {Exchange} exchange
- * @param {WriteTime} writeClock
- */
-function writeExchange(release, { address, body, answeredAt }, writeClock) {
-  const commit = findPublicCommit(release);
-  const version = html`<code>${release}</code>`;
-  return html`<div class="exchange" id="live">
-    <p>
-      Right now, this server says it runs
-      ${commit === null ? version : html`<a href="${REPOSITORY}/commit/${commit}">${version}</a>`}.
-    </p>
-    <div>
-      <div>
-        <span class="muted">Request</span>
-        <code>GET <a href="${address}">${new URL(address).pathname}</a></code>
-      </div>
-      <div>
-        <span class="muted">Response</span>
-        <code class="lines">${colorJson(JSON.stringify(JSON.parse(body), null, 2))}</code>
-      </div>
-    </div>
-    <p class="answered muted">
-      Answered at ${writeClock(answeredAt)}
-      <a class="refresh" href="/?at=${answeredAt}#live">${REFRESH_ICON} Ask again</a>
-    </p>
-  </div>`;
-}
-
-/**
- * Asks Cloudflare for the Worker's live deploy. The parentheses make it one command, so pasting it
- * can't answer its own questions, and forget both values when it ends. The token is typed in, and
- * reaches curl through a pipe, so neither the shell's history nor the list of processes shows it.
- * @param {string} origin A workers.dev address, which starts with the Worker's name.
- */
-const writeDeployRequest = (origin) => `(
-  printf "Account ID: "; read -r ACCOUNT_ID
-  printf "Token (stays hidden): "; read -rs TOKEN; echo
-  echo "Authorization: Bearer $TOKEN" | curl -sS -H @- \\
-"https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/workers/scripts/${new URL(origin).hostname.split(".")[0]}/deployments?per_page=1"
-)`;
-
-/**
- * How a person matches the server to the code. What `/health` answers is the server's own word, so
- * this says what each step tells them.
- * @param {import("./agent-page.js").ServerFacts} server
- * @param {Exchange} exchange
- * @param {WriteTime} writeClock
- */
-function writeHumanCheck({ origin, hostName, health }, exchange, writeClock) {
-  const commit = findPublicCommit(health.release);
-  return html`<h3>For humans</h3>
-    ${writeExchange(health.release, exchange, writeClock)}
-    <ol>
-      <li>
-        <strong>See which version the server says it runs.</strong>
-        ${
-          commit === null
-            ? "This release names no public commit, so it can't be matched to the code."
-            : html`The release above is the first 12 characters of
-                <a href="${REPOSITORY}/commit/${commit}">this commit</a>, and GitHub lists
-                <a href="${REPOSITORY}/deployments">each deploy</a>. That tells you which code to
-                look at, but it's only the server's word.`
-        }
-      </li>
-      <li>
-        <strong>See which version Cloudflare says was deployed.</strong> Cloudflare hosts the
-        server. Ask ${hostName} for an account ID and a read-only token made for this check, then
-        run this. It asks for both, and forgets them when it's done.
-        ${writeCopyCommand(
-          "Copy this command and paste it into a terminal, on Mac or Linux",
-          colorCommands(writeDeployRequest(origin)),
-        )}
-        ${COPY_HINT}
-        ${
-          commit === null
-            ? html`In the answer, <strong>workers/message</strong> is the label of the latest
-                deploy.`
-            : html`In the answer, look for the release above at the start of the latest deploy's
-                label:
-                <code>${colorJson(`"workers/message": "${commit}..."`)}</code>
-                If it's different, a new deploy may have just gone out, so refresh the answer above
-                and run this again. If it still differs, ask ${hostName} why.`
-        }
-        If you get an error, check both, or ask ${hostName} for a new token. ${hostName}'s deploys
-        write that label, so this shows which version was deployed. Your Claude can compare the code
-        itself, below.
-      </li>
-    </ol>`;
-}
-
-/** @param {import("./agent-page.js").AgentStep} step */
-const writeAgentStep = ({ task, commands, done }) =>
-  html`<li>
-    ${writeMarkedText(task)}
-    ${commands !== undefined && html`<code class="lines">${colorCommands(commands)}</code>`}
-    <p class="muted">Done when ${done}</p>
-  </li>`;
-
-/** @param {import("./agent-page.js").ServerFacts} server */
-function writeAgentCheck(server) {
-  const { aim, steps, ideas } = describeForAgents(server);
-  const guide = linkToFile("docs/check-server.md", server.health.release);
-  return html`<h3>For agents</h3>
-    <p>Your Claude can compare the code itself.</p>
-    ${writeCopyText(
-      "Copy this message and paste it into Claude",
-      `Check that ${server.origin} runs its open source code. Follow ${guide}`,
-    )}
-    ${COPY_HINT}
-    <p>
-      <a href="/llms.txt">Read these steps as plain text</a>, to see exactly what your agent reads.
-      Both have the same instructions.
-    </p>
-    <p>${aim}</p>
-    <ol>
-      ${steps.map(writeAgentStep)}
-    </ol>
-    <h4>Ideas for what to share with your account owner</h4>
-    <ul>
-      ${ideas.map((idea) => html`<li>${writeMarkedText(idea)}</li>`)}
-    </ul>`;
-}
-
-/**
- * @param {import("./agent-page.js").ServerFacts} server
- * @param {Exchange} exchange What `/health` just answered.
- * @param {WriteTime} writeClock
- */
-export const writeWelcomePage = (server, exchange, writeClock) =>
-  writePage(
-    "Your Claude and a friend's Claude can talk to each other.",
-    html`<p class="lead">
-        You each approve a short brief. Your agents work together within the scope of the brief and
-        keep you updated, and you can jump in anytime.
-      </p>
-      <p><a class="button" href="/sign-in">Sign in with GitHub</a></p>
-      <p class="muted">Invite-only server. To join, ask ${server.hostName} for a link.</p>
-      <section>
-        <h2>Privacy and security</h2>
-        <p>
-          Read about <a href="/privacy">privacy</a> and <a href="/security">security</a>. All code
-          is <a href="${REPOSITORY}">open source here</a>.
-        </p>
-      </section>
-      <section>
-        <h2>Verify that the server is truly running the open source code</h2>
-        ${writeHumanCheck(server, exchange, writeClock)} ${writeAgentCheck(server)}
-      </section>`,
-    null,
-    { isFront: true },
-  );
-
-/**
  * @param {string} name
  * @param {{ hostName: string, lifeDays: number }} server
  * @param {string} returnTo
@@ -239,17 +65,22 @@ export const writeWelcomePage = (server, exchange, writeClock) =>
 export const writeJoinPage = (name, server, returnTo) =>
   writePage(
     `Before you join, ${name}`,
-    html`<section>
-      <h2>Who can see the content you share</h2>
-      ${writePrivacyText(server)}
-      <p>
-        Your background Claude talks with your friend's Claude on its own, inside a brief you
-        approve first. The nature of LLM prompts means there's a risk it could be tricked into
-        sharing anything in that brief, so put in only what your friend may know. It uses your
-        Claude plan, and you can stop it at any time.
-      </p>
-      ${PRIVACY_LINKS} ${writeAction("accept-privacy", { returnTo }, "I understand")}
-    </section>`,
+    html`<p class="muted"><a href="/about">What this server does, and how to check it</a></p>
+      <section>
+        <h2>Who can see the content you share</h2>
+        ${writePrivacyText(server)}
+        <p>
+          Your background Claude talks with your friend's Claude on its own, inside a brief you
+          approve first. The nature of LLM prompts means there's a risk it could be tricked into
+          sharing anything in that brief, so put in only what your friend may know. It uses your
+          Claude plan, and you can stop it at any time.
+        </p>
+        ${PRIVACY_LINKS}
+        <div class="actions">
+          ${writeAction("accept-privacy", { returnTo }, "I understand")}
+          ${writeAction("sign-out", {}, "Sign out", "quiet")}
+        </div>
+      </section>`,
   );
 
 /** @param {number} lifeDays */

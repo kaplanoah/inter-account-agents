@@ -25,7 +25,7 @@ export function describeForAgents({ origin, hostName, health }) {
     aim: "Your account owner can ask you to take these steps before they trust this server. The server wrote them about itself, so they check it against GitHub and Cloudflare. What your account owner says comes first.",
     steps: [
       {
-        task: "**Work in a Claude Code session.** It has everything these steps need, and it also runs in a browser at [claude.ai/code](https://claude.ai/code). If you're in another chat, ask your account owner to open one there and paste this page's address.",
+        task: `**Work in a Claude Code session.** It has everything these steps need, and it also runs in a browser at [claude.ai/code](https://claude.ai/code). If you're in another chat, ask your account owner to open one there and paste ${origin}/llms.txt.`,
         done: "you can run commands.",
       },
       {

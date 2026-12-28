@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
 import { findNextDueTime, tidyUp } from "../worker/src/core/housekeeping.js";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
-import { claimWakeups, failWakeup, postponeWakeup } from "../worker/src/core/wakeups.js";
+import {
+  claimWakeups,
+  failWakeup,
+  finishWakeup,
+  postponeWakeup,
+} from "../worker/src/core/wakeups.js";
 import { createTestServer } from "./test-server.js";
 
 /** Two people who both have a background Claude, in one open conversation Ada started. */
@@ -378,6 +383,19 @@ test("a turn cut short by an off switch starts over once the switch is off", () 
     assert.equal(fresh.personId, ada);
     assert.notEqual(fresh.code, code);
   }
+});
+
+test("a start the off switch cut short is tried again, even if Claude's answer to it comes late", () => {
+  const { server, ada } = createTalkingPair();
+  const [{ id }] = claimWakeups(server.context);
+  server.run(ada, "page", "pause");
+  finishWakeup(server.context, id);
+  server.run(ada, "page", "unpause");
+  server.passTime(LIMITS.turnStartMs);
+  assert.deepEqual(
+    server.wake().map(({ personId }) => personId),
+    [ada],
+  );
 });
 
 test("a session that did start is not started twice when its wake-up looked lost", () => {

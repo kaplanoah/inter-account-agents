@@ -13,16 +13,6 @@ import {
   listProposedBriefs,
   proposeBrief,
 } from "./core/briefs.js";
-import {
-  approveChat,
-  declineChat,
-  isChatApprovalOn,
-  readChatRequest,
-  readChats,
-  sendFromChat,
-  setChatApproval,
-  stopChats,
-} from "./core/chat-sending.js";
 import { readBrief } from "./core/brief-lookup.js";
 import {
   deleteConversation,
@@ -92,7 +82,6 @@ function readOverview(context, actor) {
     setupStep: findSetupStep(context, person.id),
     hold: findHold(context, person.id),
     hasBackgroundClaude: hasWakeSettings(context, person.id),
-    isChatApprovalOn: isChatApprovalOn(context, person.id),
   };
 }
 
@@ -115,14 +104,7 @@ const OPERATIONS = {
   startAction: { via: ["chat"], run: startAction },
   finishAction: { via: ["chat", "page"], run: finishAction },
   readConversation: { via: ["chat", "page"], run: readConversation },
-  sendMessage: { via: ["page"], run: sendMessage },
-  sendFromChat: { via: ["chat"], run: sendFromChat },
-  readChatRequest: { via: ["page"], run: readChatRequest },
-  approveChat: { via: ["page"], run: approveChat },
-  declineChat: { via: ["page"], run: declineChat },
-  readChats: { via: ["page"], run: readChats },
-  stopChats: { via: ["page"], run: stopChats },
-  setChatApproval: { via: ["page"], run: setChatApproval },
+  sendMessage: { via: ["chat", "page"], run: sendMessage },
   stopConversation: { via: ["chat", "page"], run: stopConversation },
   deleteConversation: { via: ["page"], run: deleteConversation },
   pause: {

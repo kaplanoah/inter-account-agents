@@ -146,7 +146,7 @@ test("a message is shown as text, never as HTML or a link", async () => {
   const sam = join("Sam", "github:2");
   const conversationId = server.openConversation(server.ada, sam.personId);
   const text = '<img src=x onerror="alert(1)"> https://evil.example';
-  server.run(sam.personId, "page", "sendMessage", { conversationId, text });
+  server.run(sam.personId, "chat", "sendMessage", { conversationId, text });
   const page = await (await browse(ada, `/conversations/${conversationId}`)).text();
   assert.match(page, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt; https:\/\/evil\.example/);
   assert.doesNotMatch(page, /<img|href="https:\/\/evil/);

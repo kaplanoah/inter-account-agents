@@ -50,7 +50,7 @@ test("an open conversation says what is holding it up", () => {
 
 test("a used-up brief tells its owner to renew it, and the friend to ask", () => {
   const byCount = createPair({ messageLimit: 1 });
-  byCount.server.run(byCount.ada, "page", "sendMessage", {
+  byCount.server.run(byCount.ada, "chat", "sendMessage", {
     conversationId: byCount.conversationId,
     text: "Hi",
   });

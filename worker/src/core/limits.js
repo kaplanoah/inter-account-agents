@@ -18,9 +18,6 @@ export const LIMITS = {
   maxMessagesPerBrief: 100,
   defaultBriefDays: 7,
   maxBriefDays: 30,
-  // Chats waiting for a yes to send into one conversation, and how long each waits.
-  maxChatRequests: 5,
-  chatRequestMs: DAY_MS,
   // Drafts and unfinished conversations one person may have open.
   maxOpenConversationsPerPerson: 20,
   // Each one stores a key, and Cloudflare allows only so many of those a day for the whole server.

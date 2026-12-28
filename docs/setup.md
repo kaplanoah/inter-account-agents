@@ -117,7 +117,17 @@ After each deploy, CI checks that the live server answers from the new release, 
    gh secret set CLAUDE_CODE_OAUTH_TOKEN
    ```
 
-   An API key from the [Claude Console](https://platform.claude.com/settings/keys) works too, as `ANTHROPIC_API_KEY`. Until one of them is set, the `review` check passes without a review and says so.
+   An API key from the [Claude Console](https://platform.claude.com/settings/keys) works too, as `ANTHROPIC_API_KEY`. Until one of them is set, the `review` check fails, and nothing can merge.
+
+No automated review checks a change to the review itself, a Dependabot update, or a pull request from a fork. Read it, then add the label `reviewed-by-owner` to it. Until then, `review` fails.
+
+An automated review can miss things or be misled by what it reads, so a pass doesn't prove that a change is safe.
+
+To go without automated reviews, turn them off. Every pull request then passes `review`, with a warning that nothing was reviewed. That includes drafts, forks, Dependabot updates, and changes to the review itself:
+
+```sh
+gh variable set AUTOMATED_REVIEW --body off
+```
 
 To review with Codex instead, set the secret `TRUSTED_REVIEW_OPENAI_API_KEY`. Then add the label `review-provider:codex` to one pull request, or make it the default with `gh variable set TRUSTED_REVIEW_DEFAULT_PROVIDER --body codex`.
 

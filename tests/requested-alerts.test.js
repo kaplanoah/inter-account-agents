@@ -49,7 +49,8 @@ test("only the one who asked can read the details, from a log that doesn't show 
     return log;
   });
   assert.equal(await requestAlerts(options), DETAILS);
-  assert.doesNotMatch(log, /xss|answer/);
+  // Sealed text is random letters, which spell "xss" now and then, but never hold a slash or a space.
+  assert.doesNotMatch(log, /js\/xss|worker\/src|CodeQL alerts/);
   assert.equal(requests.length, 1);
   assert.equal(requests[0].ref, "main");
   assert.equal(requests[0].inputs.pull, "12");

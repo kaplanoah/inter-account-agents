@@ -402,13 +402,36 @@ test("what an earlier version kept for alerts is deleted, and that version can s
   );
 });
 
+test("only the first message to Claude asks to be set up, and later ones ask to continue", () => {
+  assert.match(writeSetupRequest(SITE), /^Set me up on Inter-Account Agents\./);
+  const read = (/** @type {Parameters<typeof describeSetupStep>[0]} */ step) =>
+    describeSetupStep(step, SITE)?.claude?.text ?? "";
+  assert.match(read("connect_chat"), /^Set me up on Inter-Account Agents\./);
+  for (const step of /** @type {const} */ ([
+    "connect_background",
+    "save_task",
+    "fix_token",
+    "fix_task",
+    "fix_guard",
+  ])) {
+    assert.match(read(step), /^Continue setting me up on Inter-Account Agents\./, step);
+  }
+});
+
 test("setup says why there are two connectors, at both of them", () => {
   const [first, second] = /** @type {const} */ (["connect_chat", "connect_background"]).map(
     (step) => describeSetupStep(step, SITE)?.instructions.join(" ") ?? "",
   );
   assert.match(first, /two connectors, because they can do different things/);
-  assert.match(first, /can only take its turn in one conversation at a time/);
-  assert.match(second, /If a message tricks it, it still can't start conversations/);
+  assert.match(
+    first,
+    /a second connection, for when Claude replies to your friend's Claude on its own/,
+  );
+  assert.match(second, /it only sees the conversation it's replying to/);
+  // Claude says it in the same words as the page.
+  const guide = readFileSync("docs/join.md", "utf8");
+  const said = describeSetupStep("connect_background", SITE)?.instructions.slice(0, 2) ?? [];
+  for (const words of said) assert.ok(guide.includes(`> ${words}`), words);
 });
 
 test("the setup page loads again by itself only while the next step happens somewhere else", async () => {
@@ -426,7 +449,10 @@ test("the setup page loads again by itself only while the next step happens some
 test("making the task starts with a session that has the message filled in", async () => {
   const guide = describeSetupStep("save_task", SITE);
   const link = guide?.claude?.link.href ?? "";
-  assert.ok(link.startsWith("https://claude.ai/code/new?q=Set%20me%20up%20on"), link);
+  assert.ok(
+    link.startsWith("https://claude.ai/code/new?q=Continue%20setting%20me%20up%20on"),
+    link,
+  );
   assert.equal(new URL(link).searchParams.get("q"), guide?.claude?.text);
   assert.match(
     guide?.claude?.text ?? "",
@@ -469,17 +495,37 @@ test("setup leads with Claude, and shows the clicks only to someone who asks for
   }
 });
 
-test("the guide has Claude find out where someone is before it asks, and gives the same link", () => {
+test("the guide has Claude find out where someone is before it asks", () => {
   const guide = readFileSync("docs/join.md", "utf8");
   const start = guide.slice(guide.indexOf("## Find out where they are"));
   assert.ok(start.indexOf('search for "Inter-Account Agents"') < start.indexOf("call it"));
   assert.ok(start.indexOf("call it") < start.indexOf("ask whether they have already joined"));
-  const [address] = /https:\/\/claude\.ai\/customize\/connectors\?[^`]+/.exec(guide) ?? [];
-  const [link] = describeSetupStep("connect_chat", SITE)?.byHand?.links ?? [];
-  assert.deepEqual(
-    [...new URL((address ?? "").replace("SERVER", ORIGIN)).searchParams],
-    [...new URL(link?.href ?? "").searchParams],
-  );
+});
+
+test("someone adding a connector by hand hears the exact name to put over Claude's own idea", async () => {
+  const { server, ada, browse } = createTestWebsite();
+  const guide = readFileSync("docs/join.md", "utf8");
+  for (const { door, name, path } of /** @type {const} */ ([
+    { door: "chat", name: "Inter-Account Agents", path: "/mcp" },
+    { door: "background", name: "Inter-Account Agents background", path: "/background/mcp" },
+  ])) {
+    const setup = describeSetup(server.run(server.ada, "chat", "readOverview"), SITE);
+    const told = setup?.instructions.join(" ") ?? "";
+    assert.ok(told.includes(`paste this server URL: ${ORIGIN}${path}. If Claude suggests`), told);
+    assert.ok(told.includes(`replace it with exactly this one: ${name}.`), told);
+    assert.match(guide, new RegExp(`exactly(?: this:)? \`${name}\``));
+    assert.ok(guide.includes(`\`SERVER${path}\``));
+
+    const page = await (await browse(ada, setup?.setup_page.slice(ORIGIN.length) ?? "")).text();
+    const [, href] =
+      /href="(https:\/\/claude\.ai\/customize[^"]+)"[^>]*>Add it to Claude/.exec(page) ?? [];
+    const { searchParams } = new URL(href.replaceAll("&amp;", "&"));
+    assert.equal(searchParams.get("connectorName"), name);
+    assert.equal(searchParams.get("connectorUrl"), ORIGIN + path);
+    server.run(server.ada, "page", "saveConnection", { door });
+  }
+  // Followed from inside Claude, a link to its form didn't open it.
+  assert.doesNotMatch(guide, /modal=add-custom-connector/);
 });
 
 test("the guide Claude is sent to is the one from the version the server runs", async () => {

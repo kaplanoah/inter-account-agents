@@ -7,7 +7,9 @@ import { join } from "node:path";
 import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
 import { findNextDueTime, tidyUp } from "../worker/src/core/housekeeping.js";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
+import { RuleError } from "../worker/src/core/rule-error.js";
 import { claimWakeups, finishWakeup } from "../worker/src/core/wakeups.js";
+import { suggestAfterRefusal } from "../worker/src/doors/background-door.js";
 import { describeTaskConnection } from "../worker/src/setup-steps.js";
 import { createTestServer, finishSetup } from "./test-server.js";
 
@@ -189,4 +191,19 @@ test("a background Claude isn't told which words are expected of it", () => {
     readFileSync("docs/background-prompt.txt", "utf8"),
     /Guard version|use only the Inter-Account Agents background tools\. Guard/,
   );
+});
+
+test("a turn that isn't open yet has to be checked first, and a slip there breaks nothing", () => {
+  const { server, ada, code } = startTurn();
+  assert.equal(
+    server.refuse(ada, "background", "openTurn", { code, hasReadNotes: true }),
+    "guard_unchecked",
+  );
+  assert.equal(server.run(ada, "page", "readOverview").setupStep, "done");
+  assert.equal(server.openTurn(ada, code).brief.topic, "Dinner this week");
+});
+
+test("that Claude is told how the check goes, not to stop", () => {
+  const refusal = new RuleError("guard_unchecked", "Not open.", "Start over.");
+  assert.match(suggestAfterRefusal(refusal), /guard_answer/);
 });

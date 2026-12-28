@@ -60,6 +60,7 @@ const TURN_ENDS = ["turn_over", "paused", "server_paused", "not_a_member"];
  */
 export function suggestAfterRefusal({ code, next }) {
   if (TEXT_PROBLEMS.includes(code)) return next;
+  if (code === "guard_unchecked") return GUARD_CHECK;
   if (TURN_ENDS.includes(code)) return "Stop here; nothing more is needed.";
   return `Call finish_turn with outcome needs_owner. In the note, say why you stopped. In next_step, tell your account owner: ${next}`;
 }

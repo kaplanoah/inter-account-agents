@@ -612,7 +612,7 @@ test("starting setup again cuts off the old Claudes, and leads back through join
   await assert.rejects(samClaude.call("check_conversations"));
   assert.match(await (await sam.visit("/setup")).text(), /Before you join, Sam/);
   await sam.submit("/do/accept-privacy", { returnTo: "/setup" });
-  assert.match(await (await sam.visit("/setup")).text(), /Connect your Claude/);
+  assert.match(await (await sam.visit("/setup")).text(), /add two connectors/);
   const { tokens: issued } = await sam.authorize(CHAT);
   assert.ok(issued);
   tokens.samChat = issued.access_token;

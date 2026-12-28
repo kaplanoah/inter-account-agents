@@ -22,7 +22,12 @@ import { logProblem } from "./problem-log.js";
 import { readBody } from "./request-body.js";
 import { answerPublicFile, answerHtml, answerText, isReading, redirectTo } from "./responses.js";
 import { answerHealth, readServerFacts } from "./server-facts.js";
-import { CONNECT_TASK_PATH, CONTINUE_SETUP, isWaitingElsewhere } from "./setup-steps.js";
+import {
+  CONNECT_TASK_PATH,
+  CONTINUE_SETUP,
+  isIntroducingConnectors,
+  isWaitingElsewhere,
+} from "./setup-steps.js";
 import {
   beginSignIn,
   findSignedInPerson,
@@ -277,13 +282,15 @@ const SETUP_CHECK_SECONDS = 10;
 async function answerSetup(request, env, person) {
   const { searchParams } = new URL(request.url);
   const overview = await askStore(env, { personId: person.id, via: "page" }, "readOverview");
-  const isWaiting = isWaitingElsewhere(overview.setupStep);
+  const isIntroducing = isIntroducingConnectors(overview.setupStep, searchParams);
+  const isWaiting = !isIntroducing && isWaitingElsewhere(overview.setupStep);
   const isStuck = searchParams.get("help") === "on";
   const isChecking = isWaiting && !isStuck && searchParams.get("check") !== "off";
   const writeTime = makeTimeWriter(readTimeZone(request));
   const page = writeSetupPage(overview, {
     site: describeSite(request, env),
     writeTime,
+    isIntroducing,
     isWaiting,
     isChecking,
     isStuck,

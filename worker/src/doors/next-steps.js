@@ -1,6 +1,11 @@
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
 import { linkToFile } from "../repository.js";
-import { SETUP_STEP_COUNT, describeSetupStep, describeTaskConnection } from "../setup-steps.js";
+import {
+  SETUP_STEP_COUNT,
+  describeSetupStep,
+  describeTaskConnection,
+  findStepPath,
+} from "../setup-steps.js";
 
 /**
  * @typedef {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} Overview
@@ -17,13 +22,14 @@ const HELD_STATES = ["resting", "daily_limit", "friend_resting"];
 export function describeSetup({ setupStep }, site) {
   const guide = describeSetupStep(setupStep, site);
   if (guide === null) return null;
+  const stepPage = site.origin + findStepPath(setupStep);
   return {
     step: `${guide.number} of ${SETUP_STEP_COUNT}: ${guide.title}`,
-    instructions: [...guide.instructions, ...listPersonsPart(guide, site.origin)],
+    instructions: [...guide.instructions, ...listPersonsPart(guide, site.origin, stepPage)],
     guide: linkToFile("docs/join.md", site.release),
     // The page that has the buttons those steps name. A link straight to Claude's connector form
     // may not open it when it is followed from inside Claude.
-    setup_page: `${site.origin}/setup${guide.byHand !== undefined && guide.afterClaude === undefined ? "?by=hand" : ""}`,
+    setup_page: `${stepPage}${guide.byHand !== undefined && guide.afterClaude === undefined ? "?by=hand" : ""}`,
   };
 }
 
@@ -31,10 +37,10 @@ export function describeSetup({ setupStep }, site) {
  * What only the person can do in a step. What Claude can do itself is in the guide.
  * @param {import("../setup-steps.js").StepGuide} guide
  * @param {string} origin
+ * @param {string} stepPage The address of the setup page, at this step.
  */
-function listPersonsPart({ clicks, byHand, afterClaude }, origin) {
-  if (clicks !== undefined)
-    return [`These start on ${origin}/setup:`, ...clicks.steps, ...clicks.help];
+function listPersonsPart({ clicks, byHand, afterClaude }, origin, stepPage) {
+  if (clicks !== undefined) return [`These start on ${stepPage}:`, ...clicks.steps, ...clicks.help];
   if (afterClaude === undefined) return byHand?.steps ?? [];
   return [
     `Once you have made the task, give your account owner this link, with the task's own id: ${origin}/setup?task=TASK_ID. That page has the rest of their steps.`,

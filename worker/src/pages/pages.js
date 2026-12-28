@@ -1,3 +1,4 @@
+import { BACKGROUND_PICTURE, CHAT_PICTURE } from "./connector-pictures.js";
 import {
   ACTION_KINDS,
   writeActionLink,
@@ -15,11 +16,13 @@ import {
 import { FIRE_URL } from "../delivery.js";
 import { describeHostAccess } from "../host-access.js";
 import {
+  CONNECTORS_INTRODUCTION,
   CONTINUE_SETUP,
   SETUP_STEP_COUNT,
   TEST_TASK_AGAIN,
   describeSetupStep,
   describeTaskConnection,
+  findStepPath,
   guideSetupRequest,
   hasClicks,
   isGuided,
@@ -41,9 +44,9 @@ import { writeProfileLink } from "./profile-link.js";
  * @typedef {import("../setup-steps.js").Site} Site
  * @typedef {(time: number) => string} WriteTime
  *
- * How someone looks at the setup page. `isWaiting` when the step ends somewhere else, and
+ * How someone looks at the setup page. `isIntroducing` before the first step, `isWaiting` when the step ends somewhere else, and
  * `isChecking` when the page then loads again by itself. The rest is what its address asks for.
- * @typedef {{ isWaiting: boolean, isChecking: boolean, isByHand: boolean, isStuck: boolean, task: string | null }} SetupView
+ * @typedef {{ isIntroducing: boolean, isWaiting: boolean, isChecking: boolean, isByHand: boolean, isStuck: boolean, task: string | null }} SetupView
  */
 
 /** @param {{ hostName: string, lifeDays: number }} server */
@@ -200,28 +203,52 @@ const writeHere = (here) =>
       : html`<div class="actions">${writeAction("test-task", {}, here.button)}</div>`
   }`;
 
-/** @param {{ isChecking: boolean }} page */
-const writeCheckingNote = ({ isChecking }) =>
+/** @param {{ isChecking: boolean, stepPath: string }} page */
+const writeCheckingNote = ({ isChecking, stepPath }) =>
   html`<p class="muted">
     ${
       isChecking
         ? "This page checks every few seconds, and moves on by itself."
         : "This page has stopped checking whether you've done it."
     }
-    <a href="${isChecking ? "/setup?check=off" : "/setup"}"
+    <a href="${isChecking ? "/setup?check=off" : stepPath}"
       >${isChecking ? "Stop checking" : "Check again"}</a
     >
   </p>`;
 
 /**
+ * What the two connectors are for, before someone adds the first.
+ * @param {string} nextPath
+ */
+const writeConnectorsIntroduction = (nextPath) => {
+  const { instructions, chat, background, button } = CONNECTORS_INTRODUCTION;
+  return html`<section>
+    ${writeParagraphs(instructions)}
+    <div class="pair">
+      <div>
+        ${CHAT_PICTURE}
+        <h2>1. ${chat.name}</h2>
+        <p>${chat.about}</p>
+      </div>
+      <div>
+        ${BACKGROUND_PICTURE}
+        <h2>2. ${background.name}</h2>
+        <p>${background.about}</p>
+      </div>
+    </div>
+    <p><a class="button" href="${nextPath}">${button}</a></p>
+  </section>`;
+};
+
+/**
  * A step that is a few clicks in Claude, which start from a button here.
  * @param {import("../setup-steps.js").StepGuide & { clicks: import("../setup-steps.js").Clicks }} guide
- * @param {{ isChecking: boolean }} page
+ * @param {{ isChecking: boolean, stepPath: string }} page
  */
-const writeClicksStep = ({ instructions, clicks, here }, { isChecking }) =>
+const writeClicksStep = ({ instructions, clicks, here }, page) =>
   html`<section>
       ${writeParagraphs(instructions)} ${writeSteps(clicks.steps)} ${writeButtons([clicks.link])}
-      ${here === undefined && writeCheckingNote({ isChecking })}
+      ${here === undefined && writeCheckingNote(page)}
     </section>
     ${here && html`<section>${writeHere(here)}</section>`}
     <section>
@@ -234,14 +261,15 @@ const writeClicksStep = ({ instructions, clicks, here }, { isChecking }) =>
  * someone reads it.
  * @param {import("../setup-steps.js").StepGuide & { clicks: import("../setup-steps.js").Clicks }} guide
  * @param {Site} site
+ * @param {string} stepPath
  */
-const writeClicksHelp = (guide, site) =>
+const writeClicksHelp = (guide, site, stepPath) =>
   html`<section>
       ${writeParagraphs(guide.clicks.help)}
       ${guide.clicks.copy.map(({ label, text }) => writeCopyText(label, text))}
       <div class="actions">
         ${writeNewTabLink("https://claude.ai/customize/connectors", "Open my connectors", "button")}
-        <a class="button quiet" href="/setup">Back to the step</a>
+        <a class="button quiet" href="${stepPath}">Back to the step</a>
       </div>
     </section>
     <section>
@@ -384,22 +412,31 @@ export function writeSetupPage(overview, { site, writeTime, ...view }) {
     const { title } = describeTaskConnection(view.task);
     return writePage(title, writeTaskConnection(view.task), you, { above, current: "/setup" });
   }
-  return writePage(guide.title, writeStep(guide, site, view), you, { above, current: "/setup" });
+  const stepPath = findStepPath(setupStep);
+  if (view.isIntroducing) {
+    const { title } = CONNECTORS_INTRODUCTION;
+    const introduction = writeConnectorsIntroduction(stepPath);
+    return writePage(title, introduction, you, { above, current: "/setup" });
+  }
+  const step = writeStep(guide, site, { ...view, stepPath });
+  return writePage(guide.title, step, you, { above, current: "/setup" });
 }
 
 /**
  * @param {import("../setup-steps.js").StepGuide} guide
  * @param {Site} site
- * @param {SetupView} view
+ * @param {SetupView & { stepPath: string }} view
  */
-function writeStep(guide, site, { isChecking, isByHand, isStuck, isWaiting }) {
+function writeStep(guide, site, { isChecking, isByHand, isStuck, isWaiting, stepPath }) {
   if (hasClicks(guide)) {
-    return isStuck ? writeClicksHelp(guide, site) : writeClicksStep(guide, { isChecking });
+    return isStuck
+      ? writeClicksHelp(guide, site, stepPath)
+      : writeClicksStep(guide, { isChecking, stepPath });
   }
   if (isGuided(guide)) return writeGuidedStep(guide, { isByHand });
   return html`<section>
       ${writeParagraphs(guide.instructions)}
-      ${isWaiting ? writeCheckingNote({ isChecking }) : guide.here && writeHere(guide.here)}
+      ${isWaiting ? writeCheckingNote({ isChecking, stepPath }) : guide.here && writeHere(guide.here)}
     </section>
     ${isWaiting && guide.here && html`<section>${writeHere(guide.here)}</section>`}
     <section>

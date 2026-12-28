@@ -85,6 +85,16 @@ const STYLE = `
   ul.plain li { margin: 0; padding-block: 0.9rem; border-top: 1px solid var(--rule); }
   ul.plain li:first-child { padding-top: 0; border-top: 0; }
   ul.plain li > a:first-child { font-weight: 600; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 2.25rem 2.5rem; margin-block: 2rem; }
+  .pair h2 { margin: 1.25rem 0 0.35rem; font-size: 1.0625rem; }
+  .pair p { margin: 0; }
+  .picture { display: block; width: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .picture text { fill: currentColor; stroke: none; font-size: 13px; font-weight: 500; text-anchor: middle; }
+  .picture .filled { fill: currentColor; }
+  .picture .dots { stroke-width: 4; }
+  .picture .filled + .dots { stroke: var(--background); }
+  .picture .open { fill: var(--tint); }
+  .picture .closed { stroke: var(--border); stroke-width: 1.5; stroke-dasharray: 3 4; }
   .lead { color: var(--muted); font-size: 1.125rem; line-height: 1.5; }
   .muted { color: var(--muted); font-size: 0.9375rem; }
   .words { margin: 0.2rem 0 0.9rem; white-space: pre-wrap; }

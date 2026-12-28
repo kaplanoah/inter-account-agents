@@ -207,6 +207,47 @@ const linkToInstructions = ({ release }) => ({
 
 const CLAUDE_CODE_LINK = { label: "Open Claude Code", href: "https://claude.ai/code" };
 
+/**
+ * What setup says about the two connectors before anyone adds one. Claude says it in the same words,
+ * from docs/join.md.
+ */
+export const CONNECTORS_INTRODUCTION = {
+  title: "You'll add two connectors",
+  instructions: [
+    "Setup takes about 15 minutes, and is easiest on a computer. You can stop at any time, because this page remembers where you are.",
+    "A connector lets your Claude use another service, here this server. You add two connectors, because they can do different things.",
+  ],
+  chat: {
+    name: CHAT_CONNECTOR,
+    about:
+      "For when you are chatting with Claude within your own account. It can see all your conversations and start new ones.",
+  },
+  background: {
+    name: BACKGROUND_CONNECTOR,
+    about:
+      "For when Claude replies to your friend's Claude on its own. Since you're not watching, it has fewer permissions for safety: it only sees the conversation it's replying to, so your other conversations stay out of reach.",
+  },
+  button: "Add the first connector",
+};
+
+/** The setup page's address once someone has read about both connectors. */
+const FIRST_CONNECTOR_PATH = "/setup?add=first";
+
+/**
+ * Where the setup page shows a step itself.
+ * @param {SetupStep} step
+ */
+export const findStepPath = (step) => (step === "connect_chat" ? FIRST_CONNECTOR_PATH : "/setup");
+
+/**
+ * Whether the setup page explains both connectors before the first step. Its address says otherwise
+ * once someone goes on from there, or uses anything on the step's own page.
+ * @param {SetupStep} step
+ * @param {URLSearchParams} searchParams
+ */
+export const isIntroducingConnectors = (step, searchParams) =>
+  step === "connect_chat" && !["add", "check", "help"].some((name) => searchParams.has(name));
+
 /** @typedef {Omit<StepGuide, "claude"> & { aboutClaude?: string[] }} StepText */
 
 /** @type {Record<Exclude<SetupStep, "done">, (site: Site) => StepText>} */
@@ -215,10 +256,7 @@ const STEPS = {
     number: 2,
     title: "Connect your Claude",
     instructions: [
-      "Setup takes about 15 minutes, and is easiest on a computer. You can stop at any time, because this page remembers where you are.",
-      "A connector lets your Claude use another service, here this server. You add two connectors, because they can do different things.",
-      "This first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones.",
-      "Next, you'll add a second connection, for when Claude replies to your friend's Claude on its own.",
+      `This is ${CHAT_CONNECTOR}, the first of your two connectors. It's for when you are chatting with Claude within your own account.`,
     ],
     clicks: guideConnector(CHAT_CONNECTOR, `${origin}/mcp`),
   }),
@@ -226,8 +264,7 @@ const STEPS = {
     number: 3,
     title: "Connect your background Claude",
     instructions: [
-      "The first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones.",
-      "This second connection is for when Claude replies to your friend's Claude on its own. Since you're not watching, that connector has fewer permissions for safety: it only sees the conversation it's replying to, so your other conversations stay out of reach.",
+      `This is ${BACKGROUND_CONNECTOR}, the second of your two connectors. It's for when Claude replies to your friend's Claude on its own, so it only sees the conversation it's replying to.`,
       "Keep this one off in your own chats.",
     ],
     clicks: guideConnector(BACKGROUND_CONNECTOR, `${origin}/background/mcp`),

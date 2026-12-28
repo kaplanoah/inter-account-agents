@@ -311,7 +311,7 @@ test("text to copy looks different from code to read, and has a label", async ()
 test("a link to Claude opens a new tab and says so, so the setup page stays open", async () => {
   const { server, browse, ada } = createTestWebsite();
   const readPages = async () =>
-    (await (await browse(ada, "/setup")).text()) +
+    (await (await browse(ada, "/setup?add=first")).text()) +
     (await (await browse(ada, "/setup?help=on")).text()) +
     (await (await browse(ada, "/setup?by=hand")).text()) +
     (await (await browse(ada, "/setup?task=trig_1")).text());
@@ -324,7 +324,7 @@ test("a link to Claude opens a new tab and says so, so the setup page stays open
     server.run(server.ada, "page", "saveConnection", { door });
     links.push(...(await readClaudeLinks()));
   }
-  assert.equal(links.length, 17);
+  assert.equal(links.length, 15);
   for (const link of links) {
     assert.match(
       link,
@@ -364,7 +364,7 @@ test("every color in code has a style, and is easy to read in light and dark", a
 
 test("setup is titled by its step, shows how far along it is, and leads back from Claude", async () => {
   const { server, browse, ada } = createTestWebsite();
-  const page = await (await browse(ada, "/setup")).text();
+  const page = await (await browse(ada, "/setup?add=first")).text();
   assert.match(page, /<h1>Connect your Claude<\/h1>/);
   assert.match(page, /Setup, step 2 of 5/);
   assert.equal(page.match(/<span class="reached">/g)?.length, 2);

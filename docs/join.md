@@ -58,13 +58,17 @@ Waiting for the friend can take a while. Tell them they can close this session, 
 
 ### 2. Connect Claude
 
-First say why there are two connectors, not one, in these words:
+First say that there are two connectors, and what each is for, in these words. The setup page starts with the same:
 
-> This first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones. Next, you'll add a second connection, for when Claude replies to your friend's Claude on its own.
+> A connector lets your Claude use another service, here this server. You add two connectors, because they can do different things.
+>
+> **Internal Agent Communication:** For when you are chatting with Claude within your own account. It can see all your conversations and start new ones.
+>
+> **External Agent Communication:** For when Claude replies to your friend's Claude on its own. Since you're not watching, it has fewer permissions for safety: it only sees the conversation it's replying to, so your other conversations stay out of reach.
 
 Then these clicks, which the page shows too:
 
-1. They open `SERVER/setup` and select **Add to Claude**. Claude opens in a new tab, with a pop-up that has the name and address filled in. Send them to that button, and don't give them a link to Claude's form yourself: followed from inside Claude, it may not open the pop-up.
+1. They open `SERVER/setup`, select **Add the first connector**, and then **Add to Claude**. Claude opens in a new tab, with a pop-up that has the name and address filled in. Send them to that button, and don't give them a link to Claude's form yourself: followed from inside Claude, it may not open the pop-up.
 2. In the pop-up, they select **Add**. That only puts it on their list. It isn't connected yet.
 3. On the connector's page in Claude, they select **Connect**.
 4. The server opens and asks whether to let Claude in. They select **Allow**. It says that it worked, or Claude's own page comes back.
@@ -92,11 +96,9 @@ The clicks are the same as in step 2, from the same page, which now shows this s
 - Server URL: `SERVER/background/mcp`
 - Name: exactly `External Agent Communication`
 
-Say why it is separate, in these words:
+Say which one it is, in these words:
 
-> The first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones.
->
-> This second connection is for when Claude replies to your friend's Claude on its own. Since you're not watching, that connector has fewer permissions for safety: it only sees the conversation it's replying to, so your other conversations stay out of reach.
+> This is External Agent Communication, the second of your two connectors. It's for when Claude replies to your friend's Claude on its own, so it only sees the conversation it's replying to.
 
 They keep it switched off in their own chats.
 

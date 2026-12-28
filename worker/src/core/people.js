@@ -3,6 +3,7 @@ import { DAY_MS, LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { checkPlainText } from "./plain-text.js";
 import { RuleError } from "./rule-error.js";
+import { dropUnsharedText } from "./share-cleanup.js";
 
 /**
  * @typedef {import("./log.js").Context} Context
@@ -264,6 +265,19 @@ export function removePerson(context, actor, { personId }) {
     now,
     personId,
   );
+  const sides = sql
+    .exec(
+      `SELECT conversation_id, person_id FROM participants WHERE conversation_id IN ${theirs}`,
+      personId,
+    )
+    .toArray();
+  for (const side of sides) {
+    dropUnsharedText(
+      context,
+      /** @type {string} */ (side.conversation_id),
+      /** @type {string} */ (side.person_id),
+    );
+  }
   recordInLog(context, actor, "remove_person");
 }
 

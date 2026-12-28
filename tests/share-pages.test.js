@@ -51,6 +51,7 @@ test("someone shares from a chat, from the conversation's page to their yes", as
   const decision = await browse(ada, path);
   assert.equal(readScripts(decision), "none", "nothing runs where someone decides");
   const shown = await decision.text();
+  assert.match(shown, /textarea \{[^}]*field-sizing: content/, "the box shows all of a long text");
   assert.match(shown, /We use &lt;b&gt;branch&lt;\/b&gt; protection\.\n&quot;Two&quot; people/);
   const [, shareId] = /name="shareId" value="([^"]+)"/.exec(shown) ?? [];
   const answer = await press("approve-share", { shareId, text: `${TEXT} We agree.` });

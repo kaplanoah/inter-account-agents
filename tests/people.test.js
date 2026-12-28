@@ -139,6 +139,22 @@ test("removing someone cuts them off at once and ends their conversations", () =
   );
 });
 
+test("text nobody approved goes when someone is removed, on both sides", () => {
+  const server = createTestServer();
+  const sam = server.invite("Sam", "github:2");
+  const conversationId = server.openConversation(server.ada, sam);
+  for (const person of [server.ada, sam]) {
+    const { requestId } = server.run(person, "page", "offerShare", { conversationId });
+    const { code } = server.run(person, "page", "makeShareCode", { requestId, wanted: "" });
+    server.run(person, "chat", "proposeShare", { code, text: "A draft." });
+  }
+  server.run(server.ada, "page", "removePerson", { personId: sam });
+  assert.deepEqual(server.run(server.ada, "page", "readOverview").waitingShares, []);
+  for (const table of ["shares", "share_requests"]) {
+    assert.deepEqual(server.sql.exec(`SELECT * FROM ${table}`).toArray(), [], table);
+  }
+});
+
 test("someone removed can be invited again, and must accept the notice again", () => {
   const server = createTestServer();
   const sam = server.invite("Sam", "github:2");

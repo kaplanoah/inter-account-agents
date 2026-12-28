@@ -121,6 +121,7 @@ test("a request from their background Claude leads from every page to one decisi
   assert.ok(path);
   const request = await (await browse(ada, path)).text();
   assert.match(request, /asks for<\/dt>\s*<dd>How &lt;i&gt;you&lt;\/i&gt; review changes/);
+  assert.match(request, /name="wanted"[^>]*>\s*<\/textarea>/, "their owner's words start empty");
   const requestId = path.slice("/requests/".length);
   await press("decline-request", { requestId });
   assert.match(

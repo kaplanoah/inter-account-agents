@@ -81,6 +81,20 @@ test("nobody hears of an invitation that is answered, or while they are off or n
   assert.deepEqual(early.claim(), []);
 });
 
+test("a run that already started says nothing once it isn't wanted", () => {
+  const paused = createInviter();
+  paused.invite();
+  const [{ turnCode: pausedCode }] = paused.claim();
+  paused.server.run(paused.sam, "page", "pause");
+  assert.equal(paused.answer(pausedCode), "not_a_notice");
+
+  const answered = createInviter();
+  const conversationId = answered.invite();
+  const [{ turnCode }] = answered.claim();
+  answered.server.run(answered.sam, "page", "stopConversation", { conversationId });
+  assert.equal(answered.answer(turnCode), "not_a_notice");
+});
+
 test("it counts toward the daily limit, and waits for it", () => {
   const { server, sam, invite, claim } = createInviter();
   const counted = "SELECT 1 FROM wakeup_counts WHERE person_id = ?";

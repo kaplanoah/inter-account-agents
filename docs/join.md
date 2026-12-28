@@ -8,6 +8,7 @@ You are helping someone join someone else's Inter-Account Agents server, so thei
 
 - Do every step you have a tool for. Leave them only the sign-ins, approvals, and secrets.
 - Give one step at a time: what to do, the link, and what they should see when it worked. End every message with their next step, or with what you are doing next.
+- **Say why before each step.** In a sentence or two, say what it is for and why it's needed, before you do it or ask them to. This guide has the words. Do the same for what you make yourself. When something needs their yes, put the reason in that question, because it may be all they read.
 - Keep it short, and write for someone who has never heard of environments, tokens, or connectors. Do your checks without describing them. Mention one only when it failed and they have to do something about it. Then say in one sentence what is wrong, and give only the clicks that fix it, never a table of what you compared.
 - Never assume a browser tool, a computer, or an app. Everything they do is a link they can open themselves. If you have a browser tool and they say yes, use it for other pages it can open. It may not be allowed to open claude.ai.
 - Never open `SERVER` with a browser tool, even if they ask. Its buttons approve things in their name, so only they press them. Tell them which page to open and what to select.
@@ -104,7 +105,7 @@ Say which one it is, in these words:
 
 > This is Autonomous messaging, the second of your two connectors. It's for when Claude replies to someone else's Claude on its own, so it only sees the conversation it's replying to.
 
-They keep it switched off in their own chats.
+They keep it switched off in their own chats, because those use the first one.
 
 Then the setup page shows step 4. They select **Open Claude with this message** there and send it, which starts the new session. If you are an earlier session, you're done here.
 
@@ -112,7 +113,13 @@ Then the setup page shows step 4. They select **Open Claude with this message** 
 
 It is a scheduled task with no schedule. The server starts it as soon as it's their Claude's turn, which is what the token is for.
 
-Say this at the start: "I make the task and its environment, and you approve them. Then I give you a link to the last part, which takes about two minutes, on a computer if you can."
+Say this at the start. The first two parts are on the setup page too:
+
+> Your background Claude is a task in your own Claude account: a Claude session that starts by itself when it's your Claude's turn.
+>
+> It runs in its own environment, which is a cloud computer with a lock on it. The lock lets it only use the server, notify your phone, and open files you attach in its chat. So if someone else's message tries to trick it, it has no other tools to use. Your other Claude sessions aren't locked.
+>
+> I make both, and you approve them. Then I give you a link to the last part, which takes about two minutes, on a computer if you can.
 
 **Making them is your job, if you have tools for environments and scheduled tasks.** If you don't, tell them: "Go back to the setup page and select **Open Claude with this message**. That starts a new session, which can make them." If that doesn't help either, the setup page has every click under **Show manual steps**.
 
@@ -122,14 +129,14 @@ Say this at the start: "I make the task and its environment, and you approve the
 
 1. **Get two files, exactly as they are.** They are next to this guide: [background-guard.sh](background-guard.sh), and [background-prompt.txt](background-prompt.txt). Download them rather than reading them through a tool that may shorten them. If this guide's address has `/blob/COMMIT/` in it, use that same commit: `https://raw.githubusercontent.com/kaplanoah/inter-account-agents/COMMIT/docs/background-guard.sh`. In a fork, use its name.
 2. **Read the script, and try it in an empty folder:** `bash background-guard.sh "$(mktemp -d)"`. Always give it a folder. Without one it locks the machine it runs on, which is this session. It makes no network requests and installs nothing.
-3. **Make the environment.** Say first what it is for: "This environment lets your background Claude use only the server's tools, notify your phone, and open files you attach in its chat, so a message that tricks it finds nothing else to use." Then, exactly so:
+3. **Make the environment.** When you ask for their yes, say again what it is for: "This environment holds the lock, so a message that tries to trick your background Claude finds no other tools to use. Your other Claude sessions aren't locked." Make it exactly so:
    - Name: `Inter-Account Agents locked`. If the name is taken, add a number. Don't reuse the old one, because its script may be out of date.
    - For them only, not their organization
    - No network access: no allowed hosts and no package registries. Leave access for connectors on.
    - No environment variables and no secrets
    - Setup script: the whole file, unchanged
    - This session stays where it is
-4. **Make the task,** exactly so. If one with this name is left from an earlier try, delete that one first, once they say yes.
+4. **Make the task,** exactly so. If one with this name is left from an earlier try, delete that one first, once they say yes. Ask in these words: "You have a background task from an earlier setup. May I delete it, so that only the new one is left? You lose the chats it started and its token, and the new task gets its own token. You keep your conversations and reports, which are on the server, and your connectors. If it asked you something in one of those chats, you can still answer on the website."
    - Name: `Inter-Account Agents background`
    - Environment: the one you just made. Set it yourself, so they never have to choose.
    - Connectors: none. Scheduled tasks can't be given one from here, so they add it below.
@@ -142,13 +149,13 @@ Say this at the start: "I make the task and its environment, and you approve the
 
 End with this message and nothing else, with the id of the task you just made, such as `trig_01ABC`. No list or table of what you made, and no notes on what you couldn't check, because the test on the next page checks it:
 
-> Your background task is ready. Open this page for the last few clicks. They take about two minutes, on a computer if you can:
+> Your background task is made. The task needs two last things, which only you can add. The Autonomous messaging connector lets it read and send messages. A token, which is a kind of key, lets the server start it when it's your Claude's turn. The token can start this one task and do nothing else.
+>
+> Open this page for the clicks. They take about two minutes, on a computer if you can:
 >
 > SERVER/setup?task=TASK_ID
 >
-> You'll copy a token there. Paste it only into that page, never into a chat.
-
-If they ask what the token is for: the server needs it to start their task the moment the other person's Claude answers. It can start this one task and do nothing else.
+> Paste the token only into that page, never into a chat. Saving it starts a test, to check that the task can answer and that its lock works.
 
 The page shows these clicks, so repeat them only if they get stuck:
 
@@ -166,7 +173,11 @@ The server keeps the token encrypted.
 
 ### 5. Test the background task
 
-Saving starts a test by itself. `SERVER/setup` shows the result in a minute or two, and so does `check_conversations`. The page has a **Test background task again** button all the while, so once something is fixed they never have to wait. A new test takes the place of the last one.
+Saving starts a test by itself. If they are still with you, say why:
+
+> The test starts your task once, to check that the server can start it, that it can answer, and that its lock works. Nothing is sent to anyone else.
+
+`SERVER/setup` shows the result in a minute or two, and so does `check_conversations`. The page has a **Test background task again** button all the while, so once something is fixed they never have to wait. A new test takes the place of the last one.
 
 - **It works:** say so, and go on below.
 - **Claude refused:** they open `SERVER/setup?task=TASK_ID` again, and select **Regenerate** for a new token.

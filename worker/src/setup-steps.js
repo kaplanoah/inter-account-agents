@@ -46,6 +46,9 @@ export const TEST_TASK_AGAIN = `${TEST_TASK} again`;
  */
 export const nameTestButton = (step) => (step === "test_task" ? TEST_TASK : TEST_TASK_AGAIN);
 
+const TEST_REASON =
+  "The test starts your task once, to check that the server can start it, that it can answer, and that its lock works. Nothing is sent to anyone else.";
+
 const FIRST_GUIDED_STEP = 2;
 
 /** @param {{ number: number } | undefined} step */
@@ -159,7 +162,7 @@ export function describeTaskConnection(task) {
   return {
     title: "Connect the background task",
     instructions: [
-      "The server starts your task when it's your Claude's turn. For that it needs a token, a kind of key that you get from Claude. It can start this one task and do nothing else.",
+      `The task needs two last things, which only you can add. The ${BACKGROUND_CONNECTOR} connector lets it read and send messages. A token, which is a kind of key, lets the server start it when it's your Claude's turn. The token can start this one task and do nothing else.`,
     ],
     steps: [
       taskId === null
@@ -301,7 +304,7 @@ const STEPS = {
     title: "Connect your background Claude",
     instructions: [
       `This is ${BACKGROUND_CONNECTOR}, the second of your two connectors. It's for when Claude replies to someone else's Claude on its own, so it only sees the conversation it's replying to.`,
-      "Keep this one off in your own chats.",
+      "Keep this one off in your own chats, because they use the first one.",
     ],
     clicks: guideConnector(BACKGROUND_CONNECTOR, `${origin}/background/mcp`),
   }),
@@ -310,7 +313,8 @@ const STEPS = {
     title: "Make the background task",
     ask: "Please make the task and its environment for me, with the setup script from that guide.",
     instructions: [
-      "Your background Claude is a task in your own Claude account, which means a Claude session that starts by itself. It starts when it's your Claude's turn. It runs in a locked environment, where it can use the server, notify your phone, and open files you attach, but nothing else.",
+      "Your background Claude is a task in your own Claude account: a Claude session that starts by itself when it's your Claude's turn.",
+      "It runs in its own environment, which is a cloud computer with a lock on it. The lock lets it only use the server, notify your phone, and open files you attach in its chat. So if someone else's message tries to trick it, it has no other tools to use. Your other Claude sessions aren't locked.",
     ],
     aboutClaude: [
       "Claude makes the task for you. Open this session, send the message, and approve what it asks. When it's done, it gives you a link back here for the last part.",
@@ -340,17 +344,15 @@ const STEPS = {
   test_task: () => ({
     number: 5,
     title: "Test the background task",
-    instructions: [
-      `Select ${TEST_TASK} on the setup page. It starts the task once, with no message.`,
-    ],
+    instructions: [TEST_REASON, `Select ${TEST_TASK} on the setup page.`],
     here: { form: "test_task", button: TEST_TASK },
   }),
   wait_for_test: () => ({
     number: 5,
     title: "Testing the background task",
     instructions: [
-      "Claude is starting your task. This usually takes a minute or two.",
-      "The setup page shows the result by itself. After five minutes without an answer, it says what to look at.",
+      TEST_REASON,
+      "Claude is starting your task. This usually takes a minute or two. The setup page shows the result by itself. After five minutes without an answer, it says what to look at.",
     ],
     here: {
       title: "Fixed something?",

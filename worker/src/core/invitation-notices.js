@@ -112,8 +112,11 @@ export function answerInvitationNotice(context, actor, { code, guardAnswer }) {
     )
     .toArray();
   if (used.length === 0) return "not_a_notice";
-  if (isGuardRefusal(guardAnswer)) return "notify";
-  saveGuardFailure(context, actor.personId);
-  recordInLog(context, actor, "miss_guard");
-  return "unguarded";
+  if (!isGuardRefusal(guardAnswer)) {
+    saveGuardFailure(context, actor.personId);
+    recordInLog(context, actor, "miss_guard");
+    return "unguarded";
+  }
+  // An off switch may have been turned on since it started, or the invitation answered.
+  return isNoticeUseful(context, actor.personId) ? "notify" : "not_a_notice";
 }

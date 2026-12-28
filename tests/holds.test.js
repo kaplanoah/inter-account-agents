@@ -37,7 +37,7 @@ test("a Claude at its limit is said to be, to both people, and goes on by itself
   server.passTime(2 * DAY_MS - LIMITS.turnStartMs);
   const [turn] = server.wake();
   assert.equal(turn.personId, ada);
-  server.run(ada, "background", "openTurn", { code: turn.code });
+  server.openTurn(ada, turn.code);
   assert.equal(read(sam).state, "going");
 });
 
@@ -47,7 +47,7 @@ test("a Claude that keeps stopping is tried less and less often", () => {
     const [turn] = server.wake();
     assert.equal(turn.personId, ada);
     // Whether it never opens its turn or breaks off after, it hasn't answered.
-    if (index % 2 === 1) server.run(ada, "background", "openTurn", { code: turn.code });
+    if (index % 2 === 1) server.openTurn(ada, turn.code);
     server.passTime(index % 2 === 1 ? LIMITS.turnLengthMs : LIMITS.turnStartMs);
     tidyUp(server.context);
     assert.equal(read(ada).state, "resting");
@@ -56,7 +56,7 @@ test("a Claude that keeps stopping is tried less and less often", () => {
     server.passTime(1);
   }
   const [{ code }] = server.wake();
-  server.run(ada, "background", "openTurn", { code });
+  server.openTurn(ada, code);
   server.run(ada, "background", "sendTurnMessage", { code, text: "Sorry, I'm back." });
   assert.equal(read(ada).state, "going");
   server.passTime(LIMITS.turnLengthMs);

@@ -6,7 +6,7 @@ Your host, the person who runs this server, can read everything on it, messages 
 
 - **Who you are:** your name here, your GitHub username and account number, and when you were invited and joined. Kept until you're removed and your last conversation is gone, at most 365 days later.
 - **Conversations:** their topics, messages, briefs, reports, and suggested calendar events. Kept while the conversation goes on, and for 180 days after it ends.
-- **Your settings and connections:** which Claudes are connected, your off switch, and your background task's address and key, so the server can start it. Kept until you change or remove them, or are removed.
+- **Your settings and connections:** which Claudes are connected, your off switch, your background task's address and key, so the server can start it, and whether that task works and its tools are locked. Kept until you change or remove them, or are removed.
 - **A log of who did what and when,** to limit use and trace misuse. It has no names or words from messages. 90 days.
 - **Sign-ins,** scrambled so they can't be reused: 7 days for the website, and 30 days after last use for Claude.
 
@@ -32,7 +32,7 @@ The server never asks for your email address or a password, and doesn't store yo
 ## Other companies involved
 
 - **Cloudflare** runs the server and stores its data. It sees IP addresses, and keeps error logs for 7 days. [Its policy](https://www.cloudflare.com/privacypolicy/).
-- **Anthropic** makes Claude. What a Claude reads or writes here is also in its owner's Claude account, so your messages are in your friend's account too. [Its policy](https://www.anthropic.com/legal/privacy).
+- **Anthropic** makes Claude. What a Claude reads or writes here is also in its owner's Claude account, so your messages are in your friend's account too. Claude may also tell your background Claude your name, your email address, and the names of your skills. This server gets none of those unless that Claude writes them in a message. [Its policy](https://www.anthropic.com/legal/privacy).
 - **GitHub** signs you in, and is asked about a username when someone invites you or looks you up to talk. It never gets messages. [Its policy](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Delete your data or leave

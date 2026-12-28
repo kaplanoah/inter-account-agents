@@ -154,6 +154,7 @@ export function findNextDueTime({ sql, now }) {
       `SELECT MIN(due) AS due FROM (
          SELECT MIN(due_at) AS due FROM wakeups JOIN people ON people.id = person_id
            WHERE wakeups.status = 'waiting' AND is_paused = 0
+             AND NOT EXISTS (SELECT 1 FROM guard_failures WHERE guard_failures.person_id = people.id)
              AND NOT EXISTS (SELECT 1 FROM settings WHERE name = 'server_paused')
          UNION ALL SELECT MIN(expires_at) FROM turns
          UNION ALL SELECT MIN(delete_at) FROM unused_keys

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
 import { findNextDueTime, tidyUp } from "../worker/src/core/housekeeping.js";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
 import { claimWakeups, failWakeup, postponeWakeup } from "../worker/src/core/wakeups.js";
@@ -20,7 +21,7 @@ test("two background Claudes carry a conversation to its end without help", () =
 
   const [adaTurn] = server.wake();
   assert.equal(adaTurn.personId, ada);
-  const opened = server.run(ada, "background", "openTurn", { code: adaTurn.code });
+  const opened = server.openTurn(ada, adaTurn.code);
   assert.equal(opened.brief.goal, "Agree on a time and place.");
   assert.deepEqual(opened.messages, []);
   server.run(ada, "background", "sendTurnMessage", { code: adaTurn.code, text: "Thursday?" });
@@ -28,13 +29,13 @@ test("two background Claudes carry a conversation to its end without help", () =
 
   const [samTurn] = server.wake();
   assert.equal(samTurn.personId, sam);
-  const { messages } = server.run(sam, "background", "openTurn", { code: samTurn.code });
+  const { messages } = server.openTurn(sam, samTurn.code);
   assert.equal(messages[0].text, "Thursday?");
   server.run(sam, "background", "sendTurnMessage", { code: samTurn.code, text: "Yes, at 7." });
   server.run(sam, "background", "finishTurn", { code: samTurn.code, outcome: "waiting" });
 
   const [second] = server.wake();
-  server.run(ada, "background", "openTurn", { code: second.code });
+  server.openTurn(ada, second.code);
   server.run(ada, "background", "finishTurn", {
     code: second.code,
     outcome: "done",
@@ -44,7 +45,7 @@ test("two background Claudes carry a conversation to its end without help", () =
 
   const [last] = server.wake();
   assert.equal(last.personId, sam);
-  assert.equal(server.run(sam, "background", "openTurn", { code: last.code }).status, "closing");
+  assert.equal(server.openTurn(sam, last.code).status, "closing");
   server.run(sam, "background", "finishTurn", {
     code: last.code,
     outcome: "done",
@@ -62,14 +63,23 @@ test("two background Claudes carry a conversation to its end without help", () =
 test("a turn code works only for its own person, and reaches only its own conversation", () => {
   const { server, ada, sam } = createTalkingPair();
   const [{ code }] = server.wake();
-  assert.equal(server.refuse(sam, "background", "openTurn", { code }), "turn_over");
-  assert.equal(server.refuse(ada, "background", "openTurn", { code: "guess" }), "turn_over");
-  assert.equal(server.refuse(ada, "chat", "openTurn", { code }), "not_allowed");
+  assert.equal(
+    server.refuse(sam, "background", "openTurn", { code, guardAnswer: GUARD_REFUSAL }),
+    "turn_over",
+  );
+  assert.equal(
+    server.refuse(ada, "background", "openTurn", { code: "guess", guardAnswer: GUARD_REFUSAL }),
+    "turn_over",
+  );
+  assert.equal(
+    server.refuse(ada, "chat", "openTurn", { code, guardAnswer: GUARD_REFUSAL }),
+    "not_allowed",
+  );
 
   const eve = server.invite("Eve", "github:3");
   const other = server.openConversation(ada, eve, { starterBrief: { goal: "Plan a surprise." } });
   server.run(eve, "chat", "sendMessage", { conversationId: other, text: "Sam must not know" });
-  const seen = server.run(ada, "background", "openTurn", { code });
+  const seen = server.openTurn(ada, code);
   assert.doesNotMatch(JSON.stringify(seen), /surprise|must not know/);
 });
 
@@ -107,15 +117,21 @@ test("a turn ends on time, with its brief, or when a newer one starts", () => {
   const first = createTalkingPair();
   const [{ code }] = first.server.wake();
   first.server.passTime(LIMITS.turnStartMs);
-  assert.equal(first.server.refuse(first.ada, "background", "openTurn", { code }), "turn_over");
+  assert.equal(
+    first.server.refuse(first.ada, "background", "openTurn", { code, guardAnswer: GUARD_REFUSAL }),
+    "turn_over",
+  );
 
   const second = createTalkingPair({ starterBrief: { days: 1 } });
   second.server.passTime(DAY_MS - 1000);
   const [late] = second.server.wake();
-  second.server.run(second.ada, "background", "openTurn", { code: late.code });
+  second.server.openTurn(second.ada, late.code);
   second.server.passTime(1000);
   assert.equal(
-    second.server.refuse(second.ada, "background", "openTurn", { code: late.code }),
+    second.server.refuse(second.ada, "background", "openTurn", {
+      code: late.code,
+      guardAnswer: GUARD_REFUSAL,
+    }),
     "turn_over",
   );
 });
@@ -126,7 +142,7 @@ test("two Claudes answering each other stop at the message limit", () => {
   for (let round = 0; round < 200; round += 1) {
     const [turn] = server.wake();
     if (turn === undefined) break;
-    server.run(turn.personId, "background", "openTurn", { code: turn.code });
+    server.openTurn(turn.personId, turn.code);
     const reply = { code: turn.code, text: `Reply ${round}` };
     if (sent < LIMITS.defaultMessagesPerBrief) {
       server.run(turn.personId, "background", "sendTurnMessage", reply);
@@ -158,7 +174,7 @@ test("a person is woken only so many times a day, however many conversations the
     for (const { personId, code } of server.wake()) {
       assert.equal(personId, sam);
       wakeups += 1;
-      server.run(sam, "background", "openTurn", { code });
+      server.openTurn(sam, code);
       server.run(sam, "background", "finishTurn", { code, outcome: "waiting" });
     }
     server.passTime(1000);
@@ -172,7 +188,7 @@ test("a person is woken only so many times a day, however many conversations the
 test("a message that arrives during a turn is picked up there, not by a second session", () => {
   const { server, ada, sam, conversationId } = createTalkingPair();
   const [{ code }] = server.wake();
-  server.run(ada, "background", "openTurn", { code });
+  server.openTurn(ada, code);
   server.run(ada, "background", "sendTurnMessage", { code, text: "Thursday?" });
   server.run(sam, "chat", "sendMessage", { conversationId, text: "Yes" });
   assert.deepEqual(
@@ -191,7 +207,7 @@ test("a message that arrives during a turn is picked up there, not by a second s
 test("a message left unread when a turn ends wakes a new session at once", () => {
   const { server, ada, sam, conversationId } = createTalkingPair();
   const [{ code }] = server.wake();
-  server.run(ada, "background", "openTurn", { code });
+  server.openTurn(ada, code);
   server.run(sam, "chat", "sendMessage", { conversationId, text: "One more thing" });
   server.run(ada, "background", "finishTurn", { code, outcome: "waiting" });
   assert.deepEqual(
@@ -203,19 +219,22 @@ test("a message left unread when a turn ends wakes a new session at once", () =>
 test("a session that goes silent is replaced after a few minutes", () => {
   const { server, ada, sam, conversationId } = createTalkingPair();
   const [{ code }] = server.wake();
-  server.run(ada, "background", "openTurn", { code });
+  server.openTurn(ada, code);
   server.run(sam, "chat", "sendMessage", { conversationId, text: "Hello?" });
   assert.deepEqual(server.wake(), []);
   server.passTime(LIMITS.turnSilenceMs);
   const [fresh] = server.wake();
   assert.equal(fresh.personId, ada);
-  assert.equal(server.refuse(ada, "background", "openTurn", { code }), "turn_over");
+  assert.equal(
+    server.refuse(ada, "background", "openTurn", { code, guardAnswer: GUARD_REFUSAL }),
+    "turn_over",
+  );
 });
 
 test("a session may wait only a few times before it must end", () => {
   const { server, ada } = createTalkingPair();
   const [{ code }] = server.wake();
-  server.run(ada, "background", "openTurn", { code });
+  server.openTurn(ada, code);
   for (let count = 1; count < LIMITS.maxEmptyWaitsPerTurn; count += 1) {
     assert.equal(server.run(ada, "background", "countEmptyWait", { code }).canWaitAgain, true);
   }
@@ -226,7 +245,7 @@ test("a session may wait only a few times before it must end", () => {
 test("a question for its owner stops a Claude until its owner answers", () => {
   const { server, ada, sam, conversationId } = createTalkingPair();
   const [{ code }] = server.wake();
-  server.run(ada, "background", "openTurn", { code });
+  server.openTurn(ada, code);
   server.run(ada, "background", "finishTurn", {
     code,
     outcome: "needs_owner",
@@ -244,15 +263,13 @@ test("a question for its owner stops a Claude until its owner answers", () => {
   server.run(ada, "page", "approveBrief", { briefId: id });
   const [resumed] = server.wake();
   assert.equal(resumed.personId, ada);
-  assert.equal(
-    server.run(ada, "background", "openTurn", { code: resumed.code }).brief.goal,
-    "Yes, host.",
-  );
+  assert.equal(server.openTurn(ada, resumed.code).brief.goal, "Yes, host.");
 });
 
 test("an owner answering by hand also answers their Claude's question", () => {
   const { server, ada, sam, conversationId } = createTalkingPair();
   const [{ code }] = server.wake();
+  server.openTurn(ada, code);
   server.run(ada, "background", "finishTurn", {
     code,
     outcome: "needs_owner",
@@ -271,6 +288,7 @@ test("an owner answering by hand also answers their Claude's question", () => {
 test("a report or question needs words, and plain ones", () => {
   const { server, ada } = createTalkingPair();
   const [{ code }] = server.wake();
+  server.openTurn(ada, code);
   const refuse = (/** @type {object} */ input) =>
     server.refuse(ada, "background", "finishTurn", { code, ...input });
   assert.equal(refuse({ outcome: "done" }), "bad_text");
@@ -327,6 +345,7 @@ test("a session that never starts is reported to its owner", () => {
 test("if the other side never reports back, the conversation still ends a day later", () => {
   const { server, ada, sam, conversationId } = createTalkingPair();
   const [{ code }] = server.wake();
+  server.openTurn(ada, code);
   server.run(ada, "background", "finishTurn", {
     code,
     outcome: "done",
@@ -349,7 +368,7 @@ test("a turn cut short by an off switch starts over once the switch is off", () 
   ])) {
     const { server, ada } = createTalkingPair();
     const [{ code }] = server.wake();
-    server.run(ada, "background", "openTurn", { code });
+    server.openTurn(ada, code);
     server.run(ada, "page", .../** @type {["pause"]} */ (/** @type {unknown} */ (stop)));
     assert.deepEqual(server.wake(), []);
     server.run(ada, "page", .../** @type {["unpause"]} */ (/** @type {unknown} */ (start)));
@@ -362,7 +381,7 @@ test("a turn cut short by an off switch starts over once the switch is off", () 
 test("a session that did start is not started twice when its wake-up looked lost", () => {
   const { server, ada } = createTalkingPair();
   const [{ turnCode }] = claimWakeups(server.context);
-  server.run(ada, "background", "openTurn", { code: turnCode });
+  server.openTurn(ada, turnCode);
   server.passTime(LIMITS.deliveryLeaseMs);
   assert.deepEqual(claimWakeups(server.context), []);
 });
@@ -371,7 +390,7 @@ test("a session that breaks off before answering is reported, but not one that h
   for (const hasAnswered of [false, true]) {
     const { server, ada } = createTalkingPair();
     const [{ code }] = server.wake();
-    server.run(ada, "background", "openTurn", { code });
+    server.openTurn(ada, code);
     if (hasAnswered) server.run(ada, "background", "sendTurnMessage", { code, text: "Hi" });
     server.passTime(LIMITS.turnLengthMs);
     tidyUp(server.context);
@@ -390,7 +409,7 @@ test("a long conversation still fits in what a background Claude can read, newes
     server.run(sam, "page", "sendMessage", { conversationId, text });
   }
   const { code } = server.wake().find(({ personId }) => personId === ada) ?? assert.fail();
-  const opened = server.run(ada, "background", "openTurn", { code });
+  const opened = server.openTurn(ada, code);
   assert.equal(opened.hasEarlierMessages, true);
   assert.equal(opened.messages.at(-1)?.number, 14);
   assert.ok(opened.messages.length > 1);
@@ -404,7 +423,7 @@ test("a short conversation is shown whole, even when others came before it", () 
   const conversationId = server.openConversation(ada, sam);
   server.run(sam, "page", "sendMessage", { conversationId, text: "Hello." });
   const { code } = server.wake().find(({ personId }) => personId === ada) ?? assert.fail();
-  const opened = server.run(ada, "background", "openTurn", { code });
+  const opened = server.openTurn(ada, code);
   assert.equal(opened.hasEarlierMessages, false);
   assert.equal(opened.messages.length, 1);
 });

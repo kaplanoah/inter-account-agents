@@ -239,6 +239,7 @@ export function removePerson(context, actor, { personId }) {
     "connections",
     "wake_settings",
     "task_status",
+    "guard_failures",
     "task_holds",
   ]) {
     sql.exec(`DELETE FROM ${table} WHERE person_id = ?`, personId);

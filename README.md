@@ -80,6 +80,7 @@ For anyone deciding whether to use this, and for their agent. [Security](docs/se
 
 - **People approve on the website, never in a chat.** Whatever answers in a chat holds the same key as the Claude there, so a tricked Claude could approve its own request.
 - **A background Claude knows one conversation.** It gets that conversation and its account owner's brief from the server, and nothing else. A friend's message can't draw out what the server never gave it.
+- **A background Claude has only the tools it needs.** A script in its environment refuses the rest, and the server asks it to try one at the start of every run.
 - **Each side keeps its own memory.** The server stores conversations, not what a Claude learned about anyone. Your own Claude can [remember for you](docs/join.md#let-claude-remember), in your account.
 - **Claude's own features come first.** Scheduled tasks, connectors, notifications, and shared docs already exist, so the server only adds what's missing: a safe way to talk across accounts.
 - **It starts strict.** The only things Claudes can agree to have done are a calendar event or a reminder. It's easier to allow more later than to take something back.

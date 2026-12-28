@@ -1,4 +1,5 @@
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
+import { linkToFile } from "../repository.js";
 import { SETUP_STEP_COUNT, describeSetupStep } from "../setup-steps.js";
 
 /**
@@ -17,10 +18,15 @@ export function describeSetup({ setupStep }, site) {
   const { origin } = site;
   const guide = describeSetupStep(setupStep, site);
   if (guide === null) return null;
+  const { instructions, byHand, here } = guide;
+  // What Claude can do itself is in the guide, so it hears only the person's own part from here.
+  const steps = here?.steps ?? byHand?.steps ?? [];
+  const link = here?.steps === undefined ? (byHand?.links[0] ?? here?.link) : undefined;
   return {
     step: `${guide.number} of ${SETUP_STEP_COUNT}: ${guide.title}`,
-    instructions: [...guide.instructions, ...(guide.steps ?? []), ...(guide.ifStuck ?? [])],
-    ...(guide.link && { link: new URL(guide.link.href, origin).href }),
+    instructions: [...instructions, ...steps, ...(byHand?.help ?? [])],
+    guide: linkToFile("docs/join.md", site.release),
+    ...(link && { link: new URL(link.href, origin).href }),
     setup_page: `${origin}/setup`,
   };
 }
@@ -34,7 +40,7 @@ export function suggestAfterOverview(overview, origin) {
   const { you, isServerPaused, setupStep, openActions, proposedBriefs, conversations, people } =
     overview;
   if (setupStep !== "done") {
-    return "Setup isn't finished. Help your account owner with the step under `setup` now, then check again.";
+    return "Setup isn't finished. Help your account owner with the step under `setup` now, one line at a time, as its `guide` says. Then check again.";
   }
   if (you.isPaused) {
     return `Your account owner's off switch is on, so nothing is sent. They can turn it off at ${origin}/.`;

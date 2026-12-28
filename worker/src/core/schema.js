@@ -104,6 +104,10 @@ const TABLES = [
     test_code_hash TEXT,
     changed_at INTEGER NOT NULL
   )`,
+  // Whose background Claude last ran without its guard. Their `task_status` says unanswered.
+  `CREATE TABLE IF NOT EXISTS guard_failures (
+    person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE
+  )`,
   // Whose background Claude is being left alone for a while. The row goes once it answers again.
   `CREATE TABLE IF NOT EXISTS task_holds (
     person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,

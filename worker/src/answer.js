@@ -304,6 +304,7 @@ const SETUP_CHECK_SECONDS = 20;
 
 /**
  * Setup goes on in another tab, so its page loads again by itself until the next step is there.
+ * `by=hand` stays in the address, so each step after that shows its clicks too.
  * @param {Request} request
  * @param {Env} env
  * @param {Person} person
@@ -313,13 +314,12 @@ async function answerSetup(request, env, person) {
   const overview = await askStore(env, { personId: person.id, via: "page" }, "readOverview");
   const isChecking = isWaitingElsewhere(overview.setupStep) && searchParams.get("check") !== "off";
   const writeTime = makeTimeWriter(readTimeZone(request));
-  return answerHtml(
-    writeSetupPage(overview, { site: describeSite(request, env), writeTime, isChecking }),
-    {
-      script: `${origin}${COPY_SCRIPT_PATH}`,
-      ...(isChecking && { refresh: { seconds: SETUP_CHECK_SECONDS } }),
-    },
-  );
+  const isByHand = searchParams.get("by") === "hand";
+  const site = describeSite(request, env);
+  return answerHtml(writeSetupPage(overview, { site, writeTime, isChecking, isByHand }), {
+    script: `${origin}${COPY_SCRIPT_PATH}`,
+    ...(isChecking && { refresh: { seconds: SETUP_CHECK_SECONDS } }),
+  });
 }
 
 /**

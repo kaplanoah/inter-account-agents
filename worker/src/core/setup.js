@@ -6,7 +6,7 @@ import { hasWakeSettings } from "./wakeups.js";
 /**
  * What someone who has joined still has to do, worked out from what the server has seen. It is
  * never stored, so it is right whenever they come back, from any device or session.
- * @typedef {"connect_chat" | "connect_background" | "save_task" | "test_task" | "wait_for_test" | "retry_test" | "fix_token" | "fix_task" | "done"} SetupStep
+ * @typedef {"connect_chat" | "connect_background" | "save_task" | "test_task" | "wait_for_test" | "retry_test" | "fix_token" | "fix_task" | "fix_guard" | "done"} SetupStep
  * @typedef {import("./log.js").Context} Context
  * @typedef {import("./log.js").Actor} Actor
  * @typedef {"chat" | "background"} DoorName
@@ -19,6 +19,7 @@ const STEP_AFTER_TASK = {
   refused: "fix_token",
   unreached: "retry_test",
   unanswered: "fix_task",
+  unguarded: "fix_guard",
 };
 
 /**

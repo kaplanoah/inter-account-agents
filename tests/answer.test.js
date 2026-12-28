@@ -235,7 +235,7 @@ test("a report comes with a fixed message for Claude, not one the report wrote",
   server.connectBackground(server.ada);
   const conversationId = server.openConversation(server.ada, sam);
   const [{ code }] = server.wake();
-  server.run(server.ada, "background", "openTurn", { code });
+  server.openTurn(server.ada, code);
   server.run(server.ada, "background", "finishTurn", {
     code,
     outcome: "done",

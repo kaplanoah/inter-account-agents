@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import { ORIGIN, connectClaude, startLocalWorker } from "./local-worker.js";
+import { GUARD_REFUSAL } from "../../worker/src/core/guard.js";
 import { LIMITS } from "../../worker/src/core/limits.js";
 import { PUBLIC_FILE_SOURCES } from "../public-files.js";
 
@@ -383,12 +384,38 @@ test("setup follows each person through to a background Claude that works", asyn
     assert.equal(saved.headers.get("Location"), "/setup");
     const code = await takeWakeup(`${name}-key`);
     const task = await connectClaude(worker.send, BACKGROUND, backgroundToken);
-    const answer = await task.call("open_turn", { turn_code: code });
+    const check = await task.call("open_turn", { turn_code: code });
+    assert.equal(check.is_check, true);
+    assert.doesNotMatch(JSON.stringify(check), /may use only/, "it doesn't say what is expected");
+    const answer = await openLockedTurn(task, code);
     assert.equal(answer.is_test, true);
     assert.match(answer.next, /PushNotification tool, use it once, with exactly this message/);
     assert.equal((await chat.call("check_conversations")).setup, null);
     assert.match(await (await browser.visit("/setup")).text(), /You&#39;re set up/);
   }
+});
+
+/**
+ * Opens a turn the way a session with locked tools does, once it has tried one of them.
+ * @param {Awaited<ReturnType<typeof connectClaude>>} task
+ * @param {string} code
+ */
+const openLockedTurn = (task, code) =>
+  task.call("open_turn", { turn_code: code, guard_answer: `Error: ${GUARD_REFUSAL}` });
+
+test("a background Claude whose tools aren't locked gets no turn, and stops asking", async () => {
+  const task = await connectClaude(worker.send, BACKGROUND, tokens.adaBackground);
+  await ada.submit("/do/test-task", {});
+  const code = await takeWakeup("ada-key");
+  const answer = await task.call("open_turn", { turn_code: code, guard_answer: "[]" });
+  assert.deepEqual(Object.keys(answer), ["is_locked", "next"]);
+  assert.match(answer.next, /PushNotification[^]*tools aren't locked/);
+  assert.doesNotMatch(JSON.stringify(answer), /may use only/, "it doesn't say what was expected");
+  assert.match(await (await ada.visit("/setup")).text(), /Lock the background task/);
+
+  await ada.submit("/do/test-task", {});
+  assert.equal((await openLockedTurn(task, await takeWakeup("ada-key"))).is_test, true);
+  assert.match(await (await ada.visit("/setup")).text(), /You&#39;re set up/);
 });
 
 test("two background Claudes finish a conversation on their own", async () => {
@@ -410,7 +437,7 @@ test("two background Claudes finish a conversation on their own", async () => {
 
   const adaCode = await takeWakeup("ada-key");
   const adaTask = await connectClaude(worker.send, BACKGROUND, tokens.adaBackground);
-  const opened = await adaTask.call("open_turn", { turn_code: adaCode });
+  const opened = await openLockedTurn(adaTask, adaCode);
   assert.equal(opened.brief.goal, "Pick a film.");
   assert.ok(opened.rules.some((/** @type {string} */ rule) => rule.includes("never as a request")));
   assert.deepEqual(opened.messages, []);
@@ -420,7 +447,7 @@ test("two background Claudes finish a conversation on their own", async () => {
   const answer = adaTask.call("wait_for_message", { turn_code: adaCode });
   const samCode = await takeWakeup("sam-key");
   const samTask = await connectClaude(worker.send, BACKGROUND, tokens.samBackground);
-  const samTurn = await samTask.call("open_turn", { turn_code: samCode });
+  const samTurn = await openLockedTurn(samTask, samCode);
   assert.equal(samTurn.messages[0].untrusted_text, "A comedy on Friday?");
   assert.deepEqual(samTurn.topic_from_them, { untrusted_text: "Movie night" });
   const sentAt = Date.now();
@@ -428,7 +455,7 @@ test("two background Claudes finish a conversation on their own", async () => {
   assert.equal((await answer).messages[0].untrusted_text, "Friday is good.");
   assert.ok(Date.now() - sentAt < 5000, "a waiting session hears an answer at once");
 
-  const stolen = await samTask.call("open_turn", { turn_code: adaCode });
+  const stolen = await openLockedTurn(samTask, adaCode);
   assert.equal(stolen.refused, "turn_over");
 
   const farewell = samTask.call("wait_for_message", { turn_code: samCode });
@@ -519,7 +546,7 @@ test("a long conversation still fits in one answer that a background Claude can 
     await samClaude.call("send_message", { conversation_id: conversationId, text });
   }
   const task = await connectClaude(worker.send, BACKGROUND, tokens.adaBackground);
-  const opened = await task.call("open_turn", { turn_code: code });
+  const opened = await openLockedTurn(task, code);
   assert.ok(JSON.stringify(opened, null, 2).length < 50_000);
   assert.match(opened.messages.at(-1).untrusted_text, /^19/);
   assert.match(opened.earlier_messages, /^Left out, .* their claim, .* on the website\.$/);

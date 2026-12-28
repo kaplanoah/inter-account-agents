@@ -19,13 +19,13 @@ const NEW_TAB_ICON = html`<svg
 </svg>`;
 
 /**
- * A link to Claude's own website. It opens in a new tab, so the page that says what to do next
- * stays open, and says so to everyone.
+ * A link to another website, such as Claude's. It opens in a new tab, so the page that says what to
+ * do next stays open, and says so to everyone.
  * @param {string} address
  * @param {string} label
  * @param {"" | "button" | "button quiet"} [style]
  */
-export const writeClaudeLink = (address, label, style = "") =>
+export const writeNewTabLink = (address, label, style = "") =>
   html`<a class="${style}" href="${address}" target="_blank" rel="noopener"
     >${label} ${NEW_TAB_ICON}</a
   >`;

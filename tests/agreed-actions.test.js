@@ -34,6 +34,7 @@ function agreeOnDinner(server) {
   finishSetup(server, ada);
   const conversationId = server.openConversation(ada, sam);
   const [{ code }] = server.wake();
+  server.openTurn(ada, code);
   const finish = {
     code,
     outcome: /** @type {const} */ ("done"),

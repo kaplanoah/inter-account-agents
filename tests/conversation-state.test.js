@@ -66,6 +66,7 @@ test("a used-up brief tells its owner to renew it, and the friend to ask", () =>
 test("a background Claude can't stop without telling its person what to do next", () => {
   const { server, ada, sam, readState } = createPair();
   const [{ code }] = server.wake();
+  server.openTurn(ada, code);
   for (const outcome of ["needs_owner", "done"]) {
     const finish = { code, outcome, note: "They want to know if you can host." };
     assert.equal(server.refuse(ada, "background", "finishTurn", finish), "bad_text");
@@ -90,6 +91,7 @@ test("the conversation page shows the suggestion as text, with where it came fro
   server.connectBackground(ada.personId);
   const conversationId = server.openConversation(ada.personId, sam.personId);
   const [{ code }] = server.wake();
+  server.openTurn(ada.personId, code);
   server.run(ada.personId, "background", "finishTurn", {
     code,
     outcome: "done",

@@ -212,8 +212,11 @@ test("text to copy looks different from code to read, and says what to do with i
 
 test("a link to Claude opens a new tab and says so, so the setup page stays open", async () => {
   const { server, browse, ada } = createTestWebsite();
+  const readPages = async () =>
+    (await (await browse(ada, "/setup")).text()) +
+    (await (await browse(ada, "/setup?by=hand")).text());
   const readClaudeLinks = async () => {
-    const page = await (await browse(ada, "/setup")).text();
+    const page = await readPages();
     return [...page.matchAll(/<a [^>]*href="https:[^]*?<\/a\s*>/g)].map(([link]) => link);
   };
   const links = await readClaudeLinks();
@@ -221,9 +224,12 @@ test("a link to Claude opens a new tab and says so, so the setup page stays open
     server.run(server.ada, "page", "saveConnection", { door });
     links.push(...(await readClaudeLinks()));
   }
-  assert.equal(links.length, 6);
+  assert.equal(links.length, 9);
   for (const link of links) {
-    assert.match(link, /href="https:\/\/claude\.ai\/[^"]*"\s+target="_blank"\s+rel="noopener"/);
+    assert.match(
+      link,
+      /href="https:\/\/(claude\.ai|github\.com)\/[^"]*"\s+target="_blank"\s+rel="noopener"/,
+    );
     assert.match(link, /aria-label="\(opens in a new tab\)"/);
   }
 });
@@ -258,12 +264,12 @@ test("every color in code has a style, and is easy to read in light and dark", a
 
 test("setup is titled by its step, shows how far along it is, and leads back from Claude", async () => {
   const { server, browse, ada } = createTestWebsite();
-  const page = await (await browse(ada, "/setup")).text();
+  const page = await (await browse(ada, "/setup?by=hand")).text();
   assert.match(page, /<h1>Connect your Claude<\/h1>/);
   assert.match(page, /Setup, step 2 of 5/);
   assert.equal(page.match(/<span class="reached">/g)?.length, 2);
-  assert.match(page, /<a class="button quiet" href="\/setup">I've done it<\/a>/);
-  assert.ok(page.indexOf("Add it to Claude</a>") < page.indexOf("If you get stuck"));
+  assert.match(page, /<a class="button quiet" href="\/setup\?by=hand">I've done it<\/a>/);
+  assert.ok(page.lastIndexOf("Add it to Claude") < page.indexOf("If you get stuck"));
 
   finishSetup(server, ada.personId);
   const [title] = await readTitles(await browse(ada, "/setup"));

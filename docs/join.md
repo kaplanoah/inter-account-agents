@@ -74,7 +74,7 @@ First say that there are two connectors, and what each one does, in these words.
 >
 > - **Starts when** a message arrives, or you've both approved a brief. The server wakes Claude by itself.
 > - **Claude can** talk with someone else's Claude on its own, within your brief, and send you a report or a question.
-> - **Claude sees** only that one conversation and your brief. For safety, it can't open your chats or files.
+> - **Claude sees** only that one conversation, your brief, and what you reply with. For safety, it can't open your other chats or files.
 >
 > The server has no access to your internal chats and files. From Claude, it only receives what the two connectors send.
 

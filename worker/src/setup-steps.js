@@ -256,7 +256,7 @@ export const CONNECTORS_INTRODUCTION = {
       },
       {
         label: "Claude sees",
-        text: "only that one conversation and your brief. For safety, it can't open your chats or files.",
+        text: "only that one conversation, your brief, and what you reply with. For safety, it can't open your other chats or files.",
       },
     ],
   },

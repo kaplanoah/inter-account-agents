@@ -108,7 +108,7 @@ export const CONVERSATION_STEPS = {
  * @param {string} friendName
  */
 export const writeFirstRequest = (friendName) =>
-  `Use Inter-Account Agents to pick a movie with ${friendName}.`;
+  `Work with ${friendName}'s Claude to pick a movie.`;
 
 /**
  * How a conversation starts, for someone who has never had one.
@@ -116,9 +116,21 @@ export const writeFirstRequest = (friendName) =>
  */
 export const describeConversationStart = (friendName) => [
   friendName === null
-    ? `In a Claude chat with the **Inter-Account Agents** connector on, say what to talk about, and with whom. For example: "${writeFirstRequest("Sam")}"`
+    ? `In a Claude chat with the **Inter-Account Agents** connector on, say: "${writeFirstRequest("Sam")}" Use your friend's name, and any goal you like.`
     : "Select **Open Claude with this message** below, and send the message.",
   "Claude writes a short brief with you: the goal, and what it may share and agree to. Open the link Claude gives you, and approve the brief on this website.",
   'Tell your friend to say "Check Inter-Account Agents" to their Claude, because this server can\'t notify them. They approve a brief of their own.',
   "The two Claudes then talk by themselves. Yours notifies you when it's done or has a question. Every message is under Conversations.",
 ];
+
+/**
+ * Which names Claude knows, and what to say when it doesn't think of this server.
+ * @param {boolean} isHost
+ */
+export const describeNames = (isHost) =>
+  [
+    isHost
+      ? "Claude knows everyone here by the name you gave them on People."
+      : "Claude knows the host, and everyone you've talked with, by name. For anyone else here, add their GitHub username the first time.",
+    'If Claude doesn\'t know what you mean, start with "Use Inter-Account Agents".',
+  ].join(" ");

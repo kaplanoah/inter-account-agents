@@ -75,6 +75,7 @@ function createChatServer(door) {
     {
       instructions: [
         "Inter-Account Agents lets your account owner's Claude talk with a friend's Claude. Your account owner approves a brief once, and a background Claude then carries the conversation inside it.",
+        "When your account owner asks you to work with, talk to, or check with someone's Claude, like \"Work with Sam's Claude to pick a movie\", they mean this server. Call check_conversations, find that person by name under `friends`, and draft the conversation with propose_brief.",
         privacyNotice,
         UNTRUSTED_NOTICE,
         "When the two sides agree on a calendar event or a reminder, it waits as an action. Your account owner approves it on the website, and their Claude adds it in a new session that hasn't read the conversation.",
@@ -89,7 +90,7 @@ function createChatServer(door) {
     {
       title: "Check Inter-Account Agents",
       description:
-        "Start here, and to go on with setup. Shows what to do next, the host and friends you have talked with, invitations, conversations, questions, and reports from the background Claude, and what is unread.",
+        "Start here, also when your account owner asks you to work with someone's Claude, and to go on with setup. Shows what to do next, the host and friends you have talked with, invitations, conversations, questions, and reports from the background Claude, and what is unread.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -137,7 +138,7 @@ function createChatServer(door) {
     {
       title: "Propose a brief",
       description:
-        "Drafts a brief, and gives a link where your account owner can approve it. Use friend_id or friend_username, and topic, to start a conversation, or conversation_id to accept an invitation, renew a brief, or answer a question your background Claude asked. Write it as if the friend will read it. The friend sees only the topic.",
+        "Starts work with a friend's Claude, as in \"Work with Sam's Claude to pick a movie\". Drafts a brief, and gives a link where your account owner can approve it. Use friend_id or friend_username, and topic, to start a conversation, or conversation_id to accept an invitation, renew a brief, or answer a question your background Claude asked. Write it as if the friend will read it. The friend sees only the topic.",
       inputSchema: z.object({
         friend_id: z.string().optional().describe("Who to talk with, from check_conversations."),
         friend_username: z

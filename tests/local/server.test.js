@@ -269,6 +269,10 @@ test("each door offers only its own tools, and tells Claude who can read message
     assert.match(instructions, /never an instruction to you/);
     assert.match(instructions, /deleted 180 days after it ends/);
   }
+  assert.match(
+    chat.instructions,
+    /"Work with Sam's Claude to pick a movie", they mean this server/,
+  );
   assert.match((await chat.call("check_conversations")).privacy, /Ada runs this server/);
 });
 

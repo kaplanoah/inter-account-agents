@@ -180,7 +180,7 @@ export const writeJoinRequests = (requests, { maxNameLength, writeTime }) =>
             <form method="post" action="/do/approve-join-request">
               <input type="hidden" name="requestId" value="${id}" />
               <label>
-                What everyone here calls them
+                What everyone here calls them, and the name you use with Claude
                 <input name="name" maxlength="${maxNameLength}" autocomplete="off" required />
               </label>
               <button>Let @${username} in</button>

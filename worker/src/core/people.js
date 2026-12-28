@@ -265,19 +265,10 @@ export function removePerson(context, actor, { personId }) {
     now,
     personId,
   );
-  const sides = sql
-    .exec(
-      `SELECT conversation_id, person_id FROM participants WHERE conversation_id IN ${theirs}`,
-      personId,
-    )
+  const ended = sql
+    .exec("SELECT conversation_id FROM participants WHERE person_id = ?", personId)
     .toArray();
-  for (const side of sides) {
-    dropUnsharedText(
-      context,
-      /** @type {string} */ (side.conversation_id),
-      /** @type {string} */ (side.person_id),
-    );
-  }
+  for (const row of ended) dropUnsharedText(context, /** @type {string} */ (row.conversation_id));
   recordInLog(context, actor, "remove_person");
 }
 

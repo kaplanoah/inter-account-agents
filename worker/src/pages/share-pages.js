@@ -91,10 +91,9 @@ const writeWaysToAnswer = ({ id, ask, wanted, friendNames }) =>
           ${
             ask === ""
               ? "What should it share? Only your chat sees this. You can leave it empty."
-              : "What should it look for? Only your chat sees this. Change it if something else fits better."
+              : "Anything to add, or to leave out? Only your chat sees this, beside what your background Claude asks for. You can leave it empty."
           }
-          <textarea name="wanted" maxlength="${LIMITS.shareWantedLength}">
-${wanted === "" ? ask : wanted}</textarea>
+          <textarea name="wanted" maxlength="${LIMITS.shareWantedLength}">${wanted}</textarea>
         </label>
         <button>Make a message for the chat</button>
       </form>

@@ -216,6 +216,7 @@ const STEPS = {
     ],
     aboutClaude: [
       "Claude makes the task for you. Open this session, send the message, and approve what it asks. When it's done, it gives you a link back here for the last part.",
+      "If you use projects in Claude, send it outside them. A task in a project can use everything else you connected.",
     ],
     afterClaude: {
       title: "Has Claude made the task?",
@@ -226,7 +227,7 @@ const STEPS = {
     byHand: {
       steps: [
         ...ENVIRONMENT_STEPS,
-        "Select **Open my scheduled tasks**, then **New task**. If it asks, select **Cloud**, and then **Set up manually**.",
+        "Select **Open my scheduled tasks**, then **New task**. Don't make it inside a project. If it asks, select **Cloud**, and then **Set up manually**.",
         "Name it **Inter-Account Agents background**. Select **See the instructions**, and copy them all into the task.",
         "In the **Trigger** row, select **API**.",
         "For **Cloud environment**, choose **Inter-Account Agents locked**. If you don't see it, look under **Advanced settings**, then **General**. Don't pick a repository, unless Claude insists. Then use a new private one with nothing in it but a README.",

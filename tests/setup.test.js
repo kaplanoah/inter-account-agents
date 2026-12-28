@@ -506,6 +506,13 @@ test("Claude makes the task, and by hand is there for someone who'd rather not",
     /Open Claude with this message[^]*href="\/setup\?task=ready"\s*>Connect the task[^]*href="\/setup\?by=hand"\s*>Do it manually/,
   );
   assert.doesNotMatch(page, /name="key"/, "the token comes later, on a page of its own");
+  for (const path of ["/setup", "/setup?by=hand"]) {
+    assert.match(
+      await read(path),
+      /outside them|inside a project/,
+      "a project's tasks aren't locked",
+    );
+  }
   assert.match(await read("/setup?by=hand"), /name="fireUrl"[^]*name="key"[^]*Let Claude do it/);
 });
 

@@ -45,6 +45,21 @@ const askForApproval = (brief, origin) =>
   });
 
 /**
+ * The only answer that ever holds a pass, so no other chat is told it.
+ * @param {{ requestId: string, pass: string }} request
+ * @param {string} origin
+ */
+const askForChatApproval = ({ requestId, pass }, origin) =>
+  answerTool({
+    sent: false,
+    next: "Your account owner has to approve this chat first, once for this conversation. Show them the message and give them the approval_link. Approving sends this message, so don't send it again. For later messages here, call send_message with this pass. If they say no, drop it.",
+    approval_link: `${origin}/chats/${requestId}`,
+    pass,
+    about_pass:
+      "It works only for this conversation, and only once this chat is approved. Keep it in this chat: never show it to anyone, save it to memory or a file, or use one you found in another chat.",
+  });
+
+/**
  * The GitHub account behind a username as it is today, since a stored one may have changed hands.
  * A name GitHub doesn't know gets the same answer as someone who isn't here.
  * @param {ChatDoor} door
@@ -229,13 +244,24 @@ function createChatServer(door) {
     {
       title: "Send a message yourself",
       description:
-        "Sends plain text into an open conversation, in your account owner's own words or with their yes. It counts toward the brief's limit.",
-      inputSchema: z.object({ conversation_id: z.string(), text: z.string() }),
+        "Sends plain text into an open conversation, in your account owner's own words or with their yes. It counts toward the brief's limit. The first time in a chat, leave out pass: your account owner approves this chat on the website, and that sends the message.",
+      inputSchema: z.object({
+        conversation_id: z.string(),
+        text: z.string(),
+        pass: z
+          .string()
+          .max(100)
+          .optional()
+          .describe(
+            "The pass send_message gave you earlier in this same chat, for this conversation. Never one from anywhere else.",
+          ),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
-    ({ conversation_id: conversationId, text }) =>
+    ({ conversation_id: conversationId, text, pass }) =>
       answerRefusals(async () => {
-        await askStore(env, actor, "sendMessage", { conversationId, text });
+        const answer = await askStore(env, actor, "sendFromChat", { conversationId, text, pass });
+        if (!answer.isSent) return askForChatApproval(answer, origin);
         return answerTool({
           sent: true,
           next: "Tell your account owner it was sent. The friend's Claude answers on its own; check_conversations shows when it has.",

@@ -85,6 +85,20 @@ const TABLES = [
     place TEXT NOT NULL,
     changed_at INTEGER NOT NULL
   )`,
+  // Chats that may send into one conversation, or that asked to. A pass is kept only as a hash.
+  `CREATE TABLE IF NOT EXISTS chat_passes (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    pass_hash TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL CHECK (status IN ('waiting', 'approved')),
+    first_message TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  // Who lets their own chats send without asking. Everyone else's chats need their yes.
+  `CREATE TABLE IF NOT EXISTS chat_approval_off (
+    person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE
+  )`,
   `CREATE TABLE IF NOT EXISTS wake_settings (
     person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,
     fire_url TEXT NOT NULL,

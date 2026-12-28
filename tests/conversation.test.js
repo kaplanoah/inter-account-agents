@@ -12,8 +12,8 @@ function createPair() {
 test("two people hold a conversation under a brief each of them approved", () => {
   const { server, ada, sam } = createPair();
   const conversationId = server.openConversation(ada, sam);
-  server.run(ada, "chat", "sendMessage", { conversationId, text: "Is Thursday free?" });
-  server.run(sam, "chat", "sendMessage", { conversationId, text: "Thursday works." });
+  server.run(ada, "page", "sendMessage", { conversationId, text: "Is Thursday free?" });
+  server.run(sam, "page", "sendMessage", { conversationId, text: "Thursday works." });
 
   const seen = server.run(ada, "chat", "readConversation", { conversationId });
   assert.deepEqual(
@@ -34,12 +34,12 @@ test("nothing can be sent until both people approve", () => {
     goal: "Agree on a time.",
   });
   const message = { conversationId: brief.conversationId, text: "Hello" };
-  assert.equal(server.refuse(ada, "chat", "sendMessage", message), "not_approved");
-  assert.equal(server.refuse(sam, "chat", "sendMessage", message), "not_found");
+  assert.equal(server.refuse(ada, "page", "sendMessage", message), "not_approved");
+  assert.equal(server.refuse(sam, "page", "sendMessage", message), "not_found");
 
   server.run(ada, "page", "approveBrief", { briefId: brief.id });
-  assert.equal(server.refuse(ada, "chat", "sendMessage", message), "not_approved");
-  assert.equal(server.refuse(sam, "chat", "sendMessage", message), "not_approved");
+  assert.equal(server.refuse(ada, "page", "sendMessage", message), "not_approved");
+  assert.equal(server.refuse(sam, "page", "sendMessage", message), "not_approved");
 });
 
 test("a draft stays private to its writer, and an invitation shows only the topic", () => {
@@ -77,16 +77,16 @@ test("only a person's own answer approves a brief", () => {
 test("an approved brief never changes; a wider one needs its own yes", () => {
   const { server, ada, sam } = createPair();
   const conversationId = server.openConversation(ada, sam, { starterBrief: { messageLimit: 1 } });
-  server.run(ada, "chat", "sendMessage", { conversationId, text: "One" });
+  server.run(ada, "page", "sendMessage", { conversationId, text: "One" });
   const wider = server.run(ada, "chat", "proposeBrief", {
     conversationId,
     goal: "Keep going.",
     messageLimit: 50,
   });
   const next = { conversationId, text: "Two" };
-  assert.equal(server.refuse(ada, "chat", "sendMessage", next), "message_limit");
+  assert.equal(server.refuse(ada, "page", "sendMessage", next), "message_limit");
   server.run(ada, "page", "approveBrief", { briefId: wider.id });
-  server.run(ada, "chat", "sendMessage", next);
+  server.run(ada, "page", "sendMessage", next);
   assert.equal(
     server.refuse(ada, "page", "approveBrief", { briefId: wider.id }),
     "already_decided",
@@ -101,11 +101,11 @@ test("messages from both sides count toward each brief's limit", () => {
     [sam, "2"],
     [ada, "3"],
   ]) {
-    server.run(person, "chat", "sendMessage", { conversationId, text });
+    server.run(person, "page", "sendMessage", { conversationId, text });
   }
   for (const person of [ada, sam]) {
     const message = { conversationId, text: "4" };
-    assert.equal(server.refuse(person, "chat", "sendMessage", message), "message_limit");
+    assert.equal(server.refuse(person, "page", "sendMessage", message), "message_limit");
   }
 });
 
@@ -114,8 +114,8 @@ test("sending stops the moment either brief's end date passes", () => {
   const conversationId = server.openConversation(ada, sam, { friendBrief: { days: 1 } });
   server.passTime(DAY_MS);
   const message = { conversationId, text: "Hello" };
-  assert.equal(server.refuse(ada, "chat", "sendMessage", message), "brief_ended");
-  assert.equal(server.refuse(sam, "chat", "sendMessage", message), "brief_ended");
+  assert.equal(server.refuse(ada, "page", "sendMessage", message), "brief_ended");
+  assert.equal(server.refuse(sam, "page", "sendMessage", message), "brief_ended");
 });
 
 test("a brief can be renewed for a few days after it ends, and then the conversation is over", () => {
@@ -127,7 +127,7 @@ test("a brief can be renewed for a few days after it ends, and then the conversa
     const { id } = server.run(person, "chat", "proposeBrief", { conversationId, goal: "Again." });
     server.run(person, "page", "approveBrief", { briefId: id });
   }
-  server.run(ada, "chat", "sendMessage", { conversationId, text: "Back again" });
+  server.run(ada, "page", "sendMessage", { conversationId, text: "Back again" });
 
   server.passTime(LIMITS.defaultBriefDays * DAY_MS + LIMITS.renewalGraceMs);
   tidyUp(server.context);
@@ -169,7 +169,7 @@ test("someone outside a conversation can't see it, post in it, end it, or delete
   const conversationId = server.openConversation(ada, sam);
   const attempts = /** @type {const} */ ([
     ["chat", "readConversation", { conversationId }],
-    ["chat", "sendMessage", { conversationId, text: "Hi" }],
+    ["page", "sendMessage", { conversationId, text: "Hi" }],
     ["chat", "proposeBrief", { conversationId, goal: "Join in." }],
     ["chat", "stopConversation", { conversationId }],
     ["page", "deleteConversation", { conversationId }],
@@ -187,25 +187,25 @@ test("someone outside a conversation can't see it, post in it, end it, or delete
 test("a message's sender is whoever signed in, whatever the request says", () => {
   const { server, ada, sam } = createPair();
   const conversationId = server.openConversation(ada, sam);
-  const forged = { conversationId, text: "Hi", senderId: ada, personId: ada, via: "page" };
-  server.run(sam, "chat", "sendMessage", forged);
+  const forged = { conversationId, text: "Hi", senderId: ada, personId: ada, via: "background" };
+  server.run(sam, "page", "sendMessage", forged);
   const { messages } = server.run(ada, "chat", "readConversation", { conversationId });
   assert.equal(messages[0].senderName, "Sam");
-  assert.equal(messages[0].via, "chat");
+  assert.equal(messages[0].via, "page");
 });
 
 test("a retried message is stored and counted once", () => {
   const { server, ada, sam } = createPair();
   const conversationId = server.openConversation(ada, sam);
   const message = { conversationId, text: "Is Thursday free?" };
-  const first = server.run(ada, "chat", "sendMessage", message);
-  assert.deepEqual(server.run(ada, "chat", "sendMessage", message), first);
+  const first = server.run(ada, "page", "sendMessage", message);
+  assert.deepEqual(server.run(ada, "page", "sendMessage", message), first);
   const seen = server.run(ada, "chat", "readConversation", { conversationId });
   assert.equal(seen.messages.length, 1);
   assert.equal(seen.brief?.messagesUsed, 1);
 
   server.passTime(LIMITS.repeatedMessageMs);
-  server.run(ada, "chat", "sendMessage", message);
+  server.run(ada, "page", "sendMessage", message);
   assert.equal(server.run(ada, "chat", "readConversation", { conversationId }).messages.length, 2);
 });
 
@@ -213,7 +213,7 @@ test("messages are plain, visible text of a limited size", () => {
   const { server, ada, sam } = createPair();
   const conversationId = server.openConversation(ada, sam);
   /** @param {unknown} text */
-  const refuse = (text) => server.refuse(ada, "chat", "sendMessage", { conversationId, text });
+  const refuse = (text) => server.refuse(ada, "page", "sendMessage", { conversationId, text });
   assert.equal(refuse("x".repeat(LIMITS.messageLength + 1)), "too_long");
   assert.equal(refuse("   "), "bad_text");
   assert.equal(refuse(undefined), "bad_text");
@@ -237,7 +237,7 @@ test("messages are plain, visible text of a limited size", () => {
   }
   const emoji =
     "\u{1F468}\u200D\u{1F469}\u200D\u{1F467} \u2764\uFE0F 1\uFE0F\u20E3 \u{1F44D}\u{1F3FD}";
-  server.run(ada, "chat", "sendMessage", { conversationId, text: `Line one\nLine two ${emoji}` });
+  server.run(ada, "page", "sendMessage", { conversationId, text: `Line one\nLine two ${emoji}` });
 });
 
 test("ending a conversation stops both sides at once", () => {
@@ -246,7 +246,7 @@ test("ending a conversation stops both sides at once", () => {
   server.run(sam, "chat", "stopConversation", { conversationId });
   for (const person of [ada, sam]) {
     const message = { conversationId, text: "Hello?" };
-    assert.equal(server.refuse(person, "chat", "sendMessage", message), "conversation_over");
+    assert.equal(server.refuse(person, "page", "sendMessage", message), "conversation_over");
   }
   assert.equal(
     server.refuse(sam, "chat", "stopConversation", { conversationId }),
@@ -279,7 +279,7 @@ test("one person can't pile up unfinished conversations", () => {
 test("deleting a conversation removes its words everywhere but keeps that it happened", () => {
   const { server, ada, sam } = createPair();
   const conversationId = server.openConversation(ada, sam);
-  server.run(ada, "chat", "sendMessage", { conversationId, text: "A secret plan" });
+  server.run(ada, "page", "sendMessage", { conversationId, text: "A secret plan" });
   assert.equal(server.refuse(ada, "chat", "deleteConversation", { conversationId }), "not_allowed");
   server.run(sam, "page", "deleteConversation", { conversationId });
   assert.equal(server.refuse(ada, "chat", "readConversation", { conversationId }), "not_found");
@@ -292,14 +292,14 @@ test("deleting a conversation removes its words everywhere but keeps that it hap
 test("the log says who did what and how, and never holds any words", () => {
   const { server, ada, sam } = createPair();
   const conversationId = server.openConversation(ada, sam);
-  server.run(ada, "chat", "sendMessage", { conversationId, text: "A secret plan" });
+  server.run(ada, "page", "sendMessage", { conversationId, text: "A secret plan" });
   server.refuse(sam, "background", "sendMessage", { conversationId, text: "A secret plan" });
   const log = server.sql.exec("SELECT * FROM log ORDER BY number DESC LIMIT 2").toArray();
   assert.deepEqual(
     log.map(({ person_id, via, action }) => ({ person_id, via, action })),
     [
       { person_id: sam, via: "background", action: "refused_sendMessage_not_allowed" },
-      { person_id: ada, via: "chat", action: "send_message" },
+      { person_id: ada, via: "page", action: "send_message" },
     ],
   );
   assert.equal(log[1].conversation_id, conversationId);

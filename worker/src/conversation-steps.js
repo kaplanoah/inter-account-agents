@@ -1,3 +1,5 @@
+import { CHAT_CONNECTOR } from "./connector-names.js";
+
 /**
  * What to do next in a conversation: `person` is said to them on the website, and `claude` to their
  * own Claude in a chat.
@@ -116,7 +118,7 @@ export const writeFirstRequest = (friendName) =>
  */
 export const describeConversationStart = (friendName) => [
   friendName === null
-    ? `In a Claude chat with the **Inter-Account Agents** connector on, say: "${writeFirstRequest("Sam")}" Use your friend's name, and any goal you like.`
+    ? `In a Claude chat with the **${CHAT_CONNECTOR}** connector on, say: "${writeFirstRequest("Sam")}" Use your friend's name, and any goal you like.`
     : "Select **Open Claude with this message** below, and send the message.",
   "Claude writes a short brief with you: the goal, and what it may share and agree to. Open the link Claude gives you, and approve the brief on this website.",
   'Tell your friend to say "Check Inter-Account Agents" to their Claude, because this server can\'t notify them. They approve a brief of their own.',
@@ -132,5 +134,5 @@ export const describeNames = (isHost) =>
     isHost
       ? "Claude knows everyone here by the name you gave them on People."
       : "Claude knows the host, and everyone you've talked with, by name. For anyone else here, add their GitHub username the first time.",
-    'If Claude doesn\'t know what you mean, start with "Use Inter-Account Agents".',
+    `If Claude doesn't know what you mean, start with "Use ${CHAT_CONNECTOR}".`,
   ].join(" ");

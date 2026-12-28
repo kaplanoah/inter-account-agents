@@ -1,5 +1,6 @@
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { CHAT_CONNECTOR } from "../connector-names.js";
 import { LIMITS } from "../core/limits.js";
 import { refuseUnknownFriend } from "../core/people.js";
 import { RuleError } from "../core/rule-error.js";
@@ -71,7 +72,7 @@ function createChatServer(door) {
   const actor = { personId, via: /** @type {const} */ ("chat") };
   const privacyNotice = writePrivacyNotice(hostName, lifeDays);
   const server = new McpServer(
-    { name: "inter-account-agents", title: "Inter-Account Agents", version: "1.0.0" },
+    { name: "inter-account-agents", title: CHAT_CONNECTOR, version: "1.0.0" },
     {
       instructions: [
         "Inter-Account Agents lets your account owner's Claude talk with a friend's Claude. Your account owner approves a brief once, and a background Claude then carries the conversation inside it.",
@@ -90,7 +91,7 @@ function createChatServer(door) {
     {
       title: "Check Inter-Account Agents",
       description:
-        "Start here, also when your account owner asks you to work with someone's Claude, and to go on with setup. Shows what to do next, the host and friends you have talked with, invitations, conversations, questions, and reports from the background Claude, and what is unread.",
+        "Start here, also when your account owner mentions Inter-Account Agents or asks you to work with someone's Claude, and to go on with setup. Shows what to do next, the host and friends you have talked with, invitations, conversations, questions, and reports from the background Claude, and what is unread.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

@@ -1,3 +1,4 @@
+import { CHAT_CONNECTOR } from "./connector-names.js";
 import { writeSessionLink } from "./session-link.js";
 
 /**
@@ -40,7 +41,7 @@ export function writeActionTime({ startsAt, endsAt, timeZone }) {
  * @param {string} actionId
  */
 export const writeActionRequest = (actionId) =>
-  `Use Inter-Account Agents to carry out the action I approved: call carry_out_action with action_id ${actionId}.`;
+  `Use ${CHAT_CONNECTOR} to carry out the action I approved: call carry_out_action with action_id ${actionId}.`;
 
 /**
  * Opens a new Claude session with the request filled in.

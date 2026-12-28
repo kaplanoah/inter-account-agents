@@ -163,7 +163,10 @@ test("starting again keeps conversations and membership, and asks for everything
   finishSetup(server, server.ada);
   const conversationId = server.openConversation(server.ada, sam);
   const asking = await (await submit(ada, "/do/ask-start-setup-again", {})).text();
-  assert.match(asking, /Start setup again\?[^]*delete the two Inter-Account Agents connectors/);
+  assert.match(
+    asking,
+    /Start setup again\?[^]*delete the Internal Agent Communication\s+and\s+External Agent Communication\s+connectors/,
+  );
   assert.equal(readStep(server, server.ada), "done", "nothing happens before the second button");
 
   server.run(server.ada, "page", "startSetupAgain");
@@ -554,7 +557,10 @@ test("the link Claude gives leads to its task, and leaves only the token to copy
 test("the connector is saved before anyone holds a token, and a silent task starts there", async () => {
   for (const task of ["trig_1", null]) {
     const steps = describeTaskConnection(task).steps.join(" ");
-    assert.match(steps, /add \*\*Inter[^]*Save changes[^]*Generate token[^]*paste the token/);
+    assert.match(
+      steps,
+      /add \*\*External Agent Communication\*\*[^]*Save changes[^]*Generate token[^]*paste the token/,
+    );
     assert.doesNotMatch(steps, /Generate token[^]*(Connectors|Save changes)/);
   }
   const { submit, browse, server, ada } = createWebsiteWithClaude();
@@ -567,7 +573,7 @@ test("the connector is saved before anyone holds a token, and a silent task star
   );
   assert.match(
     await (await browse(ada, "/setup?help=on")).text(),
-    /usage left[^]*Open Claude with/,
+    /changed the connector(&#39;|')s name[^]*usage left[^]*Open Claude with/,
   );
 });
 
@@ -636,7 +642,7 @@ test("a Claude that made the task hears which link to give", () => {
 test("the guide has Claude find out where someone is before it asks", () => {
   const guide = readFileSync("docs/join.md", "utf8");
   const start = guide.slice(guide.indexOf("## Find out where they are"));
-  assert.ok(start.indexOf('search for "Inter-Account Agents"') < start.indexOf("call it"));
+  assert.ok(start.indexOf('search for "Internal Agent Communication"') < start.indexOf("call it"));
   assert.ok(start.indexOf("call it") < start.indexOf("ask whether they have already joined"));
 });
 
@@ -644,8 +650,8 @@ test("someone adding a connector by hand hears the exact name to put over Claude
   const { server, ada, browse } = createTestWebsite();
   const guide = readFileSync("docs/join.md", "utf8");
   for (const { door, name, path } of /** @type {const} */ ([
-    { door: "chat", name: "Inter-Account Agents", path: "/mcp" },
-    { door: "background", name: "Inter-Account Agents background", path: "/background/mcp" },
+    { door: "chat", name: "Internal Agent Communication", path: "/mcp" },
+    { door: "background", name: "External Agent Communication", path: "/background/mcp" },
   ])) {
     const setup = describeSetup(server.run(server.ada, "chat", "readOverview"), SITE);
     const told = setup?.instructions.join(" ") ?? "";

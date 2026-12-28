@@ -3,7 +3,7 @@
  * guard gets new words, so a background Claude that still runs an old one is noticed.
  */
 export const GUARD_REFUSAL =
-  "This Claude may use only the Inter-Account Agents background tools. Guard version 1.";
+  "This Claude may use only its own conversation tools. Guard version 2.";
 
 /**
  * Whether the guard refused the tool a background Claude was asked to try. Its own word is all there

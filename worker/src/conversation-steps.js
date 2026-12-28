@@ -115,4 +115,4 @@ export const describeConversationStart = (name = "[name]") => [
 ];
 
 /** What to do when Claude doesn't think of this server. */
-export const CLAUDE_IS_UNSURE = `If Claude doesn't know what you mean, turn on **${CHAT_CONNECTOR}** in that chat.`;
+export const CLAUDE_IS_UNSURE = `If Claude doesn't know what you mean, select **+** in the lower left of that chat, then **Connectors**, and switch on **${CHAT_CONNECTOR}**.`;

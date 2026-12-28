@@ -216,8 +216,6 @@ const CLAUDE_CODE_LINK = { label: "Open Claude Code", href: "https://claude.ai/c
  */
 export const CONNECTORS_INTRODUCTION = {
   title: "You'll add two connectors",
-  titleLater: "Your two connectors",
-  link: "See how the two connectors work",
   instructions: [
     "A connector gives instructions (MCP) and authorization to your Claude so it can use other services.",
   ],
@@ -264,9 +262,6 @@ export const CONNECTORS_PICTURE = {
   description: `You, your Claude, the server, and someone else's Claude, from top to bottom. Your Claude has two connectors. ${CHAT_CONNECTOR} works when you ask: you ask, and your request goes to the server. Claude can open your chats and files there. ${BACKGROUND_CONNECTOR} works on its own: messages go both ways between your Claude, the server, and someone else's Claude, and Claude asks you things, and you reply. A lock keeps it from your chats and files.`,
 };
 
-/** Where the setup page explains both connectors, whatever step someone is on. */
-export const CONNECTORS_PATH = "/setup?show=connectors";
-
 /** The setup page's address once someone has read about both connectors. */
 const FIRST_CONNECTOR_PATH = "/setup?add=first";
 
@@ -277,15 +272,13 @@ const FIRST_CONNECTOR_PATH = "/setup?add=first";
 export const findStepPath = (step) => (step === "connect_chat" ? FIRST_CONNECTOR_PATH : "/setup");
 
 /**
- * Whether the setup page explains both connectors: before the first step, and whenever its address
- * asks. Before that step, the address says otherwise once someone goes on from there, or uses
- * anything on the step's own page.
+ * Whether the setup page explains both connectors: only before the first step. The address says
+ * otherwise once someone goes on from there, or uses anything on the step's own page.
  * @param {SetupStep} step
  * @param {URLSearchParams} searchParams
  */
 export const isIntroducingConnectors = (step, searchParams) =>
-  searchParams.get("show") === "connectors" ||
-  (step === "connect_chat" && !["add", "check", "help"].some((name) => searchParams.has(name)));
+  step === "connect_chat" && !["add", "check", "help"].some((name) => searchParams.has(name));
 
 /** @typedef {Omit<StepGuide, "claude"> & { aboutClaude?: string[] }} StepText */
 

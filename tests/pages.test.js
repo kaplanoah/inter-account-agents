@@ -357,7 +357,7 @@ test("a link to Claude opens a new tab and says so, so the setup page stays open
 
 test("icons are sized by the text beside them, and a link's underline ends with its text", async () => {
   const { browse, ada } = createTestWebsite();
-  const setup = await (await browse(ada, "/setup?show=connectors")).text();
+  const setup = await (await browse(ada, "/setup")).text();
   const front = await (await browse(null, "/")).text();
   const icons = [setup, front].flatMap((page) => page.match(/<svg\s+class="icon"[^>]*>/g) ?? []);
   assert.equal(icons.length, 2);

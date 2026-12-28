@@ -16,7 +16,6 @@ import { FIRE_URL } from "../delivery.js";
 import { describeHostAccess } from "../host-access.js";
 import {
   CONNECTORS_INTRODUCTION,
-  CONNECTORS_PATH,
   CONTINUE_SETUP,
   SETUP_STEP_COUNT,
   TEST_TASK_AGAIN,
@@ -220,19 +219,12 @@ const writeCheckingNote = ({ isChecking, stepPath }) =>
     }
   </p>`;
 
-/** For someone past the first step, who would otherwise not find it. */
-const CONNECTORS_LINK = html`<p>
-  <a href="${CONNECTORS_PATH}">${CONNECTORS_INTRODUCTION.link}</a>
-</p>`;
-
 /**
- * What the two connectors are for: before someone adds the first, or again later.
- * @param {import("../core/setup.js").SetupStep} setupStep
+ * What the two connectors are for, before someone adds the first.
  * @param {Site} site
  */
-const writeConnectorsIntroduction = (setupStep, { release }) => {
+const writeConnectorsIntroduction = ({ release }) => {
   const { instructions, chat, background, limits, button } = CONNECTORS_INTRODUCTION;
-  const isFirst = setupStep === "connect_chat";
   return html`<section>
     ${writeParagraphs(instructions)}
     <div class="key">
@@ -247,11 +239,7 @@ const writeConnectorsIntroduction = (setupStep, { release }) => {
     <p>
       ${writeNewTabLink(linkToFile("docs/how-it-works.md", release), "More details on how it works")}
     </p>
-    <p>
-      <a class="button" href="${findStepPath(setupStep)}"
-        >${isFirst ? button : nameSetupButton(setupStep)}</a
-      >
-    </p>
+    <p><a class="button" href="${findStepPath("connect_chat")}">${button}</a></p>
   </section>`;
 };
 
@@ -360,32 +348,14 @@ const writeSetupStep = (guide, setupStep) =>
 
 /**
  * How to start a conversation, for someone whose setup is done and who hasn't had one yet. A host
- * who is alone here sees what comes after the invitation, too.
+ * who is alone here reads the same as everyone else, with a name to fill in.
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
  */
-function writeFirstConversation({ you, people }) {
+function writeFirstConversation({ people }) {
   const [friend] = people;
-  if (friend === undefined) {
-    return html`${
-        you.isHost &&
-        html`<section>
-          <h2>Invite someone</h2>
-          <p>
-            You can start a conversation once someone has joined, and you have let them in on
-            People.
-          </p>
-          <p><a class="button" href="/people">Invite someone</a></p>
-        </section>`
-      }
-      <section>
-        <h2>Then start a conversation</h2>
-        ${writeSteps(describeConversationStart())}
-        <p class="muted">${writeMarkedText(CLAUDE_IS_UNSURE)}</p>
-      </section>`;
-  }
   return html`<section>
     <h2>Start a conversation</h2>
-    ${writeSteps(describeConversationStart(friend.name))}
+    ${writeSteps(describeConversationStart(friend?.name))}
     <p class="muted">${writeMarkedText(CLAUDE_IS_UNSURE)}</p>
   </section>`;
 }
@@ -398,13 +368,10 @@ export function writeSetupPage(overview, { site, writeTime, ...view }) {
   const { setupStep, you } = overview;
   const guide = describeSetupStep(setupStep, site);
   if (view.isIntroducing) {
-    const { title, titleLater } = CONNECTORS_INTRODUCTION;
-    return writePage(
-      setupStep === "connect_chat" ? title : titleLater,
-      writeConnectorsIntroduction(setupStep, site),
-      you,
-      { ...(guide !== null && { above: writeProgress(guide.number) }), current: "/setup" },
-    );
+    return writePage(CONNECTORS_INTRODUCTION.title, writeConnectorsIntroduction(site), you, {
+      ...(guide !== null && { above: writeProgress(guide.number) }),
+      current: "/setup",
+    });
   }
   if (guide === null) {
     return writePage(
@@ -412,7 +379,6 @@ export function writeSetupPage(overview, { site, writeTime, ...view }) {
       html`${writeHold(overview.hold, writeTime)}
         <section>
           <p>Everything is connected, and your background Claude has answered.</p>
-          ${CONNECTORS_LINK}
           ${
             overview.conversations.length > 0 &&
             html`<p><a class="button" href="/conversations">See your conversations</a></p>`
@@ -423,7 +389,7 @@ export function writeSetupPage(overview, { site, writeTime, ...view }) {
       { current: "/setup" },
     );
   }
-  const above = html`${writeProgress(guide.number)} ${CONNECTORS_LINK}`;
+  const above = writeProgress(guide.number);
   if (view.task !== null && needsTask(setupStep)) {
     const { title } = describeTaskConnection(view.task);
     return writePage(title, writeTaskConnection(view.task), you, { above, current: "/setup" });

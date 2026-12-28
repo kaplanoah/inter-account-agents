@@ -504,7 +504,7 @@ test("Claude makes the task, and by hand is there for someone who'd rather not",
   const page = await read();
   assert.match(
     page,
-    /Open Claude with this message[^]*href="\/setup\?task=ready"\s*>Connect the task[^]*href="\/setup\?by=hand"\s*>Do it manually/,
+    /Open Claude with this message[^]*href="\/setup\?task=ready"\s*>Connect the task[^]*href="\/setup\?by=hand"\s*>Show manual steps/,
   );
   assert.doesNotMatch(page, /name="key"/, "the token comes later, on a page of its own");
   for (const path of ["/setup", "/setup?by=hand"]) {
@@ -514,7 +514,7 @@ test("Claude makes the task, and by hand is there for someone who'd rather not",
       "a project's tasks aren't locked",
     );
   }
-  assert.match(await read("/setup?by=hand"), /name="fireUrl"[^]*name="key"[^]*Let Claude do it/);
+  assert.match(await read("/setup?by=hand"), /name="fireUrl"[^]*name="key"[^]*Use Claude instead/);
 });
 
 test("the link Claude gives leads to its task, and leaves only the token to copy", async () => {
@@ -557,10 +557,40 @@ test("the connector is saved before anyone holds a token, and a silent task star
   await submit(ada, "/do/save-wake-settings", TASK);
   server.passTime(LIMITS.taskTestMs);
   const page = await (await browse(ada, "/setup")).text();
-  assert.match(page, /no connector saved[^]*Save changes[^]*Open my scheduled tasks[^]*Test it/);
+  assert.match(
+    page,
+    /no connector saved[^]*Save changes[^]*Open my scheduled tasks[^]*Test background task again/,
+  );
   assert.match(
     await (await browse(ada, "/setup?help=on")).text(),
     /usage left[^]*Open Claude with/,
+  );
+});
+
+test("a waiting test can be replaced at once, and the old one can't end the new one", async () => {
+  const { submit, browse, server, ada } = createWebsiteWithClaude();
+  await submit(ada, "/do/save-wake-settings", TASK);
+  const page = await (await browse(ada, "/setup")).text();
+  assert.match(
+    page,
+    /Testing the background task[^]*Fixed something\?[^]*action="\/do\/test-task"/,
+  );
+
+  const older = server.run(ada.personId, "page", "startTaskTest").turnCode;
+  const newer = server.run(ada.personId, "page", "startTaskTest").turnCode;
+  server.run(ada.personId, "page", "failTaskTest", { code: older, status: "refused" });
+  assert.equal(readStep(server, ada.personId), "wait_for_test");
+  server.run(ada.personId, "page", "failTaskTest", { code: newer, status: "refused" });
+  assert.equal(readStep(server, ada.personId), "fix_token");
+});
+
+test("the test in Settings has a place of its own, away from the empty fields", async () => {
+  const { submit, browse, ada } = createWebsiteWithClaude();
+  await submit(ada, "/do/save-wake-settings", TASK);
+  const page = await (await browse(ada, "/settings")).text();
+  assert.match(
+    page,
+    /<h2>Test the background task<\/h2>(?:(?!<h2>)[^])*action="\/do\/test-task"[^]*<h2>Replace the background/,
   );
 });
 

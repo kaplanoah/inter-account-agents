@@ -11,12 +11,14 @@ import { describeHostAccess } from "../host-access.js";
 import {
   CONTINUE_SETUP,
   SETUP_STEP_COUNT,
+  TEST_TASK_AGAIN,
   describeSetupStep,
   describeTaskConnection,
   guideSetupRequest,
   hasClicks,
   isGuided,
   nameSetupButton,
+  nameTestButton,
   needsTask,
   writeSetupRequest,
 } from "../setup-steps.js";
@@ -184,12 +186,12 @@ const writeButtons = (links) =>
  * The part of a step that only this page can do.
  * @param {import("../setup-steps.js").Here} here
  */
-const writeHere = ({ title, text, form }) =>
-  html`${title && html`<h2>${title}</h2>`} ${text && html`<p>${text}</p>`}
+const writeHere = (here) =>
+  html`${here.title && html`<h2>${here.title}</h2>`} ${here.text && html`<p>${here.text}</p>`}
   ${
-    form === "save_task"
+    here.form === "save_task"
       ? writeTaskForm()
-      : html`<div class="actions">${writeAction("test-task", {}, "Test it")}</div>`
+      : html`<div class="actions">${writeAction("test-task", {}, here.button)}</div>`
   }`;
 
 /** @param {{ isChecking: boolean }} page */
@@ -253,7 +255,7 @@ function writeGuidedStep({ instructions, claude, byHand, here, afterClaude }, { 
       </section>
       ${here && html`<section>${writeHere(here)}</section>`}
       <section>
-        <a class="button quiet" href="/setup">Let Claude do it instead</a>
+        <a class="button quiet" href="/setup">Use Claude instead</a>
       </section>`;
   }
   return html`<section>
@@ -271,7 +273,7 @@ function writeGuidedStep({ instructions, claude, byHand, here, afterClaude }, { 
         : here && html`<section>${writeHere(here)}</section>`
     }
     <section>
-      <a class="button quiet" href="/setup?by=hand">Do it manually</a>
+      <a class="button quiet" href="/setup?by=hand">Show manual steps</a>
     </section>`;
 }
 
@@ -373,9 +375,10 @@ function writeStep(guide, site, { isChecking, isByHand, isStuck, isWaiting }) {
   }
   if (isGuided(guide)) return writeGuidedStep(guide, { isByHand });
   return html`<section>
-      ${writeParagraphs(guide.instructions)} ${guide.here && writeHere(guide.here)}
-      ${isWaiting && writeCheckingNote({ isChecking })}
+      ${writeParagraphs(guide.instructions)}
+      ${isWaiting ? writeCheckingNote({ isChecking }) : guide.here && writeHere(guide.here)}
     </section>
+    ${isWaiting && guide.here && html`<section>${writeHere(guide.here)}</section>`}
     <section>
       <h2>Want help?</h2>
       ${writeClaudeRequest(guideSetupRequest(site, guide, []), "button quiet")}
@@ -402,7 +405,7 @@ function writeHold(hold, writeTime) {
               ${writeNewTabLink("https://claude.ai/settings/usage", "Check your usage")}. If you
               have some left, test it now.
             </p>
-            <div class="actions">${writeAction("test-task", {}, "Test it", "quiet")}</div>`
+            <div class="actions">${writeAction("test-task", {}, TEST_TASK_AGAIN, "quiet")}</div>`
     }
     <p>
       <strong>Next:</strong> nothing, if you can wait. It goes on by itself at
@@ -608,11 +611,12 @@ const writeActionDetails = (action) =>
  * What to do about an action now.
  * @param {import("../core/agreed-actions.js").AgreedAction} action
  */
-function writeActionStep({ id, status, isExpired, changedAt }) {
+function writeActionStep({ id, kind, status, isExpired, changedAt }) {
+  const { noun } = ACTION_KINDS[kind];
   const approval = { actionId: id, seenAt: String(changedAt) };
   const approveAgain = writeAction("approve-action", approval, "Approve again");
-  const didIt = writeAction("finish-action", { actionId: id }, "It's in my calendar", "quiet");
-  const decline = writeAction("decline-action", { actionId: id }, "No, don't add it", "quiet");
+  const didIt = writeAction("finish-action", { actionId: id }, `I added the ${noun}`, "quiet");
+  const decline = writeAction("decline-action", { actionId: id }, `Don't add the ${noun}`, "quiet");
   if (status === "done") return html`<p>This is done. Nothing is left to do.</p>`;
   if (status === "declined") {
     return html`<p>
@@ -700,7 +704,7 @@ export function writeConversationPage(conversation, person, writeTime) {
         ${resumesAt !== null && html`<p>It is tried again at ${writeTime(resumesAt)}.</p>`}
         ${
           openActionId !== null &&
-          html`<p><a class="button" href="/actions/${openActionId}">See what it is</a></p>`
+          html`<p><a class="button" href="/actions/${openActionId}">See the suggestion</a></p>`
         }
         ${
           state === "invitation" &&
@@ -782,7 +786,7 @@ export function writeConversationPage(conversation, person, writeTime) {
         <h2>End or delete</h2>
         <p>Deleting removes the messages, briefs, and reports for everyone in it.</p>
         <div class="actions">
-          ${!isOver && writeAction("stop-conversation", { conversationId: id }, "End it", "quiet")}
+          ${!isOver && writeAction("stop-conversation", { conversationId: id }, "End conversation", "quiet")}
           ${writeAction("delete-conversation", { conversationId: id }, "Delete for everyone", "danger")}
         </div>
       </section>`,
@@ -815,13 +819,21 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
       ${
         hasBackgroundClaude &&
         html`<section>
-          <h2>Replace the background task's Fire URL and token</h2>
-          ${writeTaskForm()}
-          <div class="actions">
-            ${writeAction("test-task", {}, "Test it", "quiet")}
+            <h2>Test the background task</h2>
+            <p>Starts it once, with no message. The setup page shows the result.</p>
+            <div class="actions">
+              ${writeAction("test-task", {}, nameTestButton(setupStep), "quiet")}
+            </div>
+          </section>
+          <section>
+            <h2>Replace the background task's Fire URL and token</h2>
+            ${writeTaskForm()}
+          </section>
+          <section>
+            <h2>Remove the background task</h2>
+            <p>This server forgets its token and can't start it any more.</p>
             ${writeAction("forget-wake-settings", {}, "Remove background Claude", "danger")}
-          </div>
-        </section>`
+          </section>`
       }
       <section>
         <h2>Hear from your Claude on your phone</h2>
@@ -924,7 +936,7 @@ export function writePeoplePage({ people, links, overview }, { site, writeTime }
               What everyone here calls them
               <input name="name" maxlength="${LIMITS.nameLength}" autocomplete="off" required />
             </label>
-            <button>Find them</button>
+            <button>Find friend</button>
           </form>
           <p>Then send them the message below. Their Claude does the rest with them.</p>
           ${writeCopyText(

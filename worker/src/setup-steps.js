@@ -15,7 +15,7 @@ import { writeSessionLink } from "./session-link.js";
  * @typedef {{ about: string[], text: string, link: Link }} ClaudeRequest
  * @typedef {{ steps: string[], links: Link[] }} ByHand
  * @typedef {{ steps: string[], link: Link, help: string[], copy: { label: string, text: string }[] }} Clicks
- * @typedef {{ title?: string, text?: string, form: "save_task" | "test_task" }} Here
+ * @typedef {{ title?: string, text?: string, form: "save_task" } | { title?: string, text?: string, form: "test_task", button: string }} Here
  * @typedef {{ title: string, text: string, link: Link }} AfterClaude
  * @typedef {{ number: number, title: string, ask?: string, instructions: string[], clicks?: Clicks, claude?: ClaudeRequest, byHand?: ByHand, here?: Here, afterClaude?: AfterClaude }} StepGuide
  * @typedef {StepGuide & { claude: ClaudeRequest, byHand: ByHand }} GuidedStep
@@ -35,6 +35,15 @@ export function nameSetupButton(step) {
   if (step === "done") return "See setup";
   return step === "connect_chat" ? "Set up" : CONTINUE_SETUP;
 }
+
+const TEST_TASK = "Test background task";
+export const TEST_TASK_AGAIN = `${TEST_TASK} again`;
+
+/**
+ * What a button that tests the background task says.
+ * @param {SetupStep} step
+ */
+export const nameTestButton = (step) => (step === "test_task" ? TEST_TASK : TEST_TASK_AGAIN);
 
 const FIRST_GUIDED_STEP = 2;
 
@@ -257,8 +266,10 @@ const STEPS = {
   test_task: () => ({
     number: 5,
     title: "Test the background task",
-    instructions: ["Select Test it on the setup page. It starts the task once, with no message."],
-    here: { form: "test_task" },
+    instructions: [
+      `Select ${TEST_TASK} on the setup page. It starts the task once, with no message.`,
+    ],
+    here: { form: "test_task", button: TEST_TASK },
   }),
   wait_for_test: () => ({
     number: 5,
@@ -267,15 +278,21 @@ const STEPS = {
       "Claude is starting your task. This usually takes a minute or two.",
       "The setup page shows the result by itself. After five minutes without an answer, it says what to look at.",
     ],
+    here: {
+      title: "Fixed something?",
+      text: "Start a new test now, without waiting. It takes the place of this one.",
+      form: "test_task",
+      button: TEST_TASK_AGAIN,
+    },
   }),
   retry_test: () => ({
     number: 5,
     title: "Test the background task again",
     instructions: [
       "Claude was busy or couldn't be reached, so the task didn't start. Nothing is wrong with your setup.",
-      "Wait a few minutes, then select Test it on the setup page. If it keeps happening, check whether you've reached your Claude plan's limit.",
+      `Wait a few minutes, then select ${TEST_TASK_AGAIN} on the setup page. If it keeps happening, check whether you've reached your Claude plan's limit.`,
     ],
-    here: { form: "test_task" },
+    here: { form: "test_task", button: TEST_TASK_AGAIN },
   }),
   fix_token: () => ({
     number: 4,
@@ -303,7 +320,7 @@ const STEPS = {
       steps: [
         "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**.",
         ...ADD_CONNECTOR_STEPS,
-        "On the setup page, select **Test it**.",
+        `On the setup page, select **${TEST_TASK_AGAIN}**.`,
       ],
       link: TASKS_LINK,
       help: [
@@ -313,7 +330,7 @@ const STEPS = {
       ],
       copy: [],
     },
-    here: { title: "When it's fixed, test it again", form: "test_task" },
+    here: { title: "When it's fixed, test it again", form: "test_task", button: TEST_TASK_AGAIN },
   }),
   fix_guard: (site) => ({
     number: 5,
@@ -326,14 +343,14 @@ const STEPS = {
     aboutClaude: [
       "Claude makes a new environment for you, and says how to choose it for the task. Keep this page open, to test it again.",
     ],
-    here: { title: "When it's locked, test it again", form: "test_task" },
+    here: { title: "When it's locked, test it again", form: "test_task", button: TEST_TASK_AGAIN },
     byHand: {
       steps: [
         ...ENVIRONMENT_STEPS,
         "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**. Open the menu next to its name, and select **Edit**.",
         "For **Cloud environment**, choose the one you just made. If you don't see it, look under **Advanced settings**, then **General**.",
         "Select **Save changes**.",
-        "On the setup page, select **Test it**.",
+        `On the setup page, select **${TEST_TASK_AGAIN}**.`,
       ],
       links: [linkToSetupScript(site), CLAUDE_CODE_LINK, TASKS_LINK],
     },

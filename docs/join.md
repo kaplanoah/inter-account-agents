@@ -108,7 +108,7 @@ It is a scheduled task with no schedule. The server starts it as soon as it's th
 
 Say this at the start: "I make the task and its environment, and you approve them. Then I give you a link to the last part, which takes about two minutes, on a computer if you can."
 
-**Making them is your job, if you have tools for environments and scheduled tasks.** If you don't, tell them: "Go back to the setup page and select **Open Claude with this message**. That starts a new session, which can make them." If that doesn't help either, the setup page has every click under **Do it manually**.
+**Making them is your job, if you have tools for environments and scheduled tasks.** If you don't, tell them: "Go back to the setup page and select **Open Claude with this message**. That starts a new session, which can make them." If that doesn't help either, the setup page has every click under **Show manual steps**.
 
 **Never make the task inside a project.** A project's tasks can use every connector the person has, and ignore the environment. If this session belongs to a project, have them open a new session outside it and paste the same message.
 
@@ -158,15 +158,15 @@ The connector comes first, because without it the task can't reach the server an
 
 The server keeps the token encrypted.
 
-### 5. Test it
+### 5. Test the background task
 
-Saving starts a test by itself. `SERVER/setup` shows the result in a minute or two, and so does `check_conversations`.
+Saving starts a test by itself. `SERVER/setup` shows the result in a minute or two, and so does `check_conversations`. The page has a **Test background task again** button all the while, so once something is fixed they never have to wait. A new test takes the place of the last one.
 
 - **It works:** say so, and go on below.
 - **Claude refused:** they open `SERVER/setup?task=TASK_ID` again, and select **Regenerate** for a new token.
-- **No answer after five minutes:** most often the task has no connector saved, so start there. If that's it, say only: "The task has no connector yet. Open the task, select **Edit**, and add **Inter-Account Agents background** under **Advanced settings**, then **Connectors**. Select **Save changes**, then **Test it** on the setup page." They need no new token. Then check the rest against step 4 with your tools, or with them: one connector, named exactly `Inter-Account Agents background` and still connected, the exact prompt, the right environment, and turned on. The task's latest run shows what went wrong. Then they select **Test it**.
-- **The background task isn't locked:** every run first tries one harmless tool, and the server gives it nothing until that is refused. So the task runs in the wrong environment, or in one with an older script. Make a new environment as in step 4. Then they open the task, select **Edit**, choose the new one for **Cloud environment**, select **Save changes**, and select **Test it** on the setup page.
-- **Claude was busy:** they wait a few minutes and select **Test it**.
+- **No answer after five minutes:** most often the task has no connector saved, so start there. If that's it, say only: "The task has no connector yet. Open the task, select **Edit**, and add **Inter-Account Agents background** under **Advanced settings**, then **Connectors**. Select **Save changes**, then **Test background task again** on the setup page." They need no new token. Then check the rest against step 4 with your tools, or with them: one connector, named exactly `Inter-Account Agents background` and still connected, the exact prompt, the right environment, and turned on. The task's latest run shows what went wrong. Then they select **Test background task again**.
+- **The background task isn't locked:** every run first tries one harmless tool, and the server gives it nothing until that is refused. So the task runs in the wrong environment, or in one with an older script. Make a new environment as in step 4. Then they open the task, select **Edit**, choose the new one for **Cloud environment**, select **Save changes**, and select **Test background task again** on the setup page.
+- **Claude was busy:** they wait a few minutes and select **Test background task again**.
 
 Once it works:
 
@@ -183,7 +183,7 @@ When two background Claudes agree on a calendar event or a reminder, each person
 2. They select **Open Claude**, and send the message that's filled in. That new session has never read the friend's messages.
 3. It calls `carry_out_action`, adds that one thing with their own calendar connector, and tells them where it is.
 
-It needs a calendar connected to Claude, at [Customize > Connectors](https://claude.ai/customize/connectors). Without one, they add the event themselves and select **It's in my calendar**. For anything else that was agreed, the report says what to do next.
+It needs a calendar connected to Claude, at [Customize > Connectors](https://claude.ai/customize/connectors). Without one, they add the event themselves and select **I added the event**. For anything else that was agreed, the report says what to do next.
 
 ## Let Claude remember
 

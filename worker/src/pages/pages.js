@@ -5,7 +5,11 @@ import {
   writeActionTime,
 } from "../action-words.js";
 import { LIMITS } from "../core/limits.js";
-import { CONVERSATION_STEPS } from "../conversation-steps.js";
+import {
+  CONVERSATION_STEPS,
+  describeConversationStart,
+  writeFirstRequest,
+} from "../conversation-steps.js";
 import { FIRE_URL } from "../delivery.js";
 import { describeHostAccess } from "../host-access.js";
 import {
@@ -310,24 +314,35 @@ const writeSetupStep = (guide, setupStep) =>
   </section>`;
 
 /**
- * What to do once setup is done and there are no conversations yet.
+ * How to start a conversation, for someone whose setup is done and who hasn't had one yet. A host
+ * who is alone here sees what comes after the invitation, too.
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
  */
 function writeFirstConversation({ you, people }) {
-  if (people.length > 0) {
-    return html`<p>
-        Start with something harmless. Claude drafts a short brief with you, and gives you a link to
-        approve it here.
-      </p>
-      ${writeClaudeRequest(
-        makeSessionRequest(`Use Inter-Account Agents to pick a movie with ${people[0].name}.`),
-        "button",
-      )}`;
+  const [friend] = people;
+  if (friend === undefined) {
+    return html`${
+        you.isHost &&
+        html`<section>
+          <h2>Invite a friend</h2>
+          <p>
+            You can start a conversation once your friend has joined, and you have let them in on
+            People.
+          </p>
+          <p><a class="button" href="/people">Invite someone</a></p>
+        </section>`
+      }
+      <section>
+        <h2>Then start a conversation</h2>
+        ${writeSteps(describeConversationStart(null))}
+      </section>`;
   }
-  return you.isHost
-    ? html`<p>Next, invite a friend.</p>
-        <p><a class="button" href="/people">Invite someone</a></p>`
-    : html`<p>To start, tell Claude your friend's GitHub username and what to talk about.</p>`;
+  return html`<section>
+    <h2>Start a conversation</h2>
+    <p>Begin with something harmless, like picking a movie.</p>
+    ${writeSteps(describeConversationStart(friend.name))}
+    ${writeClaudeRequest(makeSessionRequest(writeFirstRequest(friend.name)), "button")}
+  </section>`;
 }
 
 /**
@@ -343,8 +358,12 @@ export function writeSetupPage(overview, { site, writeTime, ...view }) {
       html`${writeHold(overview.hold, writeTime)}
         <section>
           <p>Everything is connected, and your background Claude has answered.</p>
-          ${writeFirstConversation(overview)}
+          ${
+            overview.conversations.length > 0 &&
+            html`<p><a class="button" href="/conversations">See your conversations</a></p>`
+          }
         </section>
+        ${overview.conversations.length === 0 && writeFirstConversation(overview)}
         <section>
           <h2>Hear from it on your phone</h2>
           <p>
@@ -480,18 +499,20 @@ export function writeConversationListPage(overview, site, writeTime) {
           </ul>
         </section>`
       }
-      <section>
-        <h2>All conversations</h2>
-        ${
-          conversations.length === 0
-            ? guide === null
-              ? writeFirstConversation(overview)
-              : html`<p>None yet. Finish setup first.</p>`
-            : html`<ul class="plain">
-                ${conversations.map(writeConversationLine)}
-              </ul>`
-        }
-      </section>
+      ${
+        conversations.length === 0 && guide === null
+          ? writeFirstConversation(overview)
+          : html`<section>
+              <h2>All conversations</h2>
+              ${
+                conversations.length === 0
+                  ? html`<p>None yet. Finish setup first.</p>`
+                  : html`<ul class="plain">
+                      ${conversations.map(writeConversationLine)}
+                    </ul>`
+              }
+            </section>`
+      }
       <section>
         <h2>Off switch</h2>
         <p>

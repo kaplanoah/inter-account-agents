@@ -102,3 +102,23 @@ export const CONVERSATION_STEPS = {
       "It is going on by itself. Your account owner can leave it, step in with send_message, or end it with stop_conversation.",
   },
 };
+
+/**
+ * What someone says to Claude to start their first conversation.
+ * @param {string} friendName
+ */
+export const writeFirstRequest = (friendName) =>
+  `Use Inter-Account Agents to pick a movie with ${friendName}.`;
+
+/**
+ * How a conversation starts, for someone who has never had one.
+ * @param {string | null} friendName Null when nobody they could talk with has joined yet.
+ */
+export const describeConversationStart = (friendName) => [
+  friendName === null
+    ? `In a Claude chat with the **Inter-Account Agents** connector on, say what to talk about, and with whom. For example: "${writeFirstRequest("Sam")}"`
+    : "Select **Open Claude with this message** below, and send the message.",
+  "Claude writes a short brief with you: the goal, and what it may share and agree to. Open the link Claude gives you, and approve the brief on this website.",
+  'Tell your friend to say "Check Inter-Account Agents" to their Claude, because this server can\'t notify them. They approve a brief of their own.',
+  "The two Claudes then talk by themselves. Yours notifies you when it's done or has a question. Every message is under Conversations.",
+];

@@ -594,6 +594,32 @@ test("the test in Settings has a place of its own, away from the empty fields", 
   );
 });
 
+test("someone who has just finished setup reads how to start a conversation", async () => {
+  const { browse, server, ada, join } = createTestWebsite();
+  const readBoth = async (/** @type {typeof ada} */ browser) =>
+    Promise.all(
+      ["/setup", "/conversations"].map(async (path) => (await browse(browser, path)).text()),
+    );
+  finishSetup(server, ada.personId);
+  for (const page of await readBoth(ada)) {
+    assert.match(page, /once your friend has joined[^]*Invite someone/);
+    assert.match(
+      page,
+      /<h2>Then start a conversation<\/h2>[^]*approve the brief[^]*Tell your friend/,
+    );
+  }
+  const sam = join("Sam", "github:2");
+  finishSetup(server, sam.personId);
+  for (const page of [...(await readBoth(ada)), ...(await readBoth(sam))]) {
+    assert.match(page, /<h2>Start a conversation<\/h2>[^]*approve the brief[^]*Tell your friend/);
+    assert.match(page, /pick a movie with (Ada|Sam)\./);
+  }
+  server.openConversation(ada.personId, sam.personId);
+  const [setup] = await readBoth(ada);
+  assert.match(setup, /href="\/conversations"\s*>See your conversations/);
+  assert.doesNotMatch(setup, /Start a conversation/);
+});
+
 test("a Claude that made the task hears which link to give", () => {
   const server = createTestServer();
   connectBoth(server, server.ada);

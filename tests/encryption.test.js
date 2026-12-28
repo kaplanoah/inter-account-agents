@@ -15,7 +15,8 @@ const place = ["conversation", "text", "ada"];
 test("encrypted text opens only with its key, in its place, and unchanged", () => {
   const stored = encryptText("Caf\u00e9 at 7? \u{1F355}", key, place);
   assert.ok(isEncrypted(stored));
-  assert.doesNotMatch(stored, /Caf/);
+  // Random letters spell a short word now and then, but never hold an accent or a space.
+  assert.doesNotMatch(stored, /Caf\u00e9| at 7/);
   assert.equal(decryptText(stored, key, place), "Caf\u00e9 at 7? \u{1F355}");
   assert.equal(decryptText(stored, randomBytes(32), place), null);
   assert.equal(decryptText(stored, key, ["conversation", "text", "sam"]), null);

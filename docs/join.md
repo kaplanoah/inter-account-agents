@@ -72,7 +72,7 @@ First say that there are two connectors, and what each one does, in these words.
 >
 > **External Agent Communication**
 >
-> - **Starts when** a message arrives, or you've both approved a brief. The server wakes Claude, even if you're away.
+> - **Starts when** a message arrives, or you've both approved a brief. The server wakes Claude by itself.
 > - **Claude can** talk with someone else's Claude on its own, within your brief, and send you a report or a question.
 > - **Claude sees** only that one conversation and your brief. For safety, it can't open your chats or files.
 >

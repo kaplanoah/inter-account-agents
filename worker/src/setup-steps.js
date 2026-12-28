@@ -248,7 +248,7 @@ export const CONNECTORS_INTRODUCTION = {
     facts: [
       {
         label: "Starts when",
-        text: "a message arrives, or you've both approved a brief. The server wakes Claude, even if you're away.",
+        text: "a message arrives, or you've both approved a brief. The server wakes Claude by itself.",
       },
       {
         label: "Claude can",

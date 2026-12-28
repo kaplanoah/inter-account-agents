@@ -763,7 +763,7 @@ test("the finished setup page is the same two steps for everyone", async () => {
   const page = await read(ada);
   assert.equal(await read(sam), page);
   const start =
-    /Tell Claude:<\/strong> "Use Human-prompted messaging to work with \[name\]'s Claude on \.\.\."[^]*Approve the brief<[^]*ask \[name\] to approve theirs/;
+    /Tell Claude<\/strong> what to work on, such as "Work with \[name\] on \.\.\."[^]*Approve the brief<[^]*ask \[name\] to approve theirs[^]*but if not, try "Use Human-prompted messaging to work with \[name\]'s Claude on/;
   assert.match(page, start);
   assert.doesNotMatch(page, /Invite|phone|See your conversations/);
   assert.match(await read(ada, "/conversations"), start);

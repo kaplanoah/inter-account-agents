@@ -107,6 +107,9 @@ export const CONVERSATION_STEPS = {
 
 /** How a conversation starts, for someone who has never had one. */
 export const CONVERSATION_START_STEPS = [
-  `**Tell Claude:** "Use ${CHAT_CONNECTOR} to work with [name]'s Claude on ..."`,
+  '**Tell Claude** what to work on, such as "Work with [name] on ..."',
   "**Approve the brief** at the link Claude gives you, and ask [name] to approve theirs.",
 ];
+
+/** What to say when Claude doesn't think of this server. */
+export const CONVERSATION_START_HELP = `Claude should automatically detect who you want to collaborate with just from natural language, but if not, try "Use ${CHAT_CONNECTOR} to work with [name]'s Claude on ..."`;

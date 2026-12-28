@@ -7,7 +7,11 @@ import {
 } from "../action-words.js";
 import { BACKGROUND_CONNECTOR, CHAT_CONNECTOR } from "../connector-names.js";
 import { LIMITS } from "../core/limits.js";
-import { CONVERSATION_STEPS, CONVERSATION_START_STEPS } from "../conversation-steps.js";
+import {
+  CONVERSATION_STEPS,
+  CONVERSATION_START_HELP,
+  CONVERSATION_START_STEPS,
+} from "../conversation-steps.js";
 import { FIRE_URL } from "../delivery.js";
 import { describeHostAccess } from "../host-access.js";
 import {
@@ -354,6 +358,10 @@ const writeSetupStep = (guide, setupStep) =>
     <p><a class="button" href="/setup">${nameSetupButton(setupStep)}</a></p>
   </section>`;
 
+/** How to start a conversation, the same for everyone. */
+const CONVERSATION_START = html`${writeSteps(CONVERSATION_START_STEPS)}
+  <p class="muted">${CONVERSATION_START_HELP}</p>`;
+
 /**
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
  * @param {{ site: Site, writeTime: WriteTime } & SetupView} page
@@ -375,7 +383,7 @@ export function writeSetupPage(overview, { site, writeTime, ...view }) {
       "You're set up",
       html`${writeHold(overview.hold, writeTime)}
         <section>
-          ${writeSteps(CONVERSATION_START_STEPS)} ${CONNECTORS_LINK}
+          ${CONVERSATION_START} ${CONNECTORS_LINK}
           ${
             overview.conversations.length > 0 &&
             html`<p><a class="button quiet" href="/conversations">See your conversations</a></p>`
@@ -517,7 +525,7 @@ export function writeConversationListPage(overview, site, writeTime) {
         conversations.length === 0 && guide === null
           ? html`<section>
               <h2>Start a conversation</h2>
-              ${writeSteps(CONVERSATION_START_STEPS)}
+              ${CONVERSATION_START}
             </section>`
           : html`<section>
               <h2>All conversations</h2>

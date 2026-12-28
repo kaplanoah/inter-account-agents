@@ -319,6 +319,8 @@ test("two people approve briefs and pass messages by hand", async () => {
     text: "Still there?",
   });
   assert.equal(refused.refused, "conversation_over");
+  // Ada's side ends too, so that no background Claude is started later to report on it.
+  await adaClaude.call("stop_conversation", { conversation_id: conversationId });
 });
 
 test("each conversation has a key outside the database, which goes when it is deleted", async () => {
@@ -595,6 +597,21 @@ test("a Claude in a chat says where the messages it can't see are", async () => 
   const seen = await samClaude.call("read_conversation", { conversation_id: id });
   assert.match(seen.earlier_messages, new RegExp(`/conversations/${id}, with "Show earlier`));
   await adaClaude.call("stop_conversation", { conversation_id: id });
+});
+
+test("starting setup again cuts off the old Claudes, and leads back through joining", async () => {
+  const samClaude = await connectClaude(worker.send, CHAT, tokens.samChat);
+  const started = await sam.submit("/do/start-setup-again", {});
+  assert.equal(started.headers.get("Location"), "/setup");
+  await assert.rejects(samClaude.call("check_conversations"));
+  assert.match(await (await sam.visit("/setup")).text(), /Before you join, Sam/);
+  await sam.submit("/do/accept-privacy", { returnTo: "/setup" });
+  assert.match(await (await sam.visit("/setup")).text(), /Connect your Claude/);
+  const { tokens: issued } = await sam.authorize(CHAT);
+  assert.ok(issued);
+  tokens.samChat = issued.access_token;
+  const again = await connectClaude(worker.send, CHAT, tokens.samChat);
+  assert.match((await again.call("check_conversations")).setup.step, /^3 of 5/);
 });
 
 test("removing someone cuts off their Claude and their browser at once", async () => {

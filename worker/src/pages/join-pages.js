@@ -90,7 +90,10 @@ export const writeJoinLinkProblemPage = (hostName) =>
     ? writePage(
         "This link no longer works",
         html`<section>
-          <p>It works once, and only for a few days.</p>
+          <p>
+            It works once, and only for a few days. If you haven't used it, tell your friend,
+            because someone else may have.
+          </p>
           <p>
             <strong>Next:</strong> ask your friend for a new one. If you have asked to join already,
             see how it's going.
@@ -145,7 +148,7 @@ export const writeJoinRequests = (requests, { maxNameLength, writeTime }) =>
     <h2>Waiting for your yes</h2>
     <p>
       Say yes only if your friend told you this username, in a chat where you know it's them. Anyone
-      who got hold of the link could have asked.
+      who got hold of the link could have asked. If your friend says the link didn't work, decline.
     </p>
     <ul class="plain">
       ${requests.map(
@@ -162,7 +165,9 @@ export const writeJoinRequests = (requests, { maxNameLength, writeTime }) =>
               </label>
               <button>Let @${username} in</button>
             </form>
-            ${writeAction("decline-join-request", { requestId: id }, "Decline", "quiet")}
+            <div class="actions">
+              ${writeAction("decline-join-request", { requestId: id }, "Decline", "quiet")}
+            </div>
           </li>`,
       )}
     </ul>

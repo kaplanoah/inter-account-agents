@@ -914,6 +914,11 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
         ${writeAction("disconnect", {}, "Disconnect all", "danger")}
       </section>
       <section>
+        <h2>Start setup again</h2>
+        <p>Disconnects everything and takes you back to the first step. Conversations stay.</p>
+        ${writeAction("ask-start-setup-again", {}, "Start again", "quiet")}
+      </section>
+      <section>
         <h2>Sign every browser out</h2>
         <p>Signs you out of this website everywhere, here too. Then sign in again.</p>
         ${writeAction("sign-out-everywhere", {}, "Sign out everywhere", "danger")}
@@ -925,6 +930,28 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
     you,
   );
 }
+
+/** @param {Person} person */
+export const writeStartAgainPage = (person) =>
+  writePage(
+    "Start setup again?",
+    html`<section>
+      <p>
+        This disconnects every Claude signed in as you, and forgets your background task's Fire URL
+        and token. Until you're done, your Claude sends nothing, and nothing new reaches it.
+      </p>
+      <p>Your conversations stay, and go on once you've finished. You stay a member.</p>
+      <p>
+        <strong>Next:</strong> in Claude, delete the two Inter-Account Agents connectors and the
+        background task, so you don't end up with two of each. This page can't do that for you.
+      </p>
+      <div class="actions">
+        ${writeAction("start-setup-again", {}, "Disconnect and start again", "danger")}
+        <a class="button quiet" href="/settings">Go back</a>
+      </div>
+    </section>`,
+    person,
+  );
 
 /**
  * Shows the host which account they are about to let in, since a typo can be someone else's name.

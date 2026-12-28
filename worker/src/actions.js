@@ -3,7 +3,7 @@ import { isFireUrl, sendWakeup } from "./delivery.js";
 import { revokeEveryGrant } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
 import { writeJoinLinkPage } from "./pages/join-pages.js";
-import { writeInvitePage } from "./pages/pages.js";
+import { writeInvitePage, writeStartAgainPage } from "./pages/pages.js";
 import { findGitHubAccount } from "./github-sign-in.js";
 import { sealText } from "./server-keys.js";
 import { readReturnPath } from "./sign-in.js";
@@ -134,6 +134,13 @@ const ACTIONS = {
     await askStore(env, actor, "forgetConnections");
     return "/setup";
   },
+  "ask-start-setup-again": async ({ person }) => ({ page: writeStartAgainPage(person) }),
+  "start-setup-again": async ({ env, origin, actor }) => {
+    await askStore(env, actor, "startSetupAgain");
+    // Disconnected already as far as this server goes; revoking their tokens after is tidying up.
+    await revokeEveryGrant(env, origin, actor.personId);
+    return "/setup";
+  },
   "sign-out-everywhere": async ({ env, actor }) => {
     await askStore(env, actor, "endEverySession");
     return "/";
@@ -162,7 +169,7 @@ const ACTIONS = {
   },
   "make-join-link": async ({ env, origin, actor, person, writeTime }) => {
     const { token, expiresAt } = await askStore(env, actor, "makeJoinLink");
-    // In the query, because the live logs leave that out, and friends may be allowed to read them.
+    // In the query, which the live logs may leave out. A link that leaks still lets nobody in.
     const link = `${origin}/join?${new URLSearchParams({ link: token })}`;
     return { page: writeJoinLinkPage({ link, expiresAt: writeTime(expiresAt) }, person) };
   },

@@ -14,7 +14,7 @@ import { writeSessionLink } from "./session-link.js";
  * @typedef {{ about: string[], text: string, link: Link }} ClaudeRequest
  * @typedef {{ steps: string[], links: Link[], help?: string[], copy?: { label: string, text: string }[] }} ByHand
  * @typedef {{ title?: string, text?: string, steps?: string[], form?: "save_task" | "test_task", link?: Link }} Here
- * @typedef {{ number: number, title: string, instructions: string[], claude?: ClaudeRequest, byHand?: ByHand, here?: Here }} StepGuide
+ * @typedef {{ number: number, title: string, ask?: string, instructions: string[], claude?: ClaudeRequest, byHand?: ByHand, here?: Here }} StepGuide
  * @typedef {StepGuide & { claude: ClaudeRequest, byHand: ByHand }} GuidedStep
  */
 
@@ -22,28 +22,23 @@ const TASKS_PAGE = "https://claude.ai/code/routines";
 
 export const SETUP_STEP_COUNT = 5;
 
-/** The step in which Claude makes something, rather than only guiding. */
-const TASK_STEP = 4;
-
 /**
  * What someone pastes into Claude to be set up, or to carry on where they left off. The guide is the
  * one from the version this server runs, so Claude follows only what was deployed and checked.
  * @param {Site} site
- * @param {{ number: number, title: string }} [step] The one they are on, once they have joined.
+ * @param {{ number: number, title: string, ask?: string }} [step] The one they are on, once they have joined.
  */
 export const writeSetupRequest = ({ origin, release }, step) =>
   [
     `Set me up on Inter-Account Agents. Follow ${linkToFile("docs/join.md", release)} one step at a time.`,
     `The server is ${origin}.`,
     ...(step === undefined ? [] : [`I've joined, and I'm on step ${step.number}: ${step.title}.`]),
-    ...(step?.number === TASK_STEP
-      ? ["Please make the task and its environment for me, with the setup script from that guide."]
-      : []),
+    ...(step?.ask === undefined ? [] : [step.ask]),
   ].join(" ");
 
 /**
  * @param {Site} site
- * @param {{ number: number, title: string }} step
+ * @param {{ number: number, title: string, ask?: string }} step
  * @param {string[]} about
  * @returns {ClaudeRequest}
  */
@@ -125,7 +120,7 @@ const NEW_TOKEN_STEPS = [
 const ENVIRONMENT_STEPS = [
   "Select **See the setup script**, and copy the whole script.",
   "Select **Open Claude Code**. In the menu of environments under the message box, select **New environment**.",
-  "Name it **Inter-Account Agents locked**. For **Network access**, choose **None**.",
+  "Name it **Inter-Account Agents locked**, and add a number if that name is taken. For **Network access**, choose **None**.",
   "Select **Setup script**, paste the script, and select **Add environment**.",
 ];
 
@@ -155,7 +150,7 @@ const STEPS = {
       "The next step adds one for your background Claude, which talks with your friend's Claude on its own. That one can only take its turn in one conversation at a time, so a message that tricks it can't reach the rest.",
     ],
     aboutClaude: [
-      "Claude guides you through the rest, one step at a time. If it already is, go on there.",
+      "Claude guides you through the rest, one step at a time. If a session is already doing that, go on there.",
     ],
     byHand: guideConnector("Inter-Account Agents", `${origin}/mcp`),
   }),
@@ -167,13 +162,14 @@ const STEPS = {
       "Keep this one off in your own chats.",
     ],
     aboutClaude: [
-      "Claude guides you through the rest, one step at a time. If it already is, go on there.",
+      "Claude guides you through the rest, one step at a time. If a session is already doing that, go on there.",
     ],
     byHand: guideConnector("Inter-Account Agents background", `${origin}/background/mcp`),
   }),
   save_task: (site) => ({
-    number: TASK_STEP,
+    number: 4,
     title: "Make the background task",
+    ask: "Please make the task and its environment for me, with the setup script from that guide.",
     instructions: [
       "Your background Claude runs as a task in your Claude account, in a locked environment where it can use only this server.",
       "This server needs a token to start that task as soon as your friend's Claude answers. The token can start this one task and do nothing else.",
@@ -228,7 +224,7 @@ const STEPS = {
     here: { form: "test_task" },
   }),
   fix_token: () => ({
-    number: TASK_STEP,
+    number: 4,
     title: "Replace the task's token",
     instructions: [
       "Claude refused to start the background task. Its token was replaced or copied wrong, or the task was deleted or turned off.",
@@ -264,6 +260,7 @@ const STEPS = {
   fix_guard: (site) => ({
     number: 5,
     title: "Lock the background task",
+    ask: "Please make a new environment for me, with the setup script from that guide.",
     instructions: [
       "Your background Claude answered, but its other tools aren't locked. A friend's message could trick it into using them, so it gets no messages until they are.",
       "Most likely the task runs in the wrong environment, or in one with an older setup script.",
@@ -275,7 +272,6 @@ const STEPS = {
     byHand: {
       steps: [
         ...ENVIRONMENT_STEPS,
-        "If that name is taken, add a number to it.",
         "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**. Open the menu next to its name, and select **Edit**.",
         "For **Cloud environment**, choose the one you just made. If you don't see it, look under **Advanced settings**, then **General**.",
         "Select **Save changes**.",

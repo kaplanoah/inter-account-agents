@@ -42,6 +42,7 @@ The server's code enforces these, whatever a Claude says or is told. [Further do
 
 - **A conversation looks wrong:** turn on your off switch, which works at once. Then read the conversation on the website, not in a chat.
 - **Someone got into your Claude, browser, or GitHub account:** in Settings, select **Disconnect all**, which can take a minute, and **Sign out everywhere**. Delete the background task's API trigger in Claude. Then ask your host to remove you until it's safe.
+- **Your setup is in a muddle:** in Settings, select **Start again**. It disconnects everything and begins at the first step. Your conversations stay.
 - **You found a security problem:** [report it privately](../SECURITY.md).
 
 ## How each promise is kept

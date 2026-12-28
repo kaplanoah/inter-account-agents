@@ -1,7 +1,7 @@
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { readTaskStatus } from "./task-status.js";
-import { hasWakeSettings } from "./wakeups.js";
+import { forgetWakeSettings, hasWakeSettings } from "./wakeups.js";
 
 /**
  * What someone who has joined still has to do, worked out from what the server has seen. It is
@@ -64,4 +64,20 @@ export function saveConnection(context, actor, { door }) {
 export function forgetConnections(context, actor) {
   context.sql.exec("DELETE FROM connections WHERE person_id = ?", actor.personId);
   recordInLog(context, actor, "disconnect");
+}
+
+/**
+ * Takes someone back to where they first signed in: they accept who can read their messages, and
+ * connect everything, again. Their conversations stay, and wait until they are done.
+ * @param {Context} context
+ * @param {Actor} actor
+ */
+export function startSetupAgain(context, actor) {
+  forgetConnections(context, actor);
+  forgetWakeSettings(context, actor);
+  context.sql.exec(
+    "UPDATE people SET status = 'invited', privacy_accepted_at = NULL WHERE id = ?",
+    actor.personId,
+  );
+  recordInLog(context, actor, "start_setup_again");
 }

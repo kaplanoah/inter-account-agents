@@ -232,7 +232,10 @@ test("a stranger without a link that works gets nowhere, and learns nothing", as
     assert.equal(page.status, 404);
     assert.doesNotMatch(await page.text(), /Ada/);
   }
-  assert.match(await (await signIn("/sign-in?link=guess")).text(), /This link no longer works/);
+  assert.match(
+    await (await signIn("/sign-in?link=guess")).text(),
+    /This link no longer works[^]*someone else may have/,
+  );
   assert.equal((await visit("/join")).headers.get("Location"), "/");
   assert.ok(![...cookies.keys()].some((name) => name !== SIGN_IN_COOKIE));
   assert.deepEqual(listRequests(server), []);

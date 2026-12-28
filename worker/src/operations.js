@@ -44,7 +44,7 @@ import {
 } from "./core/people.js";
 import { readLifeDays, setLifeDays } from "./core/retention.js";
 import { RuleError } from "./core/rule-error.js";
-import { findSetupStep, forgetConnections, saveConnection } from "./core/setup.js";
+import { findSetupStep, forgetConnections, saveConnection, startSetupAgain } from "./core/setup.js";
 import { answerTaskTest, failTaskTest, startTaskTest } from "./core/task-tests.js";
 import {
   countEmptyWait,
@@ -121,6 +121,7 @@ const OPERATIONS = {
   setServerPaused: { via: ["page"], run: setServerPaused },
   saveConnection: { via: ["page"], run: saveConnection },
   forgetConnections: { via: ["page"], run: forgetConnections },
+  startSetupAgain: { via: ["page"], run: startSetupAgain },
   saveWakeSettings: { via: ["page"], run: saveWakeSettings },
   forgetWakeSettings: { via: ["page"], run: forgetWakeSettings },
   startTaskTest: { via: ["page"], run: startTaskTest },

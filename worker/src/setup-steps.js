@@ -134,7 +134,7 @@ const TASKS_LINK = { label: "Open my scheduled tasks", href: TASKS_PAGE };
 
 const ADD_CONNECTOR_STEPS = [
   "Select **Edit** in the menu next to the task's name.",
-  `Open **Advanced settings**, then **Connectors**, and add **${BACKGROUND_CONNECTOR}**. It should be the only one.`,
+  `Add **${BACKGROUND_CONNECTOR}** under **Advanced settings**, then **Connectors**. It should be the only one.`,
 ];
 
 /** What the setup page's address has for a task whose id isn't known. */
@@ -168,10 +168,10 @@ export function describeTaskConnection(task) {
         ? "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**."
         : "Select **Open the task**. Claude opens in a new tab.",
       ...ADD_CONNECTOR_STEPS,
-      "Select **+** in the **Trigger** row of the same window, then **API**.",
+      "Select **+** in the **Trigger** row, then **API**.",
       ...(taskId === null ? ["Copy the **Fire URL** into the form on the setup page."] : []),
       "Select **Generate token**, and copy the token. Claude shows it only once. Never paste it into a chat.",
-      "Select **Save changes** before you leave Claude. Without that, the connector isn't saved, and the test gets no answer.",
+      "Select **Save changes** in Claude. It stays gray until you've generated the token.",
       "Paste the token on the setup page, and select **Save**. That starts a test by itself.",
     ],
     link:

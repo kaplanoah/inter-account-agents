@@ -697,7 +697,7 @@ test("the task is saved after its token and before the paste, and a silent task 
     const steps = describeTaskConnection(task).steps.join(" ");
     assert.match(
       steps,
-      /add \*\*Autonomous messaging\*\*[^]*Generate token[^]*Save changes[^]*Paste the token/,
+      /Add \*\*Autonomous messaging\*\*[^]*Generate token[^]*Save changes[^]*Paste the token/,
     );
     assert.doesNotMatch(steps, /Save changes[^]*Generate token/, "it's gray until then");
   }

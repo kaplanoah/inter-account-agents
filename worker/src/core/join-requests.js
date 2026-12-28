@@ -13,7 +13,7 @@ import { createSecret, hashSecret } from "./secrets.js";
  * @typedef {import("./log.js").Actor} Actor
  * @typedef {{ id: string, username: string, requestedAt: number, wasRemoved: boolean }} JoinRequest
  * @typedef {"live" | "gone" | "server_paused"} JoinLinkState
- * @typedef {{ isWaiting: true, statusToken: string } | { isWaiting: false, state: Exclude<JoinLinkState, "live"> }} JoinAnswer
+ * @typedef {{ isWaiting: true, statusToken: string } | { isWaiting: false, state: "no_link" | Exclude<JoinLinkState, "live"> }} JoinAnswer
  */
 
 /**
@@ -91,16 +91,15 @@ export function readJoinLink(context, token) {
 }
 
 /**
- * Turns a link into a request, for someone GitHub has just named. It runs as one transaction, so a
- * link opened twice at once makes one request.
+ * Turns a link into a request, for someone GitHub has just named. Someone who asked before keeps
+ * their request, needs no link to see it again, and leaves theirs good for someone else. It runs as
+ * one transaction, so a link opened twice at once makes one request.
  * @param {Context} context
- * @param {{ token: string, signInId: string, username: string }} input
+ * @param {{ token: string | null, signInId: string, username: string }} input
  * @returns {JoinAnswer}
  */
 export function askToJoin(context, { token, signInId, username }) {
   const { sql, now } = context;
-  const state = readJoinLink(context, token);
-  if (state !== "live") return { isWaiting: false, state };
   const statusToken = createSecret();
   const waiting = sql
     .exec(
@@ -112,8 +111,10 @@ export function askToJoin(context, { token, signInId, username }) {
       now - LIMITS.joinRequestMs,
     )
     .toArray();
-  // Someone who asked before keeps their request, and the link stays good for someone else.
   if (waiting.length > 0) return { isWaiting: true, statusToken };
+  if (token === null) return { isWaiting: false, state: "no_link" };
+  const state = readJoinLink(context, token);
+  if (state !== "live") return { isWaiting: false, state };
   sql.exec("DELETE FROM join_links WHERE token_hash = ?", hashSecret(token));
   sql.exec(
     `INSERT OR REPLACE INTO join_requests

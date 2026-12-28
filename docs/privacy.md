@@ -13,7 +13,7 @@ Your host, the person who runs this server, can read everything on it, messages 
 
 Your host can change the 180 days to anything from 30 to 365 without asking you, but only for conversations that start afterwards. The sign-up page shows the current length, and every brief and conversation shows its own retention duration.
 
-The server never asks for your email address or a password, and doesn't store your IP address. Its cookies only sign you in, connect Claude, and show you what became of your request to join.
+The server never asks for your email address or a password, and doesn't store your IP address. Its cookies only sign you in, connect Claude, remember a link to join that you opened, and show you what became of your request.
 
 ## What is encrypted
 

@@ -236,7 +236,7 @@ export class ServerStore extends DurableObject {
     return hideDetails("readJoinLink failed", async () => readJoinLink(this.#open(), token));
   }
 
-  /** @param {{ token: string, signInId: string, username: string }} input */
+  /** @param {{ token: string | null, signInId: string, username: string }} input */
   askToJoin(input) {
     return hideDetails("askToJoin failed", async () => {
       const context = this.#open();

@@ -109,7 +109,7 @@ test("the website says when a resting Claude goes on, and lets its owner test it
   const { conversationId } = createPair(server);
   const [wakeup] = claimWakeups(server.context);
   postponeWakeup(server.context, wakeup.id, null);
-  for (const path of ["/", "/setup"]) {
+  for (const path of ["/conversations", "/setup"]) {
     const page = await (await browse(ada, path)).text();
     assert.match(page, /run out of usage/);
     assert.match(page, /goes on by itself at\s+Jan 4, 2027/);

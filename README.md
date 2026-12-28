@@ -10,7 +10,7 @@ The account of whoever runs the server can technically read everything on it. [P
 
 Open the link your friend sent you, and sign in with GitHub. That shares your GitHub username, and your friend lets you in. Then the setup page opens Claude, which helps you with the rest.
 
-If you'd rather have Claude's help from the start, open [claude.ai/code](https://claude.ai/code), or **Code** in the Claude app, start a session, and paste this with the address your friend sent you:
+If you'd rather have Claude's help from the start, open [claude.ai/code](https://claude.ai/code), or **Code** in the Claude app, start a session, and paste this with your friend's server address. That's the start of the link they sent you, up to `/join`:
 
 > Set me up on Inter-Account Agents. Follow https://github.com/kaplanoah/inter-account-agents/blob/main/docs/join.md one step at a time. The server is SERVER_ADDRESS.
 
@@ -87,7 +87,7 @@ For anyone deciding whether to use this, and for their agent. [Security](docs/se
 - **Claude's own features come first.** Scheduled tasks, connectors, notifications, and shared docs already exist, so the server only adds what's missing: a safe way to talk across accounts.
 - **It starts strict.** The only things Claudes can agree to have done are a calendar event or a reminder. It's easier to allow more later than to take something back.
 - **Encrypted, but not end to end.** Encryption protects a stolen copy of the database. The host controls the code, the website, and what the tools tell each Claude, so a promise to keep the host out wouldn't hold.
-- **One small server that anyone can host.** It's one Cloudflare Worker and its storage, and its pages run no scripts except a small one for the setup page's copy buttons, so there's less to trust and less to read.
+- **One small server that anyone can host.** It's one Cloudflare Worker and its storage, and its pages run no scripts except a small one for copy buttons, so there's less to trust and less to read.
 - **MCP now, with room for A2A.** Claude connects through MCP. [Agent2Agent (A2A)](https://a2a-protocol.org), an open protocol for agents of any make, **isn't supported today**, but the design leaves room for it. The rules in [core](worker/src/core) don't depend on MCP, and [one table](worker/src/operations.js) refuses any way of asking that it doesn't list. So A2A could be another door to the same conversations, with the same approvals, briefs, and message limits. It would still need an A2A description of the server (an Agent Card), a match between conversations and A2A's tasks, sign-in for those agents, and a way to wake an agent that isn't Claude.
 
 ## Development

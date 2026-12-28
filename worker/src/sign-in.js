@@ -1,6 +1,13 @@
 import { RuleError } from "./core/rule-error.js";
 import { LIMITS } from "./core/limits.js";
-import { JOIN_COOKIE, SESSION_COOKIE, SIGN_IN_COOKIE, readCookie, writeCookie } from "./cookies.js";
+import {
+  INVITATION_COOKIE,
+  JOIN_COOKIE,
+  SESSION_COOKIE,
+  SIGN_IN_COOKIE,
+  readCookie,
+  writeCookie,
+} from "./cookies.js";
 import { openStore } from "./env.js";
 import { beginGitHubSignIn, finishGitHubSignIn } from "./github-sign-in.js";
 import { answerJoinLinkProblem } from "./join.js";
@@ -8,17 +15,20 @@ import { redirectTo } from "./responses.js";
 
 /** @typedef {import("./env.js").Env} Env */
 
+/** Where someone signed in goes, unless they were on their way somewhere else. */
+const MEMBER_START = "/conversations";
+
 /**
- * A path on this server to go back to, or the front page for anything else.
+ * A path on this server to go back to, or the member's own start for anything else.
  * @param {string | null} path
  * @param {string} origin
  */
 export function readReturnPath(path, origin) {
-  if (path === null || !URL.canParse(path, origin)) return "/";
+  if (path === null || !URL.canParse(path, origin)) return MEMBER_START;
   const address = new URL(path, origin);
-  if (address.origin !== origin || !path.startsWith("/")) return "/";
+  if (address.origin !== origin || !path.startsWith("/")) return MEMBER_START;
   // A browser would read two slashes at the start as another website's address.
-  return address.pathname.startsWith("//") ? "/" : address.pathname + address.search;
+  return address.pathname.startsWith("//") ? MEMBER_START : address.pathname + address.search;
 }
 
 /**
@@ -43,7 +53,6 @@ export async function beginSignIn(url, env, now) {
   const { address, sealedAttempt } = await beginGitHubSignIn(env, {
     origin: url.origin,
     returnTo: readReturnPath(url.searchParams.get("returnTo"), url.origin),
-    joinToken: url.searchParams.get("link"),
     now,
   });
   return redirectTo(address, [writeCookie(SIGN_IN_COOKIE, sealedAttempt, 600)]);
@@ -57,44 +66,48 @@ export async function beginSignIn(url, env, now) {
  */
 export async function finishSignIn(request, env, now, fetcher) {
   const url = new URL(request.url);
-  const { signInId, username, returnTo, joinToken } = await finishGitHubSignIn(
+  const { signInId, username, returnTo } = await finishGitHubSignIn(
     env,
     { url, sealedAttempt: readCookie(request, SIGN_IN_COOKIE), now },
     fetcher,
   );
   const store = openStore(env);
   const person = await store.findPersonBySignIn(signInId);
-  if (person === null && joinToken !== null) {
-    return requestToJoin(env, { token: joinToken, signInId, username });
-  }
-  if (person === null) {
-    throw new RuleError(
-      "not_invited",
-      "That GitHub account isn't invited here.",
-      `Ask ${await store.readHostName()} to invite the GitHub username you just used, then sign in again. If you have another account, sign in with that one.`,
-    );
-  }
+  if (person === null) return requestToJoin(request, env, { signInId, username });
   const token = await store.startWebSession(person.id, username);
   return redirectTo(readReturnPath(returnTo, url.origin), [
     writeCookie(SESSION_COOKIE, token, LIMITS.webSessionMs / 1000),
     writeCookie(SIGN_IN_COOKIE, "", 0),
+    writeCookie(INVITATION_COOKIE, "", 0),
     writeCookie(JOIN_COOKIE, "", 0),
   ]);
 }
 
 /**
- * Asks the host to let someone in. They aren't signed in: their browser gets only a way to see what
- * became of it.
+ * Asks the host to let someone in, or finds the request they made before, on any device. They aren't
+ * signed in: their browser gets only a way to see what became of it.
+ * @param {Request} request
  * @param {Env} env
- * @param {{ token: string, signInId: string, username: string }} request
+ * @param {{ signInId: string, username: string }} account
  */
-async function requestToJoin(env, request) {
-  const answer = await openStore(env).askToJoin(request);
-  if (!answer.isWaiting) return answerJoinLinkProblem(env, answer.state);
-  return redirectTo("/join", [
-    writeCookie(JOIN_COOKIE, answer.statusToken, LIMITS.joinRequestMs / 1000),
-    writeCookie(SIGN_IN_COOKIE, "", 0),
-  ]);
+async function requestToJoin(request, env, account) {
+  const token = readCookie(request, INVITATION_COOKIE);
+  const answer = await openStore(env).askToJoin({ ...account, token });
+  if (answer.isWaiting) {
+    return redirectTo("/join", [
+      writeCookie(JOIN_COOKIE, answer.statusToken, LIMITS.joinRequestMs / 1000),
+      writeCookie(INVITATION_COOKIE, "", 0),
+      writeCookie(SIGN_IN_COOKIE, "", 0),
+    ]);
+  }
+  if (answer.state === "no_link") {
+    throw new RuleError(
+      "not_invited",
+      "That GitHub account isn't invited here.",
+      `Ask ${await openStore(env).readHostName()} for a link to join, and open it in this browser. If you have another account, sign in with that one.`,
+    );
+  }
+  return answerJoinLinkProblem(request, env, answer.state);
 }
 
 /**

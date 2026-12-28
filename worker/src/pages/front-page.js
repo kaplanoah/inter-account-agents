@@ -1,7 +1,7 @@
 import { REPOSITORY, findPublicCommit, linkToFile } from "../repository.js";
 import { describeForAgents } from "./agent-page.js";
-import { COPY_HINT, writeCopyCommand, writeCopyText } from "./copy-text.js";
-import { html, writeAction, writePage } from "./html.js";
+import { writeCopyCommand, writeCopyText } from "./copy-text.js";
+import { html, writePage } from "./html.js";
 import { colorCommands, colorJson, writeMarkedText } from "./marked-text.js";
 
 /**
@@ -24,8 +24,7 @@ const REFRESH_ICON = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-h
 </svg>`;
 
 /**
- * A call the server just made and its answer. This page has no scripts, so the link loads the page
- * again. Its address differs each time, because a browser wouldn't reload the one it is already on.
+ * A call the server just made and its answer. The link loads the page again. Its address differs each time, because a browser wouldn't reload the one it is already on.
  * @param {Front} front
  */
 function writeExchange({ server, exchange, writeClock, refreshPath }) {
@@ -98,7 +97,6 @@ function writeHumanCheck(front) {
           "Copy this command and paste it into a terminal, on Mac or Linux",
           colorCommands(writeDeployRequest(origin)),
         )}
-        ${COPY_HINT}
         ${
           commit === null
             ? html`In the answer, <strong>workers/message</strong> is the label of the latest
@@ -134,7 +132,6 @@ function writeAgentCheck(server) {
       "Copy this message and paste it into Claude",
       `Check that ${server.origin} runs its open source code. Follow ${guide}`,
     )}
-    ${COPY_HINT}
     <p>
       <a href="/llms.txt">Read these steps as plain text</a>, to see exactly what your agent reads.
       Both have the same instructions.
@@ -154,7 +151,7 @@ function writeAgentCheck(server) {
  * do next.
  * @param {Front} front
  * @param {ReturnType<typeof html>} nextStep
- * @param {import("../core/people.js").Person | null} [person] Whoever is signed in and has joined.
+ * @param {import("../core/people.js").Person | null} [person] Whoever is signed in.
  */
 export const writeFrontPage = (front, nextStep, person = null) =>
   writePage(
@@ -176,7 +173,7 @@ export const writeFrontPage = (front, nextStep, person = null) =>
         ${writeHumanCheck(front)} ${writeAgentCheck(front.server)}
       </section>`,
     person,
-    { isFront: true },
+    { current: "/", isFront: true },
   );
 
 /** @param {Front} front */
@@ -188,21 +185,16 @@ export const writeWelcomePage = (front) =>
   );
 
 /**
- * The front page for someone signed in, whose own front page shows their conversations.
+ * The front page for someone signed in.
  * @param {Front} front
  * @param {import("../core/people.js").Person} person
+ * @param {boolean} isSetUp
  */
-export const writeAboutPage = (front, person) =>
-  person.status === "active"
-    ? writeFrontPage(
-        front,
-        html`<p><a class="button" href="/">Go to your conversations</a></p>`,
-        person,
-      )
-    : writeFrontPage(
-        front,
-        html`<div class="actions">
-          <a class="button" href="/">Go on with joining</a>
-          ${writeAction("sign-out", {}, "Sign out", "quiet")}
-        </div>`,
-      );
+export const writeMemberFrontPage = (front, person, isSetUp) =>
+  writeFrontPage(
+    front,
+    isSetUp
+      ? html`<p><a class="button" href="/conversations">Go to your conversations</a></p>`
+      : html`<p><a class="button" href="/setup">Go on with setup</a></p>`,
+    person,
+  );

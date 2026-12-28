@@ -8,7 +8,12 @@ import { LIMITS } from "../worker/src/core/limits.js";
 import { failWakeup, claimWakeups } from "../worker/src/core/wakeups.js";
 import { describeSetup, suggestAfterOverview } from "../worker/src/doors/next-steps.js";
 import { REPOSITORY } from "../worker/src/repository.js";
-import { describeSetupStep, isGuided, writeSetupRequest } from "../worker/src/setup-steps.js";
+import {
+  describeSetupStep,
+  isGuided,
+  isWaitingElsewhere,
+  writeSetupRequest,
+} from "../worker/src/setup-steps.js";
 import { createTestServer, finishSetup } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
 
@@ -300,7 +305,8 @@ test("every setup step says what to do, and links only to Claude, this server, o
     const guide = describeSetupStep(step, SITE);
     assert.ok(guide !== null && guide.instructions.length > 0, step);
     const links = [...(guide.byHand?.links ?? []), guide.claude?.link, guide.here?.link];
-    assert.ok(guide.here !== undefined || isGuided(guide), `${step} has no way on`);
+    const hasWayOn = guide.here !== undefined || isGuided(guide) || isWaitingElsewhere(step);
+    assert.ok(hasWayOn, `${step} has no way on`);
     for (const link of links.filter((link) => link !== undefined)) {
       const { origin } = new URL(link.href, ORIGIN);
       assert.ok([ORIGIN, "https://claude.ai", "https://github.com"].includes(origin), step);

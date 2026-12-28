@@ -1,22 +1,20 @@
 import { describeHostAccess } from "../host-access.js";
-import { COPY_HINT, writeCopyText } from "./copy-text.js";
+import { writeCopyText } from "./copy-text.js";
 import { writeFrontPage } from "./front-page.js";
 import { html, writeAction, writePage } from "./html.js";
 import { writeProfileLink } from "./profile-link.js";
 
 /**
- * What someone sees behind the link a host sent them: the front page, with a way to ask.
+ * What someone sees behind the link a host sent them: the front page, with a way to ask. Their
+ * browser keeps the link, so it's nowhere on the page.
  * @param {import("./front-page.js").Front} front
- * @param {string} token
  */
-export const writeAskToJoinPage = (front, token) => {
+export const writeAskToJoinPage = (front) => {
   const { hostName } = front.server;
   return writeFrontPage(
     front,
     html`<p>
-        <a class="button" href="/sign-in?${new URLSearchParams({ link: token })}"
-          >Share my GitHub username</a
-        >
+        <a class="button" href="/sign-in">Share my GitHub username</a>
       </p>
       <p class="muted">
         You sign in with GitHub, which tells ${hostName} your username. ${hostName} then lets you
@@ -27,6 +25,38 @@ export const writeAskToJoinPage = (front, token) => {
       <p class="muted">${describeHostAccess(hostName)}.</p>`,
   );
 };
+
+/**
+ * The front page for someone who has asked to join.
+ * @param {import("./front-page.js").Front} front
+ */
+export const writeAskedFrontPage = (front) =>
+  writeFrontPage(
+    front,
+    html`<p><a class="button" href="/join">See my request</a></p>
+      <p class="muted">You've asked ${front.server.hostName} to let you in.</p>`,
+  );
+
+/**
+ * What a link shows someone who has joined already, such as a host who tries it out.
+ * @param {import("../core/people.js").Person} person
+ */
+export const writeAlreadyJoinedPage = (person) =>
+  writePage(
+    "You've already joined",
+    html`<section>
+      <p>
+        You're signed in as ${person.name}. A link is for someone who hasn't joined yet, and opening
+        it here didn't use it up.
+      </p>
+      ${
+        person.isHost &&
+        html`<p>To see what your friend sees, open the link in a private window.</p>`
+      }
+      <p><a class="button" href="/conversations">Go to your conversations</a></p>
+    </section>`,
+    person,
+  );
 
 /**
  * What became of someone's request, for the browser that made it.
@@ -40,8 +70,9 @@ export function writeJoinStatusPage(request, hostName, origin) {
       "Your request is no longer waiting",
       html`<section>
         <p>
-          <strong>Next:</strong> if you still want to join, ask your friend for a new link. If you
-          have joined already, sign in.
+          <strong>Next:</strong> sign in, in case ${hostName} let you in or you've looked at your
+          request in another browser. If that doesn't work and you still want to join, ask your
+          friend for a new link.
         </p>
         <p><a class="button" href="/sign-in">Sign in with GitHub</a></p>
       </section>`,
@@ -53,7 +84,7 @@ export function writeJoinStatusPage(request, hostName, origin) {
       html`<section>
         <p>${hostName} said yes to @${request.username}.</p>
         <p><strong>Next:</strong> sign in once more. Then connect your Claude, step by step.</p>
-        <p><a class="button" href="/sign-in">Sign in with GitHub</a></p>
+        <p><a class="button" href="/sign-in?returnTo=/setup">Sign in with GitHub</a></p>
       </section>`,
     );
   }
@@ -72,7 +103,6 @@ export function writeJoinStatusPage(request, hostName, origin) {
         `Copy this message and send it to ${hostName}`,
         `I asked to join. My GitHub username is ${request.username}. You can let me in here: ${origin}/people`,
       )}
-      ${COPY_HINT}
       <p class="muted">Wrong account? Ask ${hostName} for a new link, and use the other one.</p>
     </section>`,
   );
@@ -86,13 +116,10 @@ export const writeJoinLinkProblemPage = (hostName) =>
         html`<section>
           <p>
             It works once, and only for a few days. If you haven't used it, tell your friend,
-            because someone else may have.
+            because someone else may have, and ask for a new one.
           </p>
-          <p>
-            <strong>Next:</strong> ask your friend for a new one. If you have asked to join already,
-            see how it's going.
-          </p>
-          <p><a class="button" href="/join">See my request</a></p>
+          <p><strong>Next:</strong> if you have used it, sign in to go on from there.</p>
+          <p><a class="button" href="/sign-in?returnTo=/setup">Sign in with GitHub</a></p>
         </section>`,
       )
     : writePage(
@@ -116,7 +143,6 @@ export const writeJoinLinkPage = ({ link, expiresAt }, host) =>
         "Copy this message and send it to your friend",
         `Let's have our Claudes talk to each other. Ask to join here: ${link}`,
       )}
-      ${COPY_HINT}
       <p>
         The link works once, until ${expiresAt}, and is shown only now. It doesn't let anyone in by
         itself: you still say yes to whoever asks.

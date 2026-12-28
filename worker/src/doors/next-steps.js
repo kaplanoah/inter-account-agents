@@ -51,7 +51,7 @@ export function suggestAfterOverview(overview, origin) {
     return "Setup isn't finished. Help your account owner with the step under `setup` now, one line at a time, as its `guide` says. Then check again.";
   }
   if (you.isPaused) {
-    return `Your account owner's off switch is on, so nothing is sent. They can turn it off at ${origin}/.`;
+    return `Your account owner's off switch is on, so nothing is sent. They can turn it off at ${origin}/conversations.`;
   }
   if (isServerPaused) {
     return "The host has switched everything off for now. Tell your account owner, and check again later.";

@@ -1,3 +1,5 @@
+import { COPY_SCRIPT_PATH } from "./pages/html.js";
+
 /**
  * Sent with every answer: nothing on the way keeps a copy, browsers don't guess the content type,
  * no page can frame an answer, and an answer can't load or run anything. Other websites never learn
@@ -79,22 +81,24 @@ export function answerPublicFile(path, bytes) {
 }
 
 /**
- * A page of the website. It runs no scripts unless `script` names one, and its forms can go
- * only to this server.
- * @param {string} html
- * @param {{ status?: number, cookies?: string[], refresh?: { seconds: number, address?: string }, script?: string, isAddressSecret?: boolean }} [options]
- *   `refresh` loads the page again after a while, or goes on to another address. `script` is the
- *   whole address of the one script that the page may run. `isAddressSecret` keeps the page's address
- *   from this server's own logs too, when someone follows a link. Such a page can have no forms.
+ * A page of the website. It runs no scripts, except the one that copies text if it has any to copy,
+ * and its forms can go only here.
+ * @param {Request} request
+ * @param {import("./pages/html.js").Page} page
+ * @param {{ status?: number, cookies?: string[], refresh?: { seconds: number, address?: string }, isAddressSecret?: boolean }} [options]
+ *   `refresh` loads the page again after a while, or goes on to another address. `isAddressSecret`
+ *   keeps the page's address from this server's own logs too, when someone follows a link. Such a
+ *   page can have no forms.
  */
-export function answerHtml(html, options = {}) {
-  const { status = 200, cookies = [], refresh, script, isAddressSecret = false } = options;
+export function answerHtml(request, { html, hasCopyButtons }, options = {}) {
+  const { status = 200, cookies = [], refresh, isAddressSecret = false } = options;
+  const script = new URL(COPY_SCRIPT_PATH, request.url).href;
   const headers = new Headers({
     ...SAFE_HEADERS,
     "Content-Type": "text/html; charset=utf-8",
     "Content-Security-Policy": [
       "default-src 'none'",
-      ...(script === undefined ? [] : [`script-src ${new URL(script).href}`]),
+      ...(hasCopyButtons ? [`script-src ${script}`] : []),
       "style-src 'unsafe-inline'",
       "font-src 'self'",
       // Browsers count a tab's icon as an image.

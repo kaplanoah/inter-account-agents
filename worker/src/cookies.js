@@ -4,6 +4,9 @@
  */
 export const SESSION_COOKIE = "__Host-session";
 export const SIGN_IN_COOKIE = "__Host-sign-in";
+/** The link someone opened, until they ask to join with it. */
+export const INVITATION_COOKIE = "__Host-invitation";
+/** Shows the browser that asked to join what became of it. */
 export const JOIN_COOKIE = "__Host-join";
 
 /**

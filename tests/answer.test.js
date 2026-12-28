@@ -65,25 +65,28 @@ test("a stranger sees only the public pages, and is sent to sign in from anywher
   }
 });
 
-test("every page but setup forbids scripts, and every page forbids framing and caching", async () => {
+test("only a page with text to copy runs a script, that one, and every page forbids framing and caching", async () => {
   const { browse, ada } = createTestWebsite();
-  for (const [person, path] of /** @type {const} */ ([
-    [null, "/"],
-    [ada, "/"],
-    [ada, "/settings"],
-    [ada, "/people"],
-    [ada, "/conversations/any"],
-    [ada, "/missing"],
-    [ada, "/setup"],
+  for (const [person, path, hasScript] of /** @type {const} */ ([
+    [null, "/", true],
+    [ada, "/", true],
+    [ada, "/settings", true],
+    [ada, "/people", true],
+    [ada, "/setup", true],
+    [ada, "/conversations", false],
+    [ada, "/conversations/any", false],
+    [ada, "/missing", false],
   ])) {
     const response = await browse(person, path);
     const { headers } = response;
-    const isSetup = path === "/setup";
-    assert.equal((await response.text()).includes("<script"), isSetup, path);
+    const page = await response.text();
+    const scripts = page.match(/<script[^>]*>/g) ?? [];
+    assert.deepEqual(scripts, hasScript ? ['<script src="/copy-button.js" defer>'] : [], path);
+    assert.equal(/class="copy[ "]/.test(page), hasScript, path);
     const policy = headers.get("Content-Security-Policy") ?? "";
     assert.equal(
       policy,
-      `default-src 'none'; ${isSetup ? "script-src https://inter-account-agents.example.com/copy-button.js; " : ""}style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+      `default-src 'none'; ${hasScript ? "script-src https://inter-account-agents.example.com/copy-button.js; " : ""}style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
       path,
     );
     assert.equal(headers.get("Cache-Control"), "no-store");
@@ -103,7 +106,10 @@ test("someone invited must accept who can read their messages before anything el
   assert.equal(refused.status, 400);
   const joined = await submit(sam, "/do/accept-privacy", { returnTo: "/settings" });
   assert.equal(joined.headers.get("Location"), "/settings");
-  assert.match(await (await browse(sam, "/")).text(), /step 2 of 5[\s\S]*Connect your Claude/);
+  assert.match(
+    await (await browse(sam, "/conversations")).text(),
+    /step 2 of 5[\s\S]*Connect your Claude/,
+  );
 });
 
 test("a form from another website does nothing", async () => {
@@ -145,7 +151,7 @@ test("a message is shown as text, never as HTML or a link", async () => {
   assert.doesNotMatch(page, /<img|href="https:\/\/evil/);
 });
 
-test("the off switch works from the front page", async () => {
+test("the off switch works from the page of conversations", async () => {
   const { server, submit, ada } = createTestWebsite();
   await submit(ada, "/do/pause", {});
   assert.equal(server.run(server.ada, "page", "readOverview").you.isPaused, true);
@@ -199,7 +205,7 @@ test("nothing leads from here to another website after signing in", () => {
     "settings",
     null,
   ]) {
-    assert.equal(readReturnPath(path, origin), "/", String(path));
+    assert.equal(readReturnPath(path, origin), "/conversations", String(path));
   }
   assert.equal(readReturnPath("/briefs/1?a=b", origin), "/briefs/1?a=b");
 });
@@ -275,7 +281,7 @@ test("people find those pages before they sign in and before they join", async (
 test("nobody joins without the full privacy notice, and other pages link to the details", async () => {
   const { browse, ada, inviteOnly } = createTestWebsite();
   const full = /Leave out passwords/;
-  const joinPage = (await (await browse(inviteOnly("Sam", "github:2"), "/")).text()).replace(
+  const joinPage = (await (await browse(inviteOnly("Sam", "github:2"), "/setup")).text()).replace(
     /\s+/g,
     " ",
   );
@@ -309,7 +315,7 @@ test("the host sets how long conversations are kept, and everyone is told the le
   const old = server.run(ada.personId, "chat", "proposeBrief", draft);
 
   assert.match(
-    await read(eve, "/"),
+    await read(eve, "/setup"),
     /deleted 180 days after it ends[\s\S]*between 30 and 365 days/,
   );
   assert.equal((await submit(sam, "/do/set-conversation-life", { days: "60" })).status, 400);
@@ -320,7 +326,7 @@ test("the host sets how long conversations are kept, and everyone is told the le
   assert.equal(saved.headers.get("Location"), "/people");
 
   assert.match(await read(ada, "/people"), /name="days"[^>]*value="60"/);
-  assert.match(await read(eve, "/"), /deleted 60 days after it ends/);
+  assert.match(await read(eve, "/setup"), /deleted 60 days after it ends/);
   assert.match(await read(null, "/llms.txt"), /deleted 60 days after it ends/);
   const recent = server.run(ada.personId, "chat", "proposeBrief", draft);
   assert.match(await read(ada, `/briefs/${old.id}`), /deleted 180 days after it ends/);

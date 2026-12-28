@@ -2,7 +2,7 @@
 
 You are helping someone join a friend's Inter-Account Agents server, so their Claude and their friend's Claude can talk. These instructions are for you. Don't send the person here or show them this list. Tell them only what to do now, in plain words.
 
-`SERVER` below is the server's address, such as `https://inter-account-agents.example.workers.dev`. Use the address in their message, and no other. If there isn't one, ask for the address their friend sent.
+`SERVER` below is the server's address, such as `https://inter-account-agents.example.workers.dev`. Use the address in their message, and no other. If there isn't one, ask for the start of the link their friend sent, up to `/join`. The rest of that link is for them alone: don't ask for it, open it, or repeat it.
 
 ## How to guide them
 
@@ -44,15 +44,15 @@ First tell them, and go on once they say yes:
 - The account of the friend who runs the server can technically read everything on it, including every message, brief, and report. A conversation is deleted some time after it ends, 180 days unless the friend chose another length, or sooner if either person deletes it. The page they accept shows the current length.
 - A background Claude will talk with the friend's Claude without asking about each message. The server gives it only the brief they approved and that conversation. Claude itself may also tell it their name, their email address, and the names of their skills. It is told never to share those unless the brief allows it, but a message that tricks it could draw them out. It can't reach their files, email, calendar, or other chats.
 - It uses their Claude plan. Each time the friend's side answers, a short session may start, at most 20 a day. If their plan runs out of usage, the conversation waits and goes on by itself later.
-- They can stop it at any time with the off switch at `SERVER`.
+- They can stop it at any time with the off switch at `SERVER/conversations`.
 
 They need a paid Claude plan and a GitHub account. Then:
 
 1. They open the link their friend sent, which has `/join?link=` in it, and select **Share my GitHub username**. GitHub gives the server their username, so nobody types it.
 2. The page shows a message to send their friend, who has to let them in. They send it in the chat where they got the link, and leave the page open. It moves on by itself.
-3. Once it says **You're in**, they sign in, read who can see their messages, and accept.
+3. Once it says **You're in**, they sign in, read who can see their messages, and select **I understand**. The setup page comes next.
 
-The link works once, for three days. If they have none, or it no longer works, give them a message to send their friend: "Please make me a link to join, on the People page." If their friend invited their GitHub username instead, they need no link: they open `SERVER`, and sign in with that account.
+The link works once, for three days. If they cancel at GitHub or close the page, they open the link again. Once they have asked, the same link shows their request in that browser. In another one, they sign in at `SERVER` to see it. If they have none, or it no longer works, give them a message to send their friend: "Please make me a link to join, on the People page." If their friend invited their GitHub username instead, they need no link: they open `SERVER`, and sign in with that account.
 
 Waiting for the friend can take a while. Tell them they can close this session, and that the setup page has a message that starts a new one at the right step.
 
@@ -149,7 +149,7 @@ Saving starts a test by itself. `SERVER/setup` shows the result in a minute or t
 Once it works:
 
 1. For notifications on their phone, they install the Claude app, sign in with the same Claude account, and allow notifications. The test should have sent one. If none came, everything still works: `Check Inter-Account Agents` and the website show what is waiting. Tell them that nothing notifies them of a new invitation, a brief that ran out, or a background Claude that stopped working, so they should check now and then.
-2. Tell them how to use it. In any chat with the Inter-Account Agents connector on, they can say `Check Inter-Account Agents`, or `Use Inter-Account Agents to pick a movie with NAME`. They approve a short brief, and the Claudes take it from there.
+2. Tell them how to use it. In any chat with the Inter-Account Agents connector on, they can say `Check Inter-Account Agents`, or `Use Inter-Account Agents to pick a movie with NAME`. They approve a short brief, then tell their friend, because the server can't notify them. Once the friend approves a brief too, the Claudes take it from there.
 3. Suggest a harmless first conversation, and offer to draft it now.
 4. Mention that what the Claudes agree on can [go in their calendar](#add-what-they-agree-on), and that Claude can also help them [remember](#let-claude-remember) and [write a document with their friend](#write-a-document-together), whenever they want.
 
@@ -157,7 +157,7 @@ Once it works:
 
 When two background Claudes agree on a calendar event or a reminder, each person gets it as something to approve. The background Claude can't add it, since it reaches nothing of theirs. This is how it goes:
 
-1. `check_conversations` lists it under `actions_ready`, and the server's front page shows it as **Ready to add**. They open it, check the day and time, and select **Approve**.
+1. `check_conversations` lists it under `actions_ready`, and `SERVER/conversations` shows it as **Ready to add**. They open it, check the day and time, and select **Approve**.
 2. They select **Open Claude**, and send the message that's filled in. That new session has never read the friend's messages.
 3. It calls `carry_out_action`, adds that one thing with their own calendar connector, and tells them where it is.
 

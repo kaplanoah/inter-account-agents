@@ -209,7 +209,7 @@ test("the website shows exactly what will be added, and a way on at every point"
   const actionId = agree();
   const path = `/actions/${actionId}`;
   const read = async () => (await browse(ada, path)).text();
-  assert.match(await (await browse(ada, "/")).text(), new RegExp(`href="${path}"`));
+  assert.match(await (await browse(ada, "/conversations")).text(), new RegExp(`href="${path}"`));
 
   const proposed = await read();
   assert.match(proposed, /Dinner with Sam/);

@@ -51,19 +51,18 @@ export const readServerFacts = async (request, env) => ({
 });
 
 /**
- * What the front page shows, at whichever address it was asked for.
+ * What the front page shows. Asking again never repeats the address, which may hold a link's token.
  * @param {Request} request
  * @param {Env} env
  * @param {number} now
  * @returns {Promise<import("./pages/front-page.js").Front>}
  */
 export async function describeFront(request, env, now) {
-  const { origin, pathname, searchParams } = new URL(request.url);
-  searchParams.set("at", String(now));
+  const { origin } = new URL(request.url);
   return {
     server: await readServerFacts(request, env),
     exchange: await askHealth(origin, env, now),
     writeClock: makeClockWriter(readTimeZone(request)),
-    refreshPath: `${pathname}?${searchParams}`,
+    refreshPath: `/?at=${now}`,
   };
 }

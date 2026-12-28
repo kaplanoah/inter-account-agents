@@ -89,7 +89,7 @@ const STYLE = `
   .muted { color: var(--muted); font-size: 0.9375rem; }
   .words { margin: 0.2rem 0 0.9rem; white-space: pre-wrap; }
   li > .words { margin-bottom: 0; }
-  .words + h2 { margin-top: 1.75rem; }
+  .words + h2, p + h2, .actions + h2 { margin-top: 1.75rem; }
   p.notice { padding: 0.75rem 0.9rem; border-radius: 6px; background: var(--tint); }
   .progress { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.4rem; margin-bottom: 0.6rem; }
   .progress span { height: 4px; border-radius: 2px; background: var(--rule); }
@@ -97,7 +97,7 @@ const STYLE = `
   summary { min-height: 44px; margin-top: 1.25rem; padding-block: 0.6rem; font-weight: 600; cursor: pointer; }
   label { display: block; margin-top: 1rem; font-weight: 600; }
   input, textarea { display: block; width: 100%; min-height: 48px; margin-top: 0.35rem; padding: 0.6rem 0.85rem; font: inherit; font-weight: 400; color: var(--text); background: var(--background); border: 1px solid var(--border); border-radius: 6px; }
-  textarea { min-height: 7rem; }
+  textarea { min-height: 7rem; field-sizing: content; }
   code { display: block; margin-bottom: 0.9rem; padding-block: 0.9rem; border-block: 1px solid var(--rule); font: 0.875rem/1.7 ${CODE_FONT}; font-variant-ligatures: none; }
   code .name { color: var(--name); }
   code .command { color: var(--command); }

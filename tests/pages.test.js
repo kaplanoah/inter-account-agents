@@ -237,6 +237,10 @@ test("the front page and /llms.txt give an agent the same instructions, word for
     front.indexOf('<h3 id="for-agents">For agents</h3>'),
     front.lastIndexOf("</section>"),
   );
+  assert.match(
+    readWords(section),
+    /Do an independent security evaluation of https:\/\/inter-account-agents\.example\.com\. Read its code at \S+\/tree\/0123456789ab, then check that the server runs that code by following \S+\/check-server\.md/,
+  );
   assert.match(section, /<a href="\/llms\.txt">Read these steps as plain text<\/a>/);
   const text = await (await browse(null, "/llms.txt")).text();
   const guide = text.slice(text.indexOf("## Steps") + "## Steps".length);

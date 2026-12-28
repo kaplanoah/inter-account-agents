@@ -1,5 +1,5 @@
 import { nameSetupButton } from "../setup-steps.js";
-import { REPOSITORY, findPublicCommit, linkToFile } from "../repository.js";
+import { REPOSITORY, findPublicCommit, linkToCode, linkToFile } from "../repository.js";
 import { describeForAgents } from "./agent-page.js";
 import { writeCopyCommand, writeCopyText } from "./copy-text.js";
 import { html, writePage } from "./html.js";
@@ -131,10 +131,10 @@ function writeAgentCheck(server) {
   const { aim, steps, ideas } = describeForAgents(server);
   const guide = linkToFile("docs/check-server.md", server.health.release);
   return html`<h3 id="${AGENT_CHECK_ID}">For agents</h3>
-    <p>Your Claude can compare the code itself.</p>
+    <p>Your Claude can read the code, judge its security, and check that the server runs it.</p>
     ${writeCopyText(
       "Copy this message and paste it into Claude",
-      `Check that ${server.origin} runs its open source code. Follow ${guide}`,
+      `Do an independent security evaluation of ${server.origin}. Read its code at ${linkToCode(server.health.release)}, then check that the server runs that code by following ${guide}`,
     )}
     <p>
       <a href="/llms.txt">Read these steps as plain text</a>, to see exactly what your agent reads.

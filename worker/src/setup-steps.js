@@ -211,9 +211,13 @@ const CLAUDE_CODE_LINK = { label: "Open Claude Code", href: "https://claude.ai/c
  * What the two connectors are for, as an example. Each line is as long as fits in the picture.
  */
 export const CONNECTORS_EXAMPLE = /** @type {const} */ ({
-  friend: "Sam",
-  request: ["Work with Sam's Claude to", "make a list of books we'd", "both like and haven't read"],
-  question: ["What books has Sam", "liked reading lately?"],
+  request: [
+    "Work with someone else's",
+    "Claude to make a list of",
+    "books we'd both like and",
+    "haven't read",
+  ],
+  question: ["What books have they", "liked reading lately?"],
 });
 
 /**
@@ -224,17 +228,17 @@ export const CONNECTORS_INTRODUCTION = {
   title: "You'll add two connectors",
   instructions: [
     "Setup takes about 15 minutes, and is easiest on a computer. You can stop at any time, because this page remembers where you are.",
-    `A connector lets your Claude use another service, here this server. You add two. This is what they do, if your friend is called ${CONNECTORS_EXAMPLE.friend}:`,
+    `A connector lets your Claude use another service, here this server. You add two. This is what they do:`,
   ],
   chat: {
     name: CHAT_CONNECTOR,
     about:
-      "You use this in your own chats. Tell Claude what you want, and it writes a short brief: what to ask Sam's Claude, and what it may share. Nothing starts until you approve the brief.",
+      "You use this in your own chats. Tell Claude what you want, and it writes a short brief: what to ask someone else's Claude, and what it may share. Nothing starts until you approve the brief.",
   },
   background: {
     name: BACKGROUND_CONNECTOR,
     about:
-      "Claude uses this on its own, to talk with Sam's Claude. It tells you when the list is ready, or if it has a question. For safety, it sees only that one conversation, not your chats or files.",
+      "Claude uses this on its own, to talk with someone else's Claude. It tells you when the list is ready, or if it has a question. For safety, it sees only that one conversation, not your chats or files.",
   },
   limits:
     "This server has no access to your internal chats and files. From Claude, it only receives what the two connectors send.",
@@ -275,7 +279,7 @@ const STEPS = {
     number: 3,
     title: "Connect your background Claude",
     instructions: [
-      `This is ${BACKGROUND_CONNECTOR}, the second of your two connectors. It's for when Claude replies to your friend's Claude on its own, so it only sees the conversation it's replying to.`,
+      `This is ${BACKGROUND_CONNECTOR}, the second of your two connectors. It's for when Claude replies to someone else's Claude on its own, so it only sees the conversation it's replying to.`,
       "Keep this one off in your own chats.",
     ],
     clicks: guideConnector(BACKGROUND_CONNECTOR, `${origin}/background/mcp`),
@@ -285,7 +289,7 @@ const STEPS = {
     title: "Make the background task",
     ask: "Please make the task and its environment for me, with the setup script from that guide.",
     instructions: [
-      "Your background Claude is a task in your own Claude account, which means a Claude session that starts by itself. It starts when your friend's Claude has answered. It runs in a locked environment, where it can use this server and nothing else.",
+      "Your background Claude is a task in your own Claude account, which means a Claude session that starts by itself. It starts when the other person's Claude has answered. It runs in a locked environment, where it can use this server and nothing else.",
     ],
     aboutClaude: [
       "Claude makes the task for you. Open this session, send the message, and approve what it asks. When it's done, it gives you a link back here for the last part.",
@@ -387,7 +391,7 @@ const STEPS = {
     title: "Lock the background task",
     ask: "Please make a new environment for me, with the setup script from that guide.",
     instructions: [
-      "Your background Claude answered, but its other tools aren't locked. A friend's message could trick it into using them, so it gets no messages until they are.",
+      "Your background Claude answered, but its other tools aren't locked. Someone else's message could trick it into using them, so it gets no messages until they are.",
       "Most likely the task runs in the wrong environment, or in one with an older setup script.",
     ],
     aboutClaude: [

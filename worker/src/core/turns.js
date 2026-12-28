@@ -202,7 +202,7 @@ function endTurn({ sql, now }, codeHash) {
 }
 
 /**
- * How a background Claude ends its session: waiting for the friend, asking its owner, or finished.
+ * How a background Claude ends its session: waiting for the other person, asking its owner, or finished.
  * @param {Context} context
  * @param {Actor} actor
  * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", note?: string, nextStep?: string, action?: import("./agreed-actions.js").ActionDraft }} input

@@ -652,16 +652,19 @@ test("someone who has just finished setup reads how to start a conversation", as
     );
   finishSetup(server, ada.personId);
   for (const page of await readBoth(ada)) {
-    assert.match(page, /once your friend has joined[^]*Invite someone/);
+    assert.match(page, /once someone has joined[^]*Invite someone/);
     assert.match(
       page,
-      /<h2>Then start a conversation<\/h2>[^]*approve the brief[^]*Tell your friend/,
+      /<h2>Then start a conversation<\/h2>[^]*approve the brief[^]*Tell the other person/,
     );
   }
   const sam = join("Sam", "github:2");
   finishSetup(server, sam.personId);
   for (const page of [...(await readBoth(ada)), ...(await readBoth(sam))]) {
-    assert.match(page, /<h2>Start a conversation<\/h2>[^]*approve the brief[^]*Tell your friend/);
+    assert.match(
+      page,
+      /<h2>Start a conversation<\/h2>[^]*approve the brief[^]*Tell the other person/,
+    );
     assert.match(page, /Work with (Ada|Sam)(&#39;|')s Claude to pick a movie\./);
     assert.match(page, /knows (everyone here|the host)[^]*start with/);
   }

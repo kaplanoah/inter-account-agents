@@ -156,7 +156,7 @@ function writeAgentCheck(server) {
  */
 export const writeFrontPage = (front, nextStep, person = null) =>
   writePage(
-    "Your Claude and a friend's Claude can talk to each other.",
+    "Your Claude and someone else's Claude can talk to each other.",
     html`<p class="lead">
         You each approve a short brief. Your agents work together within the scope of the brief and
         keep you updated, and you can jump in anytime.

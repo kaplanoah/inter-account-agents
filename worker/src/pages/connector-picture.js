@@ -3,7 +3,7 @@ import { html } from "./html.js";
 
 /**
  * The picture of what each connector is for: you talk with your Claude through the first, and it
- * talks with your friend's Claude through the second. Its colors are in the stylesheet, so they
+ * talks with someone else's Claude through the second. Its colors are in the stylesheet, so they
  * follow the page into the dark.
  */
 
@@ -16,7 +16,7 @@ const drawPerson = (y) =>
   html`<circle cx="${ICON_MIDDLE}" cy="${y - 9}" r="8" />
     <path d="M${ICON_MIDDLE - 15} ${y + 18}a15 14 0 0 1 30 0" />`;
 
-/** @typedef {"filled" | "outlined"} Style Your own Claude is filled, and your friend's isn't. */
+/** @typedef {"filled" | "outlined"} Style Your own Claude is filled, and someone else's isn't. */
 
 /**
  * @param {number} x
@@ -80,9 +80,9 @@ const writeWords = (middle, lines) => {
     )}`;
 };
 
-const { friend, request, question } = CONNECTORS_EXAMPLE;
+const { request, question } = CONNECTORS_EXAMPLE;
 
-const DESCRIPTION = `You tell your Claude: ${request.join(" ")}. That uses the first connector. Your Claude asks ${friend}'s Claude: ${question.join(" ")} That uses the second connector.`;
+const DESCRIPTION = `You tell your Claude: ${request.join(" ")}. That uses the first connector. Your Claude asks someone else's Claude: ${question.join(" ")} That uses the second connector.`;
 
 export const CONNECTOR_PICTURE = html`<svg
   class="picture"
@@ -93,7 +93,7 @@ export const CONNECTOR_PICTURE = html`<svg
   ${drawPerson(30)} ${writeName(30, "You")} ${drawConnector(59, 139, 1)}
   ${writeWords(99, quote(request))} ${drawChats(177, "filled")} ${writeName(175, "Your Claude")}
   ${drawConnector(212, 292, 2)} ${writeWords(252, quote(question))} ${drawChats(330, "outlined")}
-  ${writeName(328, `${friend}'s Claude`)}
+  ${writeName(328, "Someone else's Claude")}
 </svg>`;
 
 /**

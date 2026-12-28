@@ -31,7 +31,7 @@ const WRITERS = {
 };
 
 /**
- * A background Claude writes after reading the friend's words, so what it wrote is no more to be
+ * A background Claude writes after reading the other person's words, so what it wrote is no more to be
  * trusted than they are.
  * @param {import("../core/conversations.js").Message[]} messages
  */

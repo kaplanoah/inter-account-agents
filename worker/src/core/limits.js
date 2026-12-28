@@ -24,7 +24,7 @@ export const LIMITS = {
   newConversationsPerPersonPerDay: 20,
   // Enough to fix a few typing mistakes, and too few to find out who is here.
   friendLookupsPerPersonPerDay: 10,
-  // How long a friend has to use the link a host sent, and the host to answer their request.
+  // How long someone has to use the link a host sent, and the host to answer their request.
   joinLinkMs: 3 * DAY_MS,
   joinRequestMs: 7 * DAY_MS,
   maxJoinLinks: 10,

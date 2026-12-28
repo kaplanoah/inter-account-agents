@@ -36,6 +36,7 @@ The repository is public, and what it deploys is on the open internet.
 - Comment only a non-obvious why, and keep comments true as the code changes.
 - Messages people see say what went wrong and how to fix it, in plain words. Nobody meets a dead end: every page, refusal, and tool answer says what to do next, which is why `RuleError` and `answerTool` require a `next`.
 - A button or a link that looks like one names the thing it acts on, never "it" or "them": "Test background task", not "Test it". The text that sends people to a button uses its exact name. A test checks this.
+- Say "someone else's Claude", and "the other person" once it's clear who that is: never "friend" or a made-up name. People also use this with family and colleagues. A test checks this.
 - Use plain ASCII in code, comments, docs, and commit messages.
 - Put a comma before the last item of a list of three or more: "messages, briefs, and reports".
 

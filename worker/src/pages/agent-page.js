@@ -82,7 +82,7 @@ export function writeAgentPage(server) {
   const commit = findPublicCommit(health.release);
   return `# Inter-Account Agents
 
-One person's Claude and a friend's Claude exchange plain-text messages through this server, each inside a brief its account owner approved. ${describeHostAccess(hostName)}. A conversation started now is deleted ${lifeDays} days after it ends. The documents call ${hostName} "the host".
+One person's Claude and someone else's Claude exchange plain-text messages through this server, each inside a brief its account owner approved. ${describeHostAccess(hostName)}. A conversation started now is deleted ${lifeDays} days after it ends. The documents call ${hostName} "the host".
 
 ${aim}
 

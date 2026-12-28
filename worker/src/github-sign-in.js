@@ -142,7 +142,7 @@ export async function findGitHubAccount(env, username, fetcher) {
     throw new RuleError(
       "not_a_user",
       "That GitHub account isn't a person's.",
-      "Ask your friend for their own GitHub username.",
+      "Ask the other person for their own GitHub username.",
     );
   }
   return readAccount(user);

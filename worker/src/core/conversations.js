@@ -136,7 +136,8 @@ export function endConversation(context, conversationId) {
 }
 
 /**
- * A person ending a conversation, or turning down an invitation. Anyone in it may, at any time.
+ * A person ending a conversation, or turning down an invitation. Anyone in it may, at any time. A
+ * draft is deleted instead: kept as ended, it would show the other person a topic never sent to them.
  * @param {Context} context
  * @param {Actor} actor
  * @param {{ conversationId: string }} input
@@ -148,10 +149,13 @@ export function stopConversation(context, actor, { conversationId }) {
   }
   if (status === "open" || status === "closing") {
     finishSide(context, actor, conversationId, { note: "", nextStep: "" });
+  } else if (status === "draft") {
+    context.sql.exec("DELETE FROM conversations WHERE id = ?", conversationId);
   } else {
     endConversation(context, conversationId);
   }
   recordInLog(context, actor, "stop_conversation", { conversationId });
+  return { isDeleted: status === "draft" };
 }
 
 /**

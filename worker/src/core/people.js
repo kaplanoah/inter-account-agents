@@ -249,6 +249,8 @@ export function removePerson(context, actor, { personId }) {
     sql.exec(`DELETE FROM ${table} WHERE person_id = ?`, personId);
   }
   const theirs = `(SELECT conversation_id FROM participants WHERE person_id = ?)`;
+  // Kept as ended, a draft would show a topic to someone it was never sent to.
+  sql.exec(`DELETE FROM conversations WHERE status = 'draft' AND id IN ${theirs}`, personId);
   sql.exec(`DELETE FROM turns WHERE conversation_id IN ${theirs}`, personId);
   sql.exec(
     `DELETE FROM questions WHERE answered_at IS NULL AND conversation_id IN ${theirs}`,

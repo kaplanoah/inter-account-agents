@@ -61,6 +61,66 @@ test("a draft stays private to its writer, and an invitation shows only the topi
   assert.equal(server.refuse(sam, "page", "approveBrief", { briefId: id }), "not_found");
 });
 
+/**
+ * A draft from one person to another, which its writer hasn't approved.
+ * @param {ReturnType<typeof createPair>} pair
+ * @param {string} from
+ * @param {string} to
+ */
+function createDraft({ server }, from, to) {
+  const draft = { friendId: to, topic: "A surprise party", goal: "Agree on a time." };
+  const { conversationId } = server.run(from, "chat", "proposeBrief", draft);
+  const isShownTo = (/** @type {string} */ personId) =>
+    server.run(personId, "page", "readOverview").conversations.length > 0;
+  return { conversationId, isShownTo };
+}
+
+test("a draft that is ended is gone, and never shown to the other person", () => {
+  const pair = createPair();
+  const { server, ada, sam } = pair;
+  const { conversationId, isShownTo } = createDraft(pair, sam, ada);
+  assert.deepEqual(server.run(sam, "page", "stopConversation", { conversationId }), {
+    isDeleted: true,
+  });
+  assert.deepEqual([isShownTo(ada), isShownTo(sam)], [false, false]);
+  assert.equal(server.refuse(ada, "page", "readConversation", { conversationId }), "not_found");
+  assert.ok(server.listActions().includes("stop_conversation"));
+});
+
+test("removing someone deletes the drafts they wrote, and those written to them", () => {
+  for (const isFromSam of [true, false]) {
+    const pair = createPair();
+    const { server, ada, sam } = pair;
+    const { isShownTo } = isFromSam ? createDraft(pair, sam, ada) : createDraft(pair, ada, sam);
+    server.run(ada, "page", "removePerson", { personId: sam });
+    assert.equal(isShownTo(ada), false);
+  }
+});
+
+test("a draft that an earlier version ended is deleted, but not an invitation turned down", () => {
+  const pair = createPair();
+  const { server, ada, sam } = pair;
+  const { conversationId, isShownTo } = createDraft(pair, sam, ada);
+  server.sql.exec(
+    "UPDATE conversations SET status = 'ended', ended_at = ? WHERE id = ?",
+    server.context.now,
+    conversationId,
+  );
+  assert.equal(isShownTo(ada), true);
+  tidyUp(server.context);
+  assert.equal(isShownTo(ada), false);
+
+  const invitation = server.run(sam, "chat", "proposeBrief", {
+    friendId: ada,
+    topic: "Dinner",
+    goal: "Agree on a time.",
+  });
+  server.run(sam, "page", "approveBrief", { briefId: invitation.id });
+  server.run(ada, "page", "stopConversation", { conversationId: invitation.conversationId });
+  tidyUp(server.context);
+  assert.deepEqual([isShownTo(ada), isShownTo(sam)], [true, true]);
+});
+
 test("only a person's own answer approves a brief", () => {
   const { server, ada, sam } = createPair();
   const { id } = server.run(ada, "chat", "proposeBrief", {

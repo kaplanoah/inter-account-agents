@@ -79,3 +79,10 @@ test("only a real person's username can be invited", async () => {
     await assert.rejects(find(username, { id: 2, type: "User" }), { code: "bad_username" });
   }
 });
+
+test("a look-up that GitHub never answers says to try again", async () => {
+  const fail = async () => {
+    throw new Error("timed out");
+  };
+  await assert.rejects(findGitHubAccount(env, "sam", fail), { code: "github_failed" });
+});

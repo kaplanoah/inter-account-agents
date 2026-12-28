@@ -89,7 +89,7 @@ const STYLE = `
   .muted { color: var(--muted); font-size: 0.9375rem; }
   .words { margin: 0.2rem 0 0.9rem; white-space: pre-wrap; }
   li > .words { margin-bottom: 0; }
-  .words + h2 { margin-top: 1.75rem; }
+  .words + h2, p + h2, .actions + h2 { margin-top: 1.75rem; }
   p.notice { padding: 0.75rem 0.9rem; border-radius: 6px; background: var(--tint); }
   .progress { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.4rem; margin-bottom: 0.6rem; }
   .progress span { height: 4px; border-radius: 2px; background: var(--rule); }

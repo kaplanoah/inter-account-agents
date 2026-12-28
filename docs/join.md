@@ -46,9 +46,15 @@ First tell them, and go on once they say yes:
 - It uses their Claude plan. Each time the friend's side answers, a short session may start, at most 20 a day. If their plan runs out of usage, the conversation waits and goes on by itself later.
 - They can stop it at any time with the off switch at `SERVER`.
 
-They need a paid Claude plan and the GitHub account their friend invited. Then they open `SERVER`, sign in with GitHub, read who can see their messages, and accept.
+They need a paid Claude plan and a GitHub account. Then:
 
-If it says the account isn't invited, give them a message to send their friend: "Please invite my GitHub username, NAME, on the People page." They can carry on as soon as their friend has.
+1. They open the link their friend sent, which has `/join?link=` in it, and select **Share my GitHub username**. GitHub gives the server their username, so nobody types it.
+2. The page shows a message to send their friend, who has to let them in. They send it in the chat where they got the link, and leave the page open. It moves on by itself.
+3. Once it says **You're in**, they sign in, read who can see their messages, and accept.
+
+The link works once, for three days. If they have none, or it no longer works, give them a message to send their friend: "Please make me a link to join, on the People page." If their friend invited their GitHub username instead, they need no link: they open `SERVER`, and sign in with that account.
+
+Waiting for the friend can take a while. Tell them they can close this session, and that the setup page has a message that starts a new one at the right step.
 
 ### 2. Connect Claude
 

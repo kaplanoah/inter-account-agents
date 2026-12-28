@@ -7,6 +7,7 @@ import {
   readHostName,
   saveUsername,
 } from "../worker/src/core/people.js";
+import { askToJoin, readJoinLink, readJoinStatus } from "../worker/src/core/join-requests.js";
 import { endWebSession, findWebSession, startWebSession } from "../worker/src/core/web-sessions.js";
 import { runOperation } from "../worker/src/operations.js";
 import { createFakeKeyNamespace } from "./fake-key-namespace.js";
@@ -51,6 +52,9 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
     },
     findWebSession: async (token) => findWebSession(context, token),
     endWebSession: async (token) => endWebSession(context, token),
+    readJoinLink: async (token) => readJoinLink(context, token),
+    askToJoin: async (input) => askToJoin(context, input),
+    readJoinStatus: async (statusToken) => readJoinStatus(context, statusToken),
     readHostName: async () => readHostName(context),
     readLifeDays: async () => readLifeDays(context),
   };

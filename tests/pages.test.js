@@ -12,7 +12,7 @@ const readTitles = async (response) =>
 test("the front page says what this is before anything else, and who can invite", async () => {
   const { browse } = createTestWebsite();
   const front = await browse(null, "/");
-  assert.match(await front.clone().text(), /Share your GitHub username with Ada to be invited/);
+  assert.match(await front.clone().text(), /To join, ask Ada for a link/);
   assert.deepEqual(await readTitles(front), [
     "Your Claude and a friend&#39;s Claude can talk to each other.",
     "Privacy and security",

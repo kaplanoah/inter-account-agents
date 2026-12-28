@@ -4,6 +4,7 @@
  */
 export const SESSION_COOKIE = "__Host-session";
 export const SIGN_IN_COOKIE = "__Host-sign-in";
+export const JOIN_COOKIE = "__Host-join";
 
 /**
  * @param {string} name

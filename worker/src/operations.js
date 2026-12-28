@@ -21,6 +21,14 @@ import {
   stopConversation,
 } from "./core/conversations.js";
 import { findHold } from "./core/holds.js";
+import {
+  approveJoinRequest,
+  cancelJoinLink,
+  declineJoinRequest,
+  listJoinLinks,
+  listJoinRequests,
+  makeJoinLink,
+} from "./core/join-requests.js";
 import { recordInLog } from "./core/log.js";
 import { sendMessage } from "./core/messages.js";
 import { setPaused, setServerPaused } from "./core/off-switch.js";
@@ -65,6 +73,7 @@ function readOverview(context, actor) {
     you: person,
     hostName: readHostName(context),
     people: listPeople(context, actor),
+    joinRequests: person.isHost ? listJoinRequests(context, actor) : [],
     proposedBriefs: listProposedBriefs(context, actor),
     openActions: listOpenActions(context, actor),
     conversations: listConversations(context, actor),
@@ -118,6 +127,11 @@ const OPERATIONS = {
   failTaskTest: { via: ["page"], run: failTaskTest },
   listEveryone: { via: ["page"], run: listEveryone },
   invitePerson: { via: ["page"], run: invitePerson },
+  makeJoinLink: { via: ["page"], run: makeJoinLink },
+  listJoinLinks: { via: ["page"], run: listJoinLinks },
+  cancelJoinLink: { via: ["page"], run: cancelJoinLink },
+  approveJoinRequest: { via: ["page"], run: approveJoinRequest },
+  declineJoinRequest: { via: ["page"], run: declineJoinRequest },
   endEverySession: { via: ["page"], run: endEverySession },
   removePerson: { via: ["page"], run: removePerson },
   answerTaskTest: { via: ["background"], run: answerTaskTest },

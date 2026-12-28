@@ -101,6 +101,24 @@ test("a stranger who signs in with GitHub gets nothing", async () => {
   assert.equal((await stranger.visit("/settings")).status, 303);
 });
 
+test("a link used twice at once makes one request, which the host sees", async () => {
+  const made = await (await ada.submit("/do/make-join-link", {})).text();
+  const link = new URL(/Ask to join here: (\S+?)<\/div>/.exec(made)?.[1] ?? "").searchParams;
+  const browsers = [worker.openBrowser(), worker.openBrowser()];
+  const answers = await Promise.all(
+    browsers.map((browser) => browser.signIn("stranger", `/sign-in?${link}`)),
+  );
+  assert.deepEqual(answers.map(({ status }) => status).sort(), [303, 404]);
+  const asked = browsers[answers.findIndex(({ status }) => status === 303)];
+  assert.match(await (await asked.visit("/join")).text(), /My GitHub username is stranger/);
+  assert.equal((await asked.visit("/settings")).status, 303, "asking signs nobody in");
+
+  const people = await (await ada.visit("/people")).text();
+  const requestId = /name="requestId" value="([^"]+)"/.exec(people)?.[1] ?? "";
+  await ada.submit("/do/decline-join-request", { requestId });
+  assert.match(await (await asked.visit("/join")).text(), /no longer waiting/);
+});
+
 test("a sign-in can't be finished in another browser", async () => {
   const start = await worker.openBrowser().visit("/sign-in");
   const state = new URL(start.headers.get("Location") ?? "").searchParams.get("state");

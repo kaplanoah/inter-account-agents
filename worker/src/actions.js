@@ -2,6 +2,7 @@ import { RuleError } from "./core/rule-error.js";
 import { isFireUrl, sendWakeup } from "./delivery.js";
 import { revokeEveryGrant } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
+import { writeJoinLinkPage } from "./pages/join-pages.js";
 import { writeInvitePage } from "./pages/pages.js";
 import { findGitHubAccount } from "./github-sign-in.js";
 import { sealText } from "./server-keys.js";
@@ -20,6 +21,7 @@ const MAX_KEY_LENGTH = 500;
  * @property {import("./core/people.js").Person} person
  * @property {(name: string) => string} readField
  * @property {typeof fetch} fetcher
+ * @property {(time: number) => string} writeTime
  */
 
 /**
@@ -158,6 +160,25 @@ const ACTIONS = {
     await askStore(env, actor, "invitePerson", { signInId, username, name: readField("name") });
     return "/people";
   },
+  "make-join-link": async ({ env, origin, actor, person, writeTime }) => {
+    const { token, expiresAt } = await askStore(env, actor, "makeJoinLink");
+    // In the query, because the live logs leave that out, and friends may be allowed to read them.
+    const link = `${origin}/join?${new URLSearchParams({ link: token })}`;
+    return { page: writeJoinLinkPage({ link, expiresAt: writeTime(expiresAt) }, person) };
+  },
+  "cancel-join-link": async ({ env, actor, readField }) => {
+    await askStore(env, actor, "cancelJoinLink", { linkId: readField("linkId") });
+    return "/people";
+  },
+  "approve-join-request": async ({ env, actor, readField }) => {
+    const input = { requestId: readField("requestId"), name: readField("name") };
+    await askStore(env, actor, "approveJoinRequest", input);
+    return "/people";
+  },
+  "decline-join-request": async ({ env, actor, readField }) => {
+    await askStore(env, actor, "declineJoinRequest", { requestId: readField("requestId") });
+    return "/people";
+  },
   "remove-person": async ({ env, origin, actor, readField }) => {
     const personId = readField("personId");
     // Removal takes effect here; revoking their tokens after it is tidying up.
@@ -172,9 +193,9 @@ const ACTIONS = {
  * such button.
  * @param {string} name
  * @param {URLSearchParams} form
- * @param {{ env: import("./env.js").Env, origin: string, person: import("./core/people.js").Person, fetcher: typeof fetch }} request
+ * @param {{ env: import("./env.js").Env, origin: string, person: import("./core/people.js").Person, fetcher: typeof fetch, writeTime: (time: number) => string }} request
  */
-export async function runAction(name, form, { env, origin, person, fetcher }) {
+export async function runAction(name, form, { env, origin, person, fetcher, writeTime }) {
   const readField = (/** @type {string} */ field) => {
     const value = form.get(field);
     if (value === null) {
@@ -192,5 +213,5 @@ export async function runAction(name, form, { env, origin, person, fetcher }) {
   }
   if (!Object.hasOwn(ACTIONS, name)) return null;
   const actor = { personId: person.id, via: /** @type {const} */ ("page") };
-  return ACTIONS[name]({ env, origin, actor, person, readField, fetcher });
+  return ACTIONS[name]({ env, origin, actor, person, readField, fetcher, writeTime });
 }

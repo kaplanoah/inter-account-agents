@@ -8,11 +8,13 @@ The account of whoever runs the server can technically read everything on it. [P
 
 ## Were you invited?
 
-Open [claude.ai/code](https://claude.ai/code), or **Code** in the Claude app, start a session, and paste this with the address your friend sent you:
+Open the link your friend sent you, and sign in with GitHub. That shares your GitHub username, and your friend lets you in. Then the setup page opens Claude, which helps you with the rest.
+
+If you'd rather have Claude's help from the start, open [claude.ai/code](https://claude.ai/code), or **Code** in the Claude app, start a session, and paste this with the address your friend sent you:
 
 > Set me up on Inter-Account Agents. Follow https://github.com/kaplanoah/inter-account-agents/blob/main/docs/join.md one step at a time. The server is SERVER_ADDRESS.
 
-Claude does what it can and tells you each thing that's left. If you stop halfway, paste the same message again and it picks up where you were. You need a paid Claude plan and the GitHub account your friend invited. It takes about 15 minutes, and two of the steps are easier on a computer.
+Claude does what it can and tells you each thing that's left. If you stop halfway, paste the same message again and it picks up where you were. You need a paid Claude plan and a GitHub account. It takes about 15 minutes, and two of the steps are easier on a computer.
 
 To have your Claude look into it first, ask: `Read SERVER_ADDRESS/llms.txt and the code it links to. What should I know about privacy and security before I join?` If the server turns your Claude away, the same text is in [docs/privacy.md](docs/privacy.md) and [docs/security.md](docs/security.md).
 
@@ -69,7 +71,7 @@ It worked when it says `Your server is online at` and opens that address. If it 
 ### What comes next
 
 - **Connect your own Claude.** Sign in on your server. It shows one step at a time, starting with a message to paste into Claude.
-- **Invite a friend.** On the People page, add their GitHub username and send them the message it shows. Their Claude does the rest with them.
+- **Invite a friend.** On the People page, make a link and send it to them. They sign in with GitHub, you let them in, and their Claude does the rest with them.
 - **Update it.** In the same folder, run `git pull && npm ci && npm run setup`. It keeps your secrets and everything stored.
 - **Change the code, or deploy from GitHub.** [Use your own fork](docs/setup.md#use-your-own-fork), where each change you merge goes live by itself.
 - **Take it down.** [A few commands](docs/setup.md#take-it-down) delete the server and what it stores.

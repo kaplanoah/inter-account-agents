@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { findNextDueTime, tidyUp } from "./core/housekeeping.js";
+import { askToJoin, readJoinLink, readJoinStatus } from "./core/join-requests.js";
 import {
   acceptPrivacy,
   ensureHost,
@@ -228,6 +229,26 @@ export class ServerStore extends DurableObject {
   /** @param {string} token */
   endWebSession(token) {
     return hideDetails("endWebSession failed", async () => endWebSession(this.#open(), token));
+  }
+
+  /** @param {string} token */
+  readJoinLink(token) {
+    return hideDetails("readJoinLink failed", async () => readJoinLink(this.#open(), token));
+  }
+
+  /** @param {{ token: string, signInId: string, username: string }} input */
+  askToJoin(input) {
+    return hideDetails("askToJoin failed", async () => {
+      const context = this.#open();
+      return context.transact(() => askToJoin(context, input));
+    });
+  }
+
+  /** @param {string} statusToken */
+  readJoinStatus(statusToken) {
+    return hideDetails("readJoinStatus failed", async () =>
+      readJoinStatus(this.#open(), statusToken),
+    );
   }
 
   readHostName() {

@@ -104,6 +104,21 @@ const TABLES = [
     test_code_hash TEXT,
     changed_at INTEGER NOT NULL
   )`,
+  // Links a host made for friends to ask to join. A link is deleted once it's used.
+  `CREATE TABLE IF NOT EXISTS join_links (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at INTEGER NOT NULL
+  )`,
+  // Who has asked to join. An approved one stays only so that their browser can move on.
+  `CREATE TABLE IF NOT EXISTS join_requests (
+    id TEXT PRIMARY KEY,
+    sign_in_id TEXT NOT NULL UNIQUE,
+    username TEXT NOT NULL,
+    status_token_hash TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL CHECK (status IN ('waiting', 'approved')),
+    requested_at INTEGER NOT NULL
+  )`,
   // Whose background Claude last ran without its guard. Their `task_status` says unanswered.
   `CREATE TABLE IF NOT EXISTS guard_failures (
     person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE

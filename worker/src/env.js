@@ -28,6 +28,9 @@ import { RuleError } from "./core/rule-error.js";
  * @property {(personId: string, username: string) => Promise<string>} startWebSession
  * @property {(token: string) => Promise<Person | null>} findWebSession
  * @property {(token: string) => Promise<void>} endWebSession
+ * @property {(token: string) => Promise<import("./core/join-requests.js").JoinLinkState>} readJoinLink
+ * @property {(input: { token: string, signInId: string, username: string }) => Promise<import("./core/join-requests.js").JoinAnswer>} askToJoin
+ * @property {(statusToken: string) => Promise<ReturnType<typeof import("./core/join-requests.js").readJoinStatus>>} readJoinStatus
  * @property {() => Promise<string>} readHostName
  * @property {() => Promise<number>} readLifeDays
  */

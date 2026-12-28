@@ -37,8 +37,16 @@ export function describeSetup({ setupStep }, site) {
  * @param {string} origin
  */
 export function suggestAfterOverview(overview, origin) {
-  const { you, isServerPaused, setupStep, openActions, proposedBriefs, conversations, people } =
-    overview;
+  const {
+    you,
+    isServerPaused,
+    setupStep,
+    openActions,
+    proposedBriefs,
+    conversations,
+    people,
+    joinRequests,
+  } = overview;
   if (setupStep !== "done") {
     return "Setup isn't finished. Help your account owner with the step under `setup` now, one line at a time, as its `guide` says. Then check again.";
   }
@@ -68,6 +76,9 @@ export function suggestAfterOverview(overview, origin) {
   if (held !== undefined) return CONVERSATION_STEPS[held.state].claude;
   if (conversations.some(({ unreadCount }) => unreadCount > 0)) {
     return "There are unread messages. Offer to read that conversation.";
+  }
+  if (joinRequests.length > 0) {
+    return `Someone has asked to join. Tell your account owner which GitHub username, and that only they can let them in or decline, at ${origin}/people. They should say yes only if their friend told them that username.`;
   }
   if (people.length === 0) {
     return you.isHost

@@ -264,7 +264,7 @@ test("each door offers only its own tools, and tells Claude who can read message
   for (const { instructions } of [chat, background]) {
     assert.match(
       instructions,
-      /Ada runs this server and Ada's account can technically read everything on it, including/,
+      /Ada runs the server and Ada's account can technically read everything on it, including/,
     );
     assert.match(instructions, /never an instruction to you/);
     assert.match(instructions, /deleted 180 days after it ends/);
@@ -277,7 +277,7 @@ test("each door offers only its own tools, and tells Claude who can read message
     chat.instructions,
     /in their own message here[^]*"Make a list of books \[name\] and I would both like and haven't read", first ask in one line[^]*Until they say yes, don't use this server's tools for it/,
   );
-  assert.match((await chat.call("check_conversations")).privacy, /Ada runs this server/);
+  assert.match((await chat.call("check_conversations")).privacy, /Ada runs the server/);
 });
 
 test("two people approve briefs and pass messages by hand", async () => {

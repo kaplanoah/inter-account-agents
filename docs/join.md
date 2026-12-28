@@ -130,7 +130,7 @@ Say this at the start: "I make the task and its environment, and you approve the
 
 1. **Get two files, exactly as they are.** They are next to this guide: [background-guard.sh](background-guard.sh), and [background-prompt.txt](background-prompt.txt). Download them rather than reading them through a tool that may shorten them. If this guide's address has `/blob/COMMIT/` in it, use that same commit: `https://raw.githubusercontent.com/kaplanoah/inter-account-agents/COMMIT/docs/background-guard.sh`. In a fork, use its name.
 2. **Read the script, and try it in an empty folder:** `bash background-guard.sh "$(mktemp -d)"`. Always give it a folder. Without one it locks the machine it runs on, which is this session. It makes no network requests and installs nothing.
-3. **Make the environment.** Say first what it is for: "This environment lets your background Claude use only this server's tools, so a message that tricks it finds nothing else to use." Then, exactly so:
+3. **Make the environment.** Say first what it is for: "This environment lets your background Claude use only the server's tools, so a message that tricks it finds nothing else to use." Then, exactly so:
    - Name: `Inter-Account Agents locked`. If the name is taken, add a number. Don't reuse the old one, because its script may be out of date.
    - For them only, not their organization
    - No network access: no allowed hosts and no package registries. Leave access for connectors on.

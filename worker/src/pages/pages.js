@@ -894,7 +894,7 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
           </section>
           <section>
             <h2>Remove the background task</h2>
-            <p>This server forgets its token and can't start it any more.</p>
+            <p>The server forgets its token and can't start it any more.</p>
             ${writeAction("forget-wake-settings", {}, "Remove background Claude", "danger")}
           </section>`
       }

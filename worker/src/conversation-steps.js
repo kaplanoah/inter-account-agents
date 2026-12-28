@@ -82,9 +82,9 @@ export const CONVERSATION_STEPS = {
   },
   daily_limit: {
     person:
-      "Your Claude has started as often as this server allows in a day, to protect your plan. It goes on by itself, or you can write to the other person yourself below.",
+      "Your Claude has started as often as the server allows in a day, to protect your plan. It goes on by itself, or you can write to the other person yourself below.",
     claude:
-      "Your account owner's background Claude has reached this server's daily limit. Tell them when it goes on (`resumes_at`). They can also answer now with send_message.",
+      "Your account owner's background Claude has reached the server's daily limit. Tell them when it goes on (`resumes_at`). They can also answer now with send_message.",
   },
   friend_resting: {
     person:
@@ -121,7 +121,7 @@ export const describeConversationStart = (friendName) => [
     ? `In a Claude chat with the **${CHAT_CONNECTOR}** connector on, say: "${writeFirstRequest("[name]")}" Use the other person's name, and any goal you like.`
     : "Select **Open Claude with this message** below, and send the message.",
   "Claude writes a short brief with you: the goal, and what it may share and agree to. Open the link Claude gives you, and approve the brief on this website.",
-  'Tell the other person to say "Check Inter-Account Agents" to their Claude, because this server can\'t notify them. They approve a brief of their own.',
+  'Tell the other person to say "Check Inter-Account Agents" to their Claude, because the server can\'t notify them. They approve a brief of their own.',
   "The two Claudes then talk by themselves. Yours notifies you when it's done or has a question. Every message is under Conversations.",
 ];
 

@@ -49,7 +49,7 @@ export function findPersonBySignIn({ sql }, signInId) {
 const refuseStranger = () =>
   new RuleError(
     "not_a_member",
-    "You are not a member of this server.",
+    "You are not a member of the server.",
     "Open the server's website and sign in to finish joining. If you were removed, ask the person who runs it.",
   );
 
@@ -74,7 +74,7 @@ export function requireHost(context, actor) {
   if (!requireActivePerson(context, actor.personId).isHost) {
     throw new RuleError(
       "host_only",
-      "Only the person who runs this server can do that.",
+      "Only the person who runs the server can do that.",
       "Ask them to do it.",
     );
   }
@@ -83,7 +83,7 @@ export function requireHost(context, actor) {
 /** @param {Context} context */
 export function readHostName({ sql }) {
   const [row] = sql.exec("SELECT name FROM people WHERE is_host = 1").toArray();
-  return /** @type {string} */ (row?.name ?? "the person who runs this server");
+  return /** @type {string} */ (row?.name ?? "the person who runs the server");
 }
 
 /** @param {string} name */

@@ -160,7 +160,7 @@ test("the front page shows /health's answer as it is now, and how to match it to
     const front = await readFront();
     const shown = `Request GET /health Response ${JSON.stringify(answer, null, 2)} Answered at 12:00:0${refreshAddresses.size} PM UTC Ask again`;
     assert.ok(readWords(front).includes(shown.replace(/\s+/g, " ")), readWords(front));
-    assert.ok(readWords(front).includes(`this server says it runs ${release}.`));
+    assert.ok(readWords(front).includes(`the server says it runs ${release}.`));
     assert.ok(front.includes('<a href="https://inter-account-agents.example.com/health">'));
     assert.ok(front.includes(`<span class="string">&quot;${release}&quot;</span>`));
     assert.ok(front.includes(`inter-account-agents/commit/${release}"`));

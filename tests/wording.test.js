@@ -26,3 +26,17 @@ test("the other person is someone else, never a friend or a made-up name", () =>
   );
   assert.deepEqual(found, []);
 });
+
+test("people read about the server, never this server", () => {
+  // A Claude may have other servers, so what the doors tell it says which one is meant.
+  const files = execFileSync("git", ["ls-files", ...PLACES], { encoding: "utf8" })
+    .split("\n")
+    .filter((name) => /\.(js|md)$/.test(name) && !name.startsWith("worker/src/doors/"));
+  const found = files.flatMap((file) =>
+    readFileSync(file, "utf8")
+      .split("\n")
+      .filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line) && /\bthis server\b(?! URL)/i.test(line))
+      .map((line) => `${file}: ${line.trim().slice(0, 200)}`),
+  );
+  assert.deepEqual(found, []);
+});

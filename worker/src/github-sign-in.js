@@ -174,6 +174,6 @@ function makeGitHubError() {
   return new RuleError(
     "github_failed",
     "GitHub didn't answer as expected.",
-    "Try again in a minute. If it keeps failing, tell the person who runs this server.",
+    "Try again in a minute. If it keeps failing, tell the person who runs the server.",
   );
 }

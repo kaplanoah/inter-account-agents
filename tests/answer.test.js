@@ -288,13 +288,13 @@ test("nobody joins without the full privacy notice, and other pages link to the 
   );
   assert.match(
     joinPage,
-    /<p> Ada runs this server and Ada&#39;s account can technically read everything on it, including/,
+    /<p> Ada runs the server and Ada&#39;s account can technically read everything on it, including/,
   );
   assert.match(joinPage, /Per the <a href="\/privacy">privacy policy<\/a>, Ada can change that/);
   assert.match(joinPage, full);
   assert.match(
     (await (await browse(ada, "/settings")).text()).replace(/\s+/g, " "),
-    /<p> Ada runs this server and Ada&#39;s account can technically read everything on it\. More about/,
+    /<p> Ada runs the server and Ada&#39;s account can technically read everything on it\. More about/,
   );
   for (const [browser, path] of /** @type {const} */ ([
     [null, "/"],
@@ -347,7 +347,7 @@ test("an agent can read who runs the server, which code, and where to check", as
   const text = await response.text();
   assert.match(
     text,
-    /Ada runs this server and Ada's account can technically read everything on it\./,
+    /Ada runs the server and Ada's account can technically read everything on it\./,
   );
   assert.match(text, /inter-account-agents\/tree\/0123456789ab$/m);
   assert.match(text, /wrote them about itself, so they check it against GitHub and Cloudflare/);

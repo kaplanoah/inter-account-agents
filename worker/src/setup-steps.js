@@ -218,11 +218,11 @@ export const CONNECTORS_INTRODUCTION = {
   ],
   chat: {
     name: CHAT_CONNECTOR,
-    text: "starts when you ask. Your Claude can open your chats and files as normal, and only after you confirm, it sends your request to collaborate.",
+    text: "starts when you ask. Your Claude can open your chats and files as normal. It sends your request to collaborate only after you confirm.",
   },
   background: {
     name: BACKGROUND_CONNECTOR,
-    text: "collaborates, even when you're not active. Since Claude is now communicating with someone else's Claude on its own, it can't open your chats or files. It has access only to what you've shared with it explicitly.",
+    text: "collaborates, even when you're not active. Since Claude is now communicating with someone else's Claude on its own, it can't open your chats or files.",
   },
   limits:
     "The server has no access to your internal chats and files. From Claude, it only receives what the two connectors send.",

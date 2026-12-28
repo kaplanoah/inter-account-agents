@@ -85,7 +85,7 @@ const STYLE = `
   ul.plain li { margin: 0; padding-block: 0.9rem; border-top: 1px solid var(--rule); }
   ul.plain li:first-child { padding-top: 0; border-top: 0; }
   ul.plain li > a:first-child { font-weight: 600; }
-  .picture { display: block; width: 100%; max-width: 33.75rem; margin: 2.5rem auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .picture { display: block; width: 100%; max-width: 36.25rem; margin: 2.5rem auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .picture text { fill: currentColor; stroke: none; font-size: 15px; }
   .picture .strong { font-weight: 600; }
   .picture .middle { text-anchor: middle; }
@@ -96,11 +96,12 @@ const STYLE = `
   .picture .solid { fill: currentColor; }
   .picture .tint { fill: var(--tint); stroke: none; }
   .picture .outlined { fill: var(--background); }
+  .picture g.outlined { stroke-width: 1.25; }
   .picture .box { fill: var(--background); stroke: var(--rule); stroke-width: 1.5; }
   .picture .filled { fill: currentColor; stroke: var(--background); stroke-width: 1.5; }
   .picture .filled + .lines { stroke: var(--background); }
   .picture .shaft { stroke-width: 4; stroke-linecap: butt; }
-  .picture .bar { stroke: var(--border); stroke-width: 3; }
+  .picture .wall { stroke: var(--border); stroke-width: 3; stroke-linecap: butt; }
   .picture .end { text-anchor: end; }
   .picture .yours rect { fill: var(--tint); stroke: none; }
   .picture .dark rect { fill: currentColor; }

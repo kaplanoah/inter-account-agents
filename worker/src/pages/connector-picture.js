@@ -6,20 +6,20 @@ import { html } from "./html.js";
  * someone else's Claude. An arrow points away from whoever starts something. The first connector's
  * goes one way, because it only acts when you ask. The second one's goes both ways, because each
  * side can start there. Your chats and files are between the two: open to the first, and
- * behind a bar with a lock for the second.
+ * locked to the second.
  * The colors are in the stylesheet, so they follow the page into the dark.
  */
 
-const WIDTH = 540;
-const CENTER = WIDTH / 2;
-const BOX = { width: 172, top: 140, height: 222 };
-const FIRST = { box: 68, center: 154 };
-const SECOND = { box: 356, center: 442 };
+const WIDTH = 580;
+const BOX = { width: 184, top: 140, height: 234 };
+const FIRST = { box: 68, center: 160 };
+const SECOND = { box: 384, center: 476 };
+/** The line that everything is centered on, midway between the arrows of the two connectors. */
+const CENTER = (FIRST.center + SECOND.center) / 2;
 /** The middle of the boxes, from top to bottom. */
 const HALFWAY = BOX.top + BOX.height / 2;
-/** The middle of your chats and files, and the bar that keeps the second connector out. */
-const MIDDLE = 289;
-const BAR = 340;
+/** The locks, halfway down and equally far from their boxes. */
+const LOCKS = { open: 271, closed: 365 };
 /** Where the layer of your Claude ends, so the ones below follow it. */
 const END = BOX.top + BOX.height;
 const LINE = 19;
@@ -105,9 +105,9 @@ const drawConnector = ({ box }, number, { name }) =>
       height="${BOX.height}"
       rx="10"
     />
-    <circle class="solid" cx="${box + 23}" cy="${BOX.top + 26}" r="11" />
-    <text class="number" x="${box + 23}" y="${BOX.top + 31.5}">${number}</text>
-    ${writeLines(box + 40, BOX.top + 22, name, "strong")}`;
+    <circle class="solid" cx="${box + 26}" cy="${BOX.top + 32}" r="11" />
+    <text class="number" x="${box + 26}" y="${BOX.top + 37.5}">${number}</text>
+    ${writeLines(box + 47, BOX.top + 28, name, "strong")}`;
 
 /** @param {number} x @param {number} y */
 const drawChat = (x, y) =>
@@ -120,13 +120,21 @@ const drawChat = (x, y) =>
 const drawFile = (x, y) =>
   html`<path class="outlined" d="M${x} ${y}h12l7 7v18h-19zM${x + 12} ${y}v7h7" />
     <path d="M${x + 5} ${y + 13}h9M${x + 5} ${y + 18.5}h6" />`;
-/** @param {number} x */
-const drawLock = (x) =>
-  html`<path d="M${x - 5} ${HALFWAY - 2}v-4a5 5 0 0 1 10 0v4" />
-    <rect class="solid" x="${x - 8}" y="${HALFWAY - 2}" width="16" height="13" rx="2.500" />`;
-
-/** The first connector's way in. @param {number} y */
-const drawAccess = (y) => html`<path d="M246 ${y}h20M261 ${y - 5}l5 5-5 5" />`;
+/**
+ * A lock, halfway down. The closed one sits in a gap of the line that keeps the second connector out.
+ * @param {number} x
+ * @param {{ open: boolean }} state
+ */
+const drawLock = (x, { open }) =>
+  html`<path d="M${x - 5} ${HALFWAY - 1}v-${open ? 7 : 4}a5 5 0 0 1 10 0v${open ? 1 : 4}" />
+    <rect
+      class="${open ? "outlined" : "solid"}"
+      x="${x - 8}"
+      y="${HALFWAY - 1}"
+      width="16"
+      height="13"
+      rx="2.500"
+    />`;
 
 const { you, yourClaude, chats, files, server, theirClaude, first, second, description } =
   CONNECTORS_PICTURE;
@@ -147,17 +155,20 @@ export const CONNECTOR_PICTURE = html`<svg
   ${writeLines(SECOND.center + 13, 97, [second.withYou])} ${drawLayer(132, BOX.height + 16)}
   ${drawClaude(21, HALFWAY - 37, "outlined")}
   ${writeLines(36, HALFWAY + 15, yourClaude, "strong middle")} ${drawConnector(FIRST, 1, first)}
-  ${drawMessage(FIRST.box + 12, BOX.top + 60, 140, first.request, "yours")}
+  ${drawMessage(FIRST.box + 15, BOX.top + 70, 140, first.request, "yours")}
   ${drawConnector(SECOND, 2, second)}
-  ${drawMessage(SECOND.box + 12, BOX.top + 60, 140, second.question, "outlined")}
-  ${drawMessage(SECOND.box + 40, BOX.top + 139, 122, second.answer, "dark")}
-  ${drawChat(MIDDLE - 13, HALFWAY - 73)}
-  <text class="middle" x="${MIDDLE}" y="${HALFWAY - 26}">${chats}</text>
-  ${drawFile(MIDDLE - 9.5, HALFWAY + 20)}
-  <text class="middle" x="${MIDDLE}" y="${HALFWAY + 67}">${files}</text>
-  ${drawAccess(HALFWAY - 62)} ${drawAccess(HALFWAY + 33)}
-  <path class="bar" d="M${BAR} ${BOX.top + 6}V${HALFWAY - 22}M${BAR} ${HALFWAY + 22}V${END - 6}" />
-  ${drawLock(BAR)} ${drawArrow(FIRST.center, END + 16)}
+  ${drawMessage(SECOND.box + 15, BOX.top + 70, 140, second.question, "outlined")}
+  ${drawMessage(SECOND.box + 47, BOX.top + 149, 122, second.answer, "dark")}
+  ${drawChat(CENTER - 13, HALFWAY - 69)}
+  <text class="middle" x="${CENTER}" y="${HALFWAY - 22}">${chats}</text>
+  ${drawFile(CENTER - 9.5, HALFWAY + 23)}
+  <text class="middle" x="${CENTER}" y="${HALFWAY + 70}">${files}</text>
+  ${drawLock(LOCKS.open, { open: true })} ${drawLock(LOCKS.closed, { open: false })}
+  <path
+    class="wall"
+    d="M${LOCKS.closed} ${BOX.top - 8}V${HALFWAY - 20}M${LOCKS.closed} ${HALFWAY + 22}V${END + 8}"
+  />
+  ${drawArrow(FIRST.center, END + 16)}
   ${writeLines(FIRST.center - 13, END + 53, [first.withServer], "end")}
   ${drawArrow(SECOND.center, END + 16, { up: true })}
   ${writeLines(SECOND.center + 13, END + 53, [second.withServer])} ${drawLayer(END + 88, 48)}
@@ -167,6 +178,6 @@ export const CONNECTOR_PICTURE = html`<svg
   <text class="strong" x="${CENTER - 16}" y="${END + 117.5}">${server}</text>
 
   ${drawArrow(CENTER, END + 144, { up: true })} ${drawLayer(END + 216, 48)}
-  ${drawClaude(CENTER - 97, END + 225, "filled")}
-  <text class="strong" x="${CENTER - 55}" y="${END + 245.5}">${theirClaude}</text>
+  ${drawClaude(CENTER - 99, END + 225, "filled")}
+  <text class="strong" x="${CENTER - 57}" y="${END + 245.5}">${theirClaude}</text>
 </svg>`;

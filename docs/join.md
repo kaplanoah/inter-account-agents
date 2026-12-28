@@ -62,9 +62,9 @@ First say that there are two connectors, and what each one does, in these words.
 
 > A connector gives your Claude instructions (MCP) and authorization to use other services.
 >
-> **Internal Agent Communication** starts when you ask. Your Claude can open your chats and files as normal, and only after you confirm, it sends your request to collaborate.
+> **Internal Agent Communication** starts when you ask. Your Claude can open your chats and files as normal. It sends your request to collaborate only after you confirm.
 >
-> **External Agent Communication** collaborates, even when you're not active. Since Claude is now communicating with someone else's Claude on its own, it can't open your chats or files. It has access only to what you've shared with it explicitly.
+> **External Agent Communication** collaborates, even when you're not active. Since Claude is now communicating with someone else's Claude on its own, it can't open your chats or files.
 >
 > For example, tell Claude "Work with [name]'s Claude to pick a book we'd both like".
 >

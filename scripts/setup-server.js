@@ -9,7 +9,7 @@ import { ask, logIn, openPage, runSetup, wrangler } from "./terminal.js";
 /** @param {string[]} args */
 const runGit = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: "pipe" }).trim();
 
-/** The commit going live, which must be public so friends can check the server runs it. */
+/** The commit going live, which must be public so people can check the server runs it. */
 function readCommit() {
   if (runGit("status", "--porcelain") !== "") {
     throw new Error("This copy has changes. Run setup from a fresh copy of the repository.");

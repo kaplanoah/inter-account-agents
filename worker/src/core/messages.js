@@ -43,7 +43,7 @@ function checkSendingAllowed(context, actor, conversationId) {
     throw new RuleError(
       "not_approved",
       "Not everyone in this conversation has approved a brief.",
-      "Approve yours if you haven't. Otherwise it starts once your friend approves theirs.",
+      "Approve yours if you haven't. Otherwise it starts once the other person approves theirs.",
     );
   }
   const everyone = [

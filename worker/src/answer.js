@@ -136,7 +136,7 @@ async function answerProblem(request, env, error) {
     "Something broke",
     {
       message: "The server hit a problem it didn't expect. It isn't something you did.",
-      next: "Try again in a minute. If it keeps happening, tell the person who runs this server.",
+      next: "Try again in a minute. If it keeps happening, tell the person who runs the server.",
       link: findStartPage(person),
     },
     person,

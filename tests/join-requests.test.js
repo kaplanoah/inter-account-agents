@@ -213,7 +213,7 @@ test("a friend goes from the link to joining, with a next step on every page", a
   assert.match(await waiting.text(), /Ada has your request[^]*My GitHub username is sam/);
 
   const people = await (await browse(ada, "/people")).text();
-  assert.match(people, /Say yes only if your friend told you[^]*github\.com\/sam/);
+  assert.match(people, /Say yes only if the person you invited told you[^]*github\.com\/sam/);
   const requestId = /name="requestId" value="([^"]+)"/.exec(people)?.[1] ?? "";
   await submit(ada, "/do/approve-join-request", { requestId, name: "Sam" });
   const approved = await visit("/join");

@@ -51,7 +51,7 @@ export const writeAlreadyJoinedPage = (person) =>
       </p>
       ${
         person.isHost &&
-        html`<p>To see what your friend sees, open the link in a private window.</p>`
+        html`<p>To see what the person you invite sees, open the link in a private window.</p>`
       }
       <p><a class="button" href="/conversations">Go to your conversations</a></p>
     </section>`,
@@ -71,8 +71,8 @@ export function writeJoinStatusPage(request, hostName, origin) {
       html`<section>
         <p>
           <strong>Next:</strong> sign in, in case ${hostName} let you in or you've looked at your
-          request in another browser. If that doesn't work and you still want to join, ask your
-          friend for a new link.
+          request in another browser. If that doesn't work and you still want to join, ask the
+          person who invited you for a new link.
         </p>
         <p><a class="button" href="/sign-in">Sign in with GitHub</a></p>
       </section>`,
@@ -115,8 +115,8 @@ export const writeJoinLinkProblemPage = (hostName) =>
         "This link no longer works",
         html`<section>
           <p>
-            It works once, and only for a few days. If you haven't used it, tell your friend,
-            because someone else may have, and ask for a new one.
+            It works once, and only for a few days. If you haven't used it, tell the person who sent
+            it, because someone else may have, and ask for a new one.
           </p>
           <p><strong>Next:</strong> if you have used it, sign in to go on from there.</p>
           <p><a class="button" href="/sign-in?returnTo=/setup">Sign in with GitHub</a></p>
@@ -137,10 +137,10 @@ export const writeJoinLinkProblemPage = (hostName) =>
  */
 export const writeJoinLinkPage = ({ link, expiresAt }, host) =>
   writePage(
-    "Send this to your friend",
+    "Send this to the person you're inviting",
     html`<section>
       ${writeCopyText(
-        "Copy this message and send it to your friend",
+        "Copy this message and send it to the person you're inviting",
         `Let's have our Claudes talk to each other. Ask to join here: ${link}`,
       )}
       <p>
@@ -148,8 +148,8 @@ export const writeJoinLinkPage = ({ link, expiresAt }, host) =>
         itself: you still say yes to whoever asks.
       </p>
       <p>
-        <strong>Next:</strong> your friend signs in with GitHub and tells you. Then let them in on
-        the People page.
+        <strong>Next:</strong> they sign in with GitHub and tell you. Then let them in on the People
+        page.
       </p>
       <p><a class="button" href="/people">Back to People</a></p>
     </section>`,
@@ -167,8 +167,9 @@ export const writeJoinRequests = (requests, { maxNameLength, writeTime }) =>
   html`<section>
     <h2>Waiting for your yes</h2>
     <p>
-      Say yes only if your friend told you this username, in a chat where you know it's them. Anyone
-      who got hold of the link could have asked. If your friend says the link didn't work, decline.
+      Say yes only if the person you invited told you this username, in a chat where you know it's
+      them. Anyone who got hold of the link could have asked. If they say the link didn't work,
+      decline.
     </p>
     <ul class="plain">
       ${requests.map(

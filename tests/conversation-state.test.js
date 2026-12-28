@@ -101,5 +101,5 @@ test("the conversation page shows the suggestion as text, with where it came fro
   const page = await (await browse(ada, `/conversations/${conversationId}`)).text();
   assert.match(page, /<strong>Next:<\/strong> This is finished/);
   assert.match(page, /&lt;b&gt;add dinner&lt;\/b&gt;/);
-  assert.match(page, /after reading your friend's messages/);
+  assert.match(page, /after reading the other person's messages/);
 });

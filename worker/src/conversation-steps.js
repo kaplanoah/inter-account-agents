@@ -1,3 +1,5 @@
+import { CHAT_CONNECTOR } from "./connector-names.js";
+
 /**
  * What to do next in a conversation: `person` is said to them on the website, and `claude` to their
  * own Claude in a chat.
@@ -11,7 +13,7 @@ export const CONVERSATION_STEPS = {
   },
   question: {
     person:
-      "Your Claude needs an answer. Write to your friend yourself below, or ask Claude for a new brief that settles it. Nothing more is sent for you until then.",
+      "Your Claude needs an answer. Write to the other person yourself below, or ask Claude for a new brief that settles it. Nothing more is sent for you until then.",
     claude:
       "Ask your account owner the question in the note. Then either send_message with their answer, or propose_brief with this conversation_id so your background Claude can go on.",
   },
@@ -28,21 +30,21 @@ export const CONVERSATION_STEPS = {
   },
   waiting_for_approval: {
     person:
-      "Let your friend know, because the server can't notify them. They ask their Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
+      "Let the other person know, because the server can't notify them. They ask their Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
     claude:
-      "Tell your account owner to let their friend know, because the server can't notify them. The friend asks their own Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
+      "Tell your account owner to let the other person know, because the server can't notify them. The other person asks their own Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
   },
   friend_finished: {
     person:
-      "Your friend's side has finished. Your Claude is writing your report. If none comes within a day, read the messages here.",
+      "The other person's side has finished. Your Claude is writing your report. If none comes within a day, read the messages here.",
     claude:
-      "The friend's side has finished, and your background Claude is writing its report. Read the messages now if your account owner can't wait.",
+      "The other person's side has finished, and your background Claude is writing its report. Read the messages now if your account owner can't wait.",
   },
   question_closed: {
     person:
-      "Your friend's side has finished, so your Claude's question no longer needs an answer. Read the messages here, then select End conversation.",
+      "The other person's side has finished, so your Claude's question no longer needs an answer. Read the messages here, then select End conversation.",
     claude:
-      "The friend's side has finished, so the question no longer needs an answer. Tell your account owner how it went, then offer to call stop_conversation.",
+      "The other person's side has finished, so the question no longer needs an answer. Tell your account owner how it went, then offer to call stop_conversation.",
   },
   brief_used_up: {
     person:
@@ -52,9 +54,9 @@ export const CONVERSATION_STEPS = {
   },
   friends_brief_used_up: {
     person:
-      "Your friend's brief has reached its limit or its end date. To go on, they have to approve a new one, so let them know.",
+      "The other person's brief has reached its limit or its end date. To go on, they have to approve a new one, so let them know.",
     claude:
-      "The friend's brief has reached its limit or end date. Suggest your account owner asks the friend to approve a new one.",
+      "The other person's brief has reached its limit or end date. Suggest your account owner asks the other person to approve a new one.",
   },
   paused: {
     person: "Your off switch is on. To go on, turn your Claude back on under Conversations.",
@@ -74,21 +76,21 @@ export const CONVERSATION_STEPS = {
   },
   resting: {
     person:
-      "Your Claude has stopped for now. Most likely your Claude plan has run out of usage: check at claude.ai/settings/usage. It is tried again by itself, so you can wait, or write to your friend yourself below. If you have usage left, test it on the setup page.",
+      "Your Claude has stopped for now. Most likely your Claude plan has run out of usage: check at claude.ai/settings/usage. It is tried again by itself, so you can wait, or write to the other person yourself below. If you have usage left, test it on the setup page.",
     claude:
       "Your account owner's background Claude has stopped for now, most likely because their plan has run out of usage. Tell them when it is tried again (`resumes_at`), and that they can check at claude.ai/settings/usage. They can also answer now with send_message.",
   },
   daily_limit: {
     person:
-      "Your Claude has started as often as this server allows in a day, to protect your plan. It goes on by itself, or you can write to your friend yourself below.",
+      "Your Claude has started as often as the server allows in a day, to protect your plan. It goes on by itself, or you can write to the other person yourself below.",
     claude:
-      "Your account owner's background Claude has reached this server's daily limit. Tell them when it goes on (`resumes_at`). They can also answer now with send_message.",
+      "Your account owner's background Claude has reached the server's daily limit. Tell them when it goes on (`resumes_at`). They can also answer now with send_message.",
   },
   friend_resting: {
     person:
-      "Your friend's Claude has stopped for now, most likely at a limit. It is tried again by itself. If it's urgent, ask your friend directly.",
+      "The other person's Claude has stopped for now, most likely at a limit. It is tried again by itself. If it's urgent, ask the other person directly.",
     claude:
-      "The friend's Claude has stopped for now, most likely at a limit. Tell your account owner when it is tried again (`resumes_at`). If it's urgent, they can ask their friend directly.",
+      "The other person's Claude has stopped for now, most likely at a limit. Tell your account owner when it is tried again (`resumes_at`). If it's urgent, they can ask the other person directly.",
   },
   action_waiting: {
     person:
@@ -116,10 +118,10 @@ export const writeFirstRequest = (friendName) =>
  */
 export const describeConversationStart = (friendName) => [
   friendName === null
-    ? `In a Claude chat with the **Inter-Account Agents** connector on, say: "${writeFirstRequest("Sam")}" Use your friend's name, and any goal you like.`
+    ? `In a Claude chat with the **${CHAT_CONNECTOR}** connector on, say: "${writeFirstRequest("[name]")}" Use the other person's name, and any goal you like.`
     : "Select **Open Claude with this message** below, and send the message.",
   "Claude writes a short brief with you: the goal, and what it may share and agree to. Open the link Claude gives you, and approve the brief on this website.",
-  'Tell your friend to say "Check Inter-Account Agents" to their Claude, because this server can\'t notify them. They approve a brief of their own.',
+  'Tell the other person to say "Check Inter-Account Agents" to their Claude, because the server can\'t notify them. They approve a brief of their own.',
   "The two Claudes then talk by themselves. Yours notifies you when it's done or has a question. Every message is under Conversations.",
 ];
 
@@ -132,5 +134,5 @@ export const describeNames = (isHost) =>
     isHost
       ? "Claude knows everyone here by the name you gave them on People."
       : "Claude knows the host, and everyone you've talked with, by name. For anyone else here, add their GitHub username the first time.",
-    'If Claude doesn\'t know what you mean, start with "Use Inter-Account Agents".',
+    `If Claude doesn't know what you mean, start with "Use ${CHAT_CONNECTOR}".`,
   ].join(" ");

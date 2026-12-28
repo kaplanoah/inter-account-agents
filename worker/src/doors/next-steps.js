@@ -89,12 +89,12 @@ export function suggestAfterOverview(overview, origin) {
     return "There are unread messages. Offer to read that conversation.";
   }
   if (joinRequests.length > 0) {
-    return `Someone has asked to join. Tell your account owner which GitHub username, and that only they can let them in or decline, at ${origin}/people. They should say yes only if their friend told them that username.`;
+    return `Someone has asked to join. Tell your account owner which GitHub username, and that only they can let them in or decline, at ${origin}/people. They should say yes only if the person they invited told them that username.`;
   }
   if (people.length === 0) {
     return you.isHost
-      ? `Nobody else has joined yet. Your account owner can invite a friend at ${origin}/people. Once the friend has joined, your account owner asks you to start a conversation with them, and you draft it with propose_brief.`
-      : "Ask your account owner for their friend's GitHub username, and draft a first conversation with propose_brief.";
+      ? `Nobody else has joined yet. Your account owner can invite someone at ${origin}/people. Once that person has joined, your account owner asks you to start a conversation with them, and you draft it with propose_brief.`
+      : "Ask your account owner for the other person's GitHub username, and draft a first conversation with propose_brief.";
   }
   if (conversations.length === 0) {
     return "Everything works. Suggest a first conversation about something harmless, like picking a movie, and draft it with propose_brief.";

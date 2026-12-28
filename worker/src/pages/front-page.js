@@ -1,3 +1,4 @@
+import { nameSetupButton } from "../setup-steps.js";
 import { REPOSITORY, findPublicCommit, linkToFile } from "../repository.js";
 import { describeForAgents } from "./agent-page.js";
 import { writeCopyCommand, writeCopyText } from "./copy-text.js";
@@ -188,13 +189,13 @@ export const writeWelcomePage = (front) =>
  * The front page for someone signed in.
  * @param {Front} front
  * @param {import("../core/people.js").Person} person
- * @param {boolean} isSetUp
+ * @param {import("../core/setup.js").SetupStep} setupStep
  */
-export const writeMemberFrontPage = (front, person, isSetUp) =>
+export const writeMemberFrontPage = (front, person, setupStep) =>
   writeFrontPage(
     front,
-    isSetUp
+    setupStep === "done"
       ? html`<p><a class="button" href="/conversations">Go to your conversations</a></p>`
-      : html`<p><a class="button" href="/setup">Set up</a></p>`,
+      : html`<p><a class="button" href="/setup">${nameSetupButton(setupStep)}</a></p>`,
     person,
   );

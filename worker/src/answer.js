@@ -22,7 +22,7 @@ import { logProblem } from "./problem-log.js";
 import { readBody } from "./request-body.js";
 import { answerPublicFile, answerHtml, answerText, isReading, redirectTo } from "./responses.js";
 import { answerHealth, readServerFacts } from "./server-facts.js";
-import { CONNECT_TASK_PATH, isWaitingElsewhere } from "./setup-steps.js";
+import { CONNECT_TASK_PATH, CONTINUE_SETUP, isWaitingElsewhere } from "./setup-steps.js";
 import {
   beginSignIn,
   findSignedInPerson,
@@ -93,7 +93,7 @@ const WAYS_ON = {
   ...Object.fromEntries(
     ["no_task", "daily_limit", "bad_authorization", "bad_app", "unknown_app"].map((code) => [
       code,
-      { label: "Set up", href: "/setup" },
+      { label: CONTINUE_SETUP, href: "/setup" },
     ]),
   ),
   ...Object.fromEntries(

@@ -25,6 +25,17 @@ const TASKS_PAGE = "https://claude.ai/code/routines";
 
 export const SETUP_STEP_COUNT = 5;
 
+export const CONTINUE_SETUP = "Continue setup";
+
+/**
+ * What a button to the setup page says.
+ * @param {SetupStep} step
+ */
+export function nameSetupButton(step) {
+  if (step === "done") return "See setup";
+  return step === "connect_chat" ? "Set up" : CONTINUE_SETUP;
+}
+
 const FIRST_GUIDED_STEP = 2;
 
 /** @param {{ number: number } | undefined} step */

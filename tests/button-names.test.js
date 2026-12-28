@@ -31,7 +31,7 @@ test("a button names the thing it acts on", () => {
   ];
   const labels = files.flatMap((file) => findLabels(readFileSync(file, "utf8")));
   for (const known of [
-    "Find friend",
+    "Find person",
     "Show manual steps",
     '"End conversation"',
     '"Add to Claude"',

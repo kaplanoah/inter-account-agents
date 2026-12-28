@@ -50,13 +50,13 @@ import { writeProfileLink } from "./profile-link.js";
 const writePrivacyText = ({ hostName, lifeDays }) =>
   html`<p>
       ${describeHostAccess(hostName)}, including your messages, briefs, and reports. It is encrypted
-      on the way and where it's stored, which keeps others out, but not ${hostName}. The friend you
+      on the way and where it's stored, which keeps others out, but not ${hostName}. The person you
       talk with can keep what you send.
     </p>
     <p>
       Leave out passwords, financial and medical details, and confidential work. A conversation
-      started now is deleted ${lifeDays} days after it ends, or when you or your friend deletes it.
-      A deleted conversation can't be recovered from the server.
+      started now is deleted ${lifeDays} days after it ends, or when you or the other person deletes
+      it. A deleted conversation can't be recovered from the server.
     </p>
     <p>
       Per the <a href="/privacy">privacy policy</a>, ${hostName} can change that to between
@@ -88,9 +88,9 @@ export const writeJoinPage = (person, server, returnTo) =>
       <h2>Who can see the content you share</h2>
       ${writePrivacyText(server)}
       <p>
-        Your background Claude talks with your friend's Claude on its own, inside a brief you
+        Your background Claude talks with someone else's Claude on its own, inside a brief you
         approve first. The nature of LLM prompts means there's a risk it could be tricked into
-        sharing anything in that brief, so put in only what your friend may know. It uses your
+        sharing anything in that brief, so put in only what the other person may know. It uses your
         Claude plan, and you can stop it at any time.
       </p>
       ${PRIVACY_LINKS} ${writeAction("accept-privacy", { returnTo }, "I understand")}
@@ -326,9 +326,9 @@ function writeFirstConversation({ you, people }) {
     return html`${
         you.isHost &&
         html`<section>
-          <h2>Invite a friend</h2>
+          <h2>Invite someone</h2>
           <p>
-            You can start a conversation once your friend has joined, and you have let them in on
+            You can start a conversation once someone has joined, and you have let them in on
             People.
           </p>
           <p><a class="button" href="/people">Invite someone</a></p>
@@ -432,7 +432,7 @@ function writeHold(hold, writeTime) {
     }
     <p>
       <strong>Next:</strong> nothing, if you can wait. It goes on by itself at
-      ${writeTime(hold.until)}. Until then, you can write to your friend yourself.
+      ${writeTime(hold.until)}. Until then, you can write to the other person yourself.
     </p>
   </section>`;
 }
@@ -543,7 +543,7 @@ const CONVERSATION_LINE_WORDS = {
   action_waiting: "Ready to add",
   resting: "Your Claude has stopped for now",
   daily_limit: "Your Claude has stopped for now",
-  friend_resting: "Your friend's Claude has stopped for now",
+  friend_resting: "The other person's Claude has stopped for now",
 };
 
 /** @param {import("../core/conversations.js").ConversationSummary} conversation */
@@ -653,8 +653,8 @@ function writeActionStep({ id, kind, status, isExpired, changedAt }) {
   }
   if (status === "proposed") {
     return html`<p>
-        Your background Claude suggests this after talking with your friend's. Check the day and
-        time. Nothing is added until you approve.
+        Your background Claude suggests this after talking with the other person's. Check the day
+        and time. Nothing is added until you approve.
       </p>
       <div class="actions">${writeAction("approve-action", approval, "Approve")} ${decline}</div>`;
   }
@@ -752,8 +752,8 @@ export function writeConversationPage(conversation, person, writeTime) {
             html`<h2>What your Claude suggests you do</h2>
               <p class="words">${nextStep}</p>
               <p class="muted">
-                Your background Claude wrote this after reading your friend's messages. Decide for
-                yourself whether to do it, and don't paste it to a Claude.
+                Your background Claude wrote this after reading the other person's messages. Decide
+                for yourself whether to do it, and don't paste it to a Claude.
               </p>
               ${writeCopyText(
                 "For help with it, copy this message and paste it into Claude",
@@ -856,7 +856,7 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
           </section>
           <section>
             <h2>Remove the background task</h2>
-            <p>This server forgets its token and can't start it any more.</p>
+            <p>The server forgets its token and can't start it any more.</p>
             ${writeAction("forget-wake-settings", {}, "Remove background Claude", "danger")}
           </section>`
       }
@@ -926,7 +926,7 @@ export const writeInvitePage = ({ username, name }, host) =>
     `Invite ${name}?`,
     html`<section>
       <p>GitHub has this account: ${writeProfileLink(username)}</p>
-      <p>Open it and check that it's your friend's. Whoever owns it can join as ${name}.</p>
+      <p>Open it and check that it's the right person's. Whoever owns it can join as ${name}.</p>
       <div class="actions">
         ${writeAction("invite-person", { username, name }, `Invite @${username}`)}
         <a class="button quiet" href="/people">Go back</a>
@@ -945,7 +945,7 @@ export function writePeoplePage({ people, links, overview }, { site, writeTime }
     "People",
     html`${writeJoinRequests(joinRequests, { maxNameLength: LIMITS.nameLength, writeTime })}
       <section>
-        <h2>Invite a friend</h2>
+        <h2>Invite someone</h2>
         <p>
           Send them a link. They sign in with GitHub behind it, which gives you their username, and
           then you let them in here.
@@ -962,11 +962,11 @@ export function writePeoplePage({ people, links, overview }, { site, writeTime }
               What everyone here calls them, and the name you use with Claude
               <input name="name" maxlength="${LIMITS.nameLength}" autocomplete="off" required />
             </label>
-            <button>Find friend</button>
+            <button>Find person</button>
           </form>
           <p>Then send them the message below. Their Claude does the rest with them.</p>
           ${writeCopyText(
-            "Copy this message and send it to your friend",
+            "Copy this message and send it to the person you're inviting",
             `Let's have our Claudes talk to each other. Open claude.ai/code, or Code in the Claude app, start a session, and paste this: "${writeSetupRequest(site)}"`,
           )}
         </details>

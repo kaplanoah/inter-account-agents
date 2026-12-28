@@ -10,7 +10,7 @@ import { queueMissedTurns, readWakeSettings, resumeTask } from "./wakeups.js";
 
 /**
  * A test starts someone's background task with a code that opens no conversation. The task hands the
- * code back, which proves the whole path works before a friend is waiting on it.
+ * code back, which proves the whole path works before anyone is waiting on it.
  * @typedef {import("./log.js").Context} Context
  * @typedef {import("./log.js").Actor} Actor
  */

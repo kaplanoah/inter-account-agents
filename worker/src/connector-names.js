@@ -7,5 +7,5 @@
 /** The one people use in their own chats. */
 export const CHAT_CONNECTOR = "Internal Agent Communication";
 
-/** The one only the background Claude uses, to talk with a friend's Claude. */
+/** The one only the background Claude uses, to talk with someone else's Claude. */
 export const BACKGROUND_CONNECTOR = "External Agent Communication";

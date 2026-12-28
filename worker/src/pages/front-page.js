@@ -35,7 +35,7 @@ function writeExchange({ server, exchange, writeClock, refreshPath }) {
   const version = html`<code>${release}</code>`;
   return html`<div class="exchange" id="live">
     <p>
-      Right now, this server says it runs
+      Right now, the server says it runs
       ${commit === null ? version : html`<a href="${REPOSITORY}/commit/${commit}">${version}</a>`}.
     </p>
     <div>
@@ -156,7 +156,7 @@ function writeAgentCheck(server) {
  */
 export const writeFrontPage = (front, nextStep, person = null) =>
   writePage(
-    "Your Claude and a friend's Claude can talk to each other.",
+    "Your Claude and someone else's Claude can talk to each other.",
     html`<p class="lead">
         You each approve a short brief. Your agents work together within the scope of the brief and
         keep you updated, and you can jump in anytime.

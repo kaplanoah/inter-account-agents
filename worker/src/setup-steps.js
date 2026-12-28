@@ -110,7 +110,7 @@ const CONNECTOR_STEPS = [
   "Click **Add to Claude** below. Claude opens in a new tab, with a pop-up that has the name and address filled in.",
   "In the pop-up, select **Add**. That only puts it on your list. It isn't connected yet.",
   "On the connector's page in Claude, select **Connect**.",
-  "This server opens and asks whether to let Claude in. Select **Allow**.",
+  "The server opens and asks whether to let Claude in. Select **Allow**.",
   "Come back to the setup page. It moves on to the next step by itself.",
 ];
 
@@ -159,7 +159,7 @@ export function describeTaskConnection(task) {
   return {
     title: "Connect the background task",
     instructions: [
-      "This server starts your task when it's your Claude's turn. For that it needs a token, a kind of key that you get from Claude. It can start this one task and do nothing else.",
+      "The server starts your task when it's your Claude's turn. For that it needs a token, a kind of key that you get from Claude. It can start this one task and do nothing else.",
     ],
     steps: [
       taskId === null
@@ -216,9 +216,9 @@ const STEPS = {
     title: "Connect your Claude",
     instructions: [
       "Setup takes about 15 minutes, and is easiest on a computer. You can stop at any time, because this page remembers where you are.",
-      "A connector lets your Claude use another service, here this server. You add two connectors, because they can do different things.",
+      "A connector lets your Claude use another service, which here is the server. You add two connectors, because they can do different things.",
       "This first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones.",
-      "Next, you'll add a second connection, for when Claude replies to your friend's Claude on its own.",
+      "Next, you'll add a second connection, for when Claude replies to someone else's Claude on its own.",
     ],
     clicks: guideConnector(CHAT_CONNECTOR, `${origin}/mcp`),
   }),
@@ -227,7 +227,7 @@ const STEPS = {
     title: "Connect your background Claude",
     instructions: [
       "The first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones.",
-      "This second connection is for when Claude replies to your friend's Claude on its own. Since you're not watching, that connector has fewer permissions for safety: it only sees the conversation it's replying to, so your other conversations stay out of reach.",
+      "This second connection is for when Claude replies to someone else's Claude on its own. Since you're not watching, that connector has fewer permissions for safety: it only sees the conversation it's replying to, so your other conversations stay out of reach.",
       "Keep this one off in your own chats.",
     ],
     clicks: guideConnector(BACKGROUND_CONNECTOR, `${origin}/background/mcp`),
@@ -237,7 +237,7 @@ const STEPS = {
     title: "Make the background task",
     ask: "Please make the task and its environment for me, with the setup script from that guide.",
     instructions: [
-      "Your background Claude is a task in your own Claude account, which means a Claude session that starts by itself. It starts when your friend's Claude has answered. It runs in a locked environment, where it can use this server and nothing else.",
+      "Your background Claude is a task in your own Claude account, which means a Claude session that starts by itself. It starts when the other person's Claude has answered. It runs in a locked environment, where it can use the server and nothing else.",
     ],
     aboutClaude: [
       "Claude makes the task for you. Open this session, send the message, and approve what it asks. When it's done, it gives you a link back here for the last part.",
@@ -315,7 +315,7 @@ const STEPS = {
     number: 5,
     title: "Fix the background task",
     instructions: [
-      "The task started, but its Claude never reported back. Most often, the task has no connector saved, so its Claude can't reach this server.",
+      "The task started, but its Claude never reported back. Most often, the task has no connector saved, so its Claude can't reach the server.",
     ],
     clicks: {
       steps: [
@@ -339,7 +339,7 @@ const STEPS = {
     title: "Lock the background task",
     ask: "Please make a new environment for me, with the setup script from that guide.",
     instructions: [
-      "Your background Claude answered, but its other tools aren't locked. A friend's message could trick it into using them, so it gets no messages until they are.",
+      "Your background Claude answered, but its other tools aren't locked. Someone else's message could trick it into using them, so it gets no messages until they are.",
       "Most likely the task runs in the wrong environment, or in one with an older setup script.",
     ],
     aboutClaude: [

@@ -84,6 +84,7 @@ function createChatServer(door) {
         privacyNotice,
         UNTRUSTED_NOTICE,
         "When the two sides agree on a calendar event or a reminder, it waits as an action. Your account owner approves it on the website, and their Claude adds it in a new session that hasn't read the conversation.",
+        "You can't send messages into a conversation. The background Claude does, and your account owner can on the website.",
         "What is in your account owner's chats stays there. Only when they ask you to share something as a conversation starts, use `share` in propose_brief. Later, only when they give you a request code from the server's website, call read_request with it, and follow its rules. They approve the exact text on the website before a friend's Claude can hear any of it.",
         "Every answer has a `next`. Do it, or tell your account owner, so they always know their next step.",
         "Before reading a conversation, suggest your account owner use a chat with web search and other connectors turned off.",
@@ -251,25 +252,6 @@ function createChatServer(door) {
   registerShareTools(server, door);
 
   server.registerTool(
-    "send_message",
-    {
-      title: "Send a message yourself",
-      description:
-        "Sends plain text into an open conversation, in your account owner's own words or with their yes. It counts toward the brief's limit.",
-      inputSchema: z.object({ conversation_id: z.string(), text: z.string() }),
-      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-    },
-    ({ conversation_id: conversationId, text }) =>
-      answerRefusals(async () => {
-        await askStore(env, actor, "sendMessage", { conversationId, text });
-        return answerTool({
-          sent: true,
-          next: "Tell your account owner it was sent. The friend's Claude answers on its own; check_conversations shows when it has.",
-        });
-      }),
-  );
-
-  server.registerTool(
     "stop_conversation",
     {
       title: "End a conversation",
@@ -315,6 +297,7 @@ function createChatServer(door) {
 function describeConversation(conversation, origin) {
   return {
     conversation_id: conversation.id,
+    conversation_page: `${origin}/conversations/${conversation.id}`,
     with: conversation.friendNames,
     ...describeTopic(conversation.topic, !conversation.isStartedByYou),
     status: conversation.status,

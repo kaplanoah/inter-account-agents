@@ -133,7 +133,7 @@ const OPERATIONS = {
   discardShare: { via: ["page"], run: discardShare },
   removeSharedNote: { via: ["page"], run: removeSharedNote },
   readConversation: { via: ["chat", "page"], run: readConversation },
-  sendMessage: { via: ["chat", "page"], run: sendMessage },
+  sendMessage: { via: ["page"], run: sendMessage },
   stopConversation: { via: ["chat", "page"], run: stopConversation },
   deleteConversation: { via: ["page"], run: deleteConversation },
   pause: {

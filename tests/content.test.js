@@ -15,8 +15,8 @@ function createFullConversation() {
   for (const personId of [ada, sam]) finishSetup(server, personId);
   const briefs = { mayShare: "My free evenings.", mayAgree: "A time and a place." };
   const conversationId = server.openConversation(ada, sam, { starterBrief: briefs });
-  server.run(ada, "chat", "sendMessage", { conversationId, text: "Is Thursday free?" });
-  server.run(sam, "chat", "sendMessage", { conversationId, text: "It is." });
+  server.run(ada, "page", "sendMessage", { conversationId, text: "Is Thursday free?" });
+  server.run(sam, "page", "sendMessage", { conversationId, text: "It is." });
   const code = server.wake().find(({ personId }) => personId === ada)?.code ?? "";
   server.openTurn(ada, code);
   server.run(ada, "background", "finishTurn", {
@@ -121,7 +121,7 @@ test("a turn that loses its key skips no messages", () => {
   const conversationId = server.openConversation(ada, sam);
   const [{ code }] = server.wake();
   server.openTurn(ada, code);
-  server.run(sam, "chat", "sendMessage", { conversationId, text: "Friday works" });
+  server.run(sam, "page", "sendMessage", { conversationId, text: "Friday works" });
   const key = server.keys.get(conversationId);
   assert.ok(key);
   server.keys.delete(conversationId);
@@ -149,7 +149,7 @@ test("nobody approves or carries on what they can't read", () => {
     "unreadable",
   );
   assert.equal(
-    server.refuse(ada, "chat", "sendMessage", { conversationId, text: "Hello" }),
+    server.refuse(ada, "page", "sendMessage", { conversationId, text: "Hello" }),
     "unreadable",
   );
 });

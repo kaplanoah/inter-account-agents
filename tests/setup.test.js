@@ -254,7 +254,7 @@ test("connecting a background Claude again starts only the turns that are its ow
     return server.wake().length;
   };
   assert.equal(reconnect(), 0, "it is Sam's move");
-  server.run(sam, "chat", "sendMessage", { conversationId, text: "Yes" });
+  server.run(sam, "page", "sendMessage", { conversationId, text: "Yes" });
   assert.equal(reconnect(), 1);
 });
 

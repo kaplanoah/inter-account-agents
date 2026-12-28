@@ -78,7 +78,7 @@ test("a turn code works only for its own person, and reaches only its own conver
 
   const eve = server.invite("Eve", "github:3");
   const other = server.openConversation(ada, eve, { starterBrief: { goal: "Plan a surprise." } });
-  server.run(eve, "chat", "sendMessage", { conversationId: other, text: "Sam must not know" });
+  server.run(eve, "page", "sendMessage", { conversationId: other, text: "Sam must not know" });
   const seen = server.openTurn(ada, code);
   assert.doesNotMatch(JSON.stringify(seen), /surprise|must not know/);
 });
@@ -175,7 +175,7 @@ test("a person is woken only so many times a day, however many conversations the
   server.wake();
   let wakeups = 0;
   for (let count = 0; count < 80; count += 1) {
-    server.run(ada, "chat", "sendMessage", { conversationId, text: `Message ${count}` });
+    server.run(ada, "page", "sendMessage", { conversationId, text: `Message ${count}` });
     for (const { personId, code } of server.wake()) {
       assert.equal(personId, sam);
       wakeups += 1;
@@ -195,7 +195,7 @@ test("a message that arrives during a turn is picked up there, not by a second s
   const [{ code }] = server.wake();
   server.openTurn(ada, code);
   server.run(ada, "background", "sendTurnMessage", { code, text: "Thursday?" });
-  server.run(sam, "chat", "sendMessage", { conversationId, text: "Yes" });
+  server.run(sam, "page", "sendMessage", { conversationId, text: "Yes" });
   assert.deepEqual(
     server.wake().map(({ personId }) => personId),
     [sam],
@@ -213,7 +213,7 @@ test("a message left unread when a turn ends wakes a new session at once", () =>
   const { server, ada, sam, conversationId } = createTalkingPair();
   const [{ code }] = server.wake();
   server.openTurn(ada, code);
-  server.run(sam, "chat", "sendMessage", { conversationId, text: "One more thing" });
+  server.run(sam, "page", "sendMessage", { conversationId, text: "One more thing" });
   server.run(ada, "background", "finishTurn", { code, outcome: "waiting" });
   assert.deepEqual(
     server.wake().map(({ personId }) => personId),
@@ -225,7 +225,7 @@ test("a session that goes silent is replaced after a few minutes", () => {
   const { server, ada, sam, conversationId } = createTalkingPair();
   const [{ code }] = server.wake();
   server.openTurn(ada, code);
-  server.run(sam, "chat", "sendMessage", { conversationId, text: "Hello?" });
+  server.run(sam, "page", "sendMessage", { conversationId, text: "Hello?" });
   assert.deepEqual(server.wake(), []);
   server.passTime(LIMITS.turnSilenceMs);
   const [fresh] = server.wake();
@@ -257,7 +257,7 @@ test("a question for its owner stops a Claude until its owner answers", () => {
     note: "Sam asks if you can host. May I say yes?",
     nextStep: "Nothing is left to do.",
   });
-  server.run(sam, "chat", "sendMessage", { conversationId, text: "Any news?" });
+  server.run(sam, "page", "sendMessage", { conversationId, text: "Any news?" });
   assert.deepEqual(server.wake(), []);
   const seen = server.run(ada, "chat", "readConversation", { conversationId });
   assert.equal(seen.yourStatus, "needs_owner");
@@ -281,9 +281,9 @@ test("an owner answering by hand also answers their Claude's question", () => {
     note: "Host?",
     nextStep: "Nothing is left to do.",
   });
-  server.run(ada, "chat", "sendMessage", { conversationId, text: "I can host." });
+  server.run(ada, "page", "sendMessage", { conversationId, text: "I can host." });
   server.wake();
-  server.run(sam, "chat", "sendMessage", { conversationId, text: "Great" });
+  server.run(sam, "page", "sendMessage", { conversationId, text: "Great" });
   assert.deepEqual(
     server.wake().map(({ personId }) => personId),
     [ada],
@@ -334,7 +334,7 @@ test("someone without a background Claude is not woken, and still sees what is u
   const server = createTestServer();
   const sam = server.invite("Sam", "github:2");
   const conversationId = server.openConversation(server.ada, sam);
-  server.run(server.ada, "chat", "sendMessage", { conversationId, text: "Hi" });
+  server.run(server.ada, "page", "sendMessage", { conversationId, text: "Hi" });
   assert.deepEqual(server.wake(), []);
   assert.equal(server.run(sam, "page", "readOverview").conversations[0].unreadCount, 1);
 });
@@ -423,7 +423,7 @@ test("a long conversation still fits in what a background Claude can read, newes
 
 test("a short conversation is shown whole, even when others came before it", () => {
   const { server, ada, sam, conversationId: first } = createTalkingPair();
-  server.run(ada, "chat", "sendMessage", { conversationId: first, text: "Hi." });
+  server.run(ada, "page", "sendMessage", { conversationId: first, text: "Hi." });
   server.run(ada, "chat", "stopConversation", { conversationId: first });
   const conversationId = server.openConversation(ada, sam);
   server.run(sam, "page", "sendMessage", { conversationId, text: "Hello." });

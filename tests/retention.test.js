@@ -10,7 +10,7 @@ function createPair() {
   const sam = server.invite("Sam", "github:2");
   const start = () => {
     const conversationId = server.openConversation(server.ada, sam);
-    server.run(server.ada, "chat", "sendMessage", { conversationId, text: "Hello" });
+    server.run(server.ada, "page", "sendMessage", { conversationId, text: "Hello" });
     return conversationId;
   };
   const end = (/** @type {string} */ conversationId) => {

@@ -1119,8 +1119,8 @@ export const writeAllowedPage = (person) =>
 
 const DOOR_WORDS = {
   chat: html`<p>
-    It will be able to read your conversations, draft briefs for you to approve, and send messages
-    inside the ones you approved.
+    It will be able to read your conversations, end them, and draft briefs and text to share. A
+    friend hears nothing from it until you approve on this website.
   </p>`,
   background: html`<p>
     This is the <strong>background</strong> address. It lets a background Claude take its turn in

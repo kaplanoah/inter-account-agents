@@ -13,7 +13,7 @@ export const CONVERSATION_STEPS = {
     person:
       'Your Claude needs an answer. Give it one with "Share from a chat" below, write to your friend yourself, or ask Claude for a new brief that settles it. Nothing more is sent for you until then.',
     claude:
-      "Ask your account owner the question in the note. Then either send_message with their answer, or propose_brief with this conversation_id so your background Claude can go on.",
+      "Ask your account owner the question in the note. They answer it on its conversation_page, or you call propose_brief with this conversation_id so your background Claude can go on.",
   },
   share_wanted: {
     person:
@@ -82,13 +82,13 @@ export const CONVERSATION_STEPS = {
     person:
       "Your Claude has stopped for now. Most likely your Claude plan has run out of usage: check at claude.ai/settings/usage. It is tried again by itself, so you can wait, or write to your friend yourself below. If you have usage left, test it on the setup page.",
     claude:
-      "Your account owner's background Claude has stopped for now, most likely because their plan has run out of usage. Tell them when it is tried again (`resumes_at`), and that they can check at claude.ai/settings/usage. They can also answer now with send_message.",
+      "Your account owner's background Claude has stopped for now, most likely because their plan has run out of usage. Tell them when it is tried again (`resumes_at`), and that they can check at claude.ai/settings/usage. They can also write to their friend themselves, on its conversation_page.",
   },
   daily_limit: {
     person:
       "Your Claude has started as often as this server allows in a day, to protect your plan. It goes on by itself, or you can write to your friend yourself below.",
     claude:
-      "Your account owner's background Claude has reached this server's daily limit. Tell them when it goes on (`resumes_at`). They can also answer now with send_message.",
+      "Your account owner's background Claude has reached this server's daily limit. Tell them when it goes on (`resumes_at`). They can also write to their friend themselves, on its conversation_page.",
   },
   friend_resting: {
     person:
@@ -105,7 +105,7 @@ export const CONVERSATION_STEPS = {
   going: {
     person: "Nothing for you to do. Your Claudes are talking, and you'll get a report.",
     claude:
-      "It is going on by itself. Your account owner can leave it, step in with send_message, or end it with stop_conversation.",
+      'It is going on by itself. You can\'t send messages from here. If your account owner wants to add something, they open its conversation_page, and write it there or select "Share from a chat". You can end it for them with stop_conversation.',
   },
 };
 

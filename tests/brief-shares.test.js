@@ -100,6 +100,14 @@ test("clearing the text, or a yes to the brief alone, shares nothing", () => {
   }
 });
 
+test("a draft that came with a brief goes when its owner's friend is removed", () => {
+  const { server, ada, sam, start, countShares } = createInviter();
+  start();
+  assert.equal(countShares(), 1);
+  server.run(ada.personId, "page", "removePerson", { personId: sam.personId });
+  assert.equal(countShares(), 0);
+});
+
 test("a draft goes with its brief: when it is declined, replaced, or too old", () => {
   const { server, ada, sam, start, invite, countShares } = createInviter();
   const { id: briefId } = start();

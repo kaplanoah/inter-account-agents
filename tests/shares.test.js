@@ -140,7 +140,7 @@ test("turning a draft down deletes it, and leaves room for another", () => {
   assert.deepEqual(server.sql.exec("SELECT * FROM shares").toArray(), []);
   assert.equal(server.run(ada, "page", "readRequest", { requestId }).draft, null);
   draft("Another try.", requestId);
-  server.run(ada, "page", "cancelRequest", { requestId });
+  server.run(ada, "page", "declineRequest", { requestId });
   assert.deepEqual(server.sql.exec("SELECT * FROM shares").toArray(), []);
   assert.deepEqual(readNotes(), []);
 });
@@ -172,7 +172,7 @@ test("nothing is shared where nothing could be sent", () => {
   assert.equal(server.refuse(ada, "page", "approveShare", yes), "server_paused");
   server.run(ada, "page", "setServerPaused", { isPaused: false });
   server.run(sam, "page", "stopConversation", { conversationId });
-  assert.equal(server.refuse(ada, "page", "approveShare", yes), "conversation_over");
+  assert.equal(server.refuse(ada, "page", "approveShare", yes), "share_gone");
   assert.equal(server.refuse(ada, "page", "offerShare", { conversationId }), "conversation_over");
 });
 

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { finishSetup } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
 
 const TEXT = 'We use <b>branch</b> protection.\n"Two" people review.';
@@ -96,4 +97,33 @@ test("nobody else sees or decides on a request", async () => {
   assert.equal((await browse(sam, path)).status, 400);
   const answer = await press("answer-request", { requestId, text: "Hi" }, sam);
   assert.equal(answer.status, 400);
+});
+
+test("a request from their background Claude leads from every page to one decision", async () => {
+  const { server, ada, browse, press, conversationId } = createSharingWebsite();
+  finishSetup(server, ada.personId);
+  const [{ code }] = server.wake();
+  server.openTurn(ada.personId, code);
+  server.run(ada.personId, "background", "finishTurn", {
+    code,
+    outcome: "needs_owner",
+    note: "Sam asks how you review changes.",
+    nextStep: "Decide what to share.",
+    needs: "How <i>you</i> review changes",
+  });
+  assert.match(
+    await (await browse(ada, "/conversations")).text(),
+    /Your Claude needs something from you/,
+  );
+  const page = await (await browse(ada, `/conversations/${conversationId}`)).text();
+  const [, path] = /class="button" href="(\/requests\/[^"]+)">Open the request/.exec(page) ?? [];
+  assert.ok(path);
+  const request = await (await browse(ada, path)).text();
+  assert.match(request, /asks for<\/dt>\s*<dd>How &lt;i&gt;you&lt;\/i&gt; review changes/);
+  const requestId = path.slice("/requests/".length);
+  await press("decline-request", { requestId });
+  assert.match(
+    await (await browse(ada, `/conversations/${conversationId}`)).text(),
+    /Your Claudes are talking/,
+  );
 });

@@ -9,6 +9,7 @@ import { requireFriend } from "./people.js";
 import { checkPlainText, checkWholeNumber } from "./plain-text.js";
 import { saveConversationLife } from "./retention.js";
 import { RuleError, refuseOverConversation } from "./rule-error.js";
+import { settleQuestion } from "./share-cleanup.js";
 import { forgetUnusedKey } from "./unused-keys.js";
 
 /**
@@ -243,6 +244,7 @@ export function approveBrief(context, actor, { briefId }) {
     actor.personId,
   );
   sql.exec("UPDATE briefs SET status = 'approved' WHERE id = ?", briefId);
+  settleQuestion(context, conversationId, actor.personId);
   sql.exec(
     `UPDATE participants SET status = 'active', note = '', next_step = ''
      WHERE conversation_id = ? AND person_id = ?`,

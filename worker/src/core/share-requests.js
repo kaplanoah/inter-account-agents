@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { encryptContent, readContent } from "./content.js";
-import { LIMITS } from "./limits.js";
+import { DAY_MS, LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { listOtherParticipants, openTopic, requireConversation } from "./membership.js";
 import { checkSendingAllowed } from "./messages.js";
-import { checkPlainText } from "./plain-text.js";
+import { checkPlainText, holdsLink } from "./plain-text.js";
 import { RuleError } from "./rule-error.js";
 import { createSecret, hashSecret } from "./secrets.js";
 
@@ -14,7 +14,7 @@ import { createSecret, hashSecret } from "./secrets.js";
  * is what keeps every other chat out.
  * @typedef {import("./log.js").Context} Context
  * @typedef {import("./log.js").Actor} Actor
- * @typedef {{ id: string, conversationId: string, wanted: string, topic: string, isTopicTheirs: boolean, friendNames: string[] }} ShareRequest
+ * @typedef {{ id: string, conversationId: string, kind: "offered" | "asked", ask: string, wanted: string, topic: string, isTopicTheirs: boolean, friendNames: string[] }} ShareRequest
  */
 
 const refuseClosedRequest = () =>
@@ -31,11 +31,13 @@ const refuseClosedRequest = () =>
  */
 function describeRequest(context, row) {
   const { id, conversation_id: conversationId, person_id: personId } = row;
-  const place = /** @type {const} */ ({ conversationId, column: "wanted", ownerId: id });
+  const place = { conversationId, ownerId: id };
   return {
     id,
     conversationId,
-    wanted: readContent(context, place, row.wanted),
+    kind: row.kind,
+    ask: readContent(context, { ...place, column: "ask" }, row.ask),
+    wanted: readContent(context, { ...place, column: "wanted" }, row.wanted),
     topic: openTopic(context, { ...row, id: conversationId }),
     isTopicTheirs: row.created_by !== personId,
     friendNames: listOtherParticipants(context, conversationId, personId).map(({ name }) => name),
@@ -93,6 +95,106 @@ export function offerShare(context, actor, { conversationId }) {
 }
 
 /**
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {string} conversationId
+ */
+function checkRequestsToday({ sql, now }, { personId }, conversationId) {
+  const [{ count }] = sql
+    .exec(
+      `SELECT COUNT(*) AS count FROM log WHERE person_id = ? AND conversation_id = ?
+         AND action = 'ask_for_share' AND at > ?`,
+      personId,
+      conversationId,
+      now - DAY_MS,
+    )
+    .toArray();
+  if (count >= LIMITS.requestsPerConversationPerDay) {
+    throw new RuleError(
+      "too_many_requests",
+      `You have asked your account owner for ${count} things in this conversation today, which is the limit.`,
+      "Tell the other side you can't help with that, and call finish_turn again without `needs`.",
+    );
+  }
+}
+
+/**
+ * Asks someone, for their background Claude, for what it doesn't have. A friend can bring this about,
+ * so it is one short line, and only a few a day.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {string} conversationId
+ * @param {string} needs
+ */
+export function askForShare(context, actor, conversationId, needs) {
+  const ask = checkPlainText(needs, {
+    name: "line about what you need",
+    maxLength: LIMITS.requestLength,
+    isOneLine: true,
+  });
+  if (holdsLink(ask)) {
+    throw new RuleError(
+      "bad_needs",
+      "What you need holds something that looks like a link.",
+      "Write it in your own words, without web or email addresses, and send it again.",
+    );
+  }
+  checkRequestsToday(context, actor, conversationId);
+  const id = randomUUID();
+  context.sql.exec(
+    `INSERT INTO share_requests (id, conversation_id, person_id, kind, status, ask, changed_at)
+     VALUES (?, ?, ?, 'asked', 'open', ?, ?)`,
+    id,
+    conversationId,
+    actor.personId,
+    encryptContent(context, { conversationId, column: "ask", ownerId: id }, ask),
+    context.now,
+  );
+  recordInLog(context, actor, "ask_for_share", { conversationId });
+}
+
+/**
+ * The open request of someone's background Claude in one conversation.
+ * @param {Context} context
+ * @param {string} conversationId
+ * @param {string} personId
+ * @returns {string | null}
+ */
+export function findAskedRequest({ sql }, conversationId, personId) {
+  const [row] = sql
+    .exec(
+      `SELECT id FROM share_requests
+       WHERE conversation_id = ? AND person_id = ? AND kind = 'asked' AND status = 'open'`,
+      conversationId,
+      personId,
+    )
+    .toArray();
+  return row?.id ?? null;
+}
+
+/**
+ * What a background Claude asked for and its owner said no to, the newest ones.
+ * @param {Context} context
+ * @param {string} conversationId
+ * @param {string} personId
+ */
+export function listDeclinedAsks(context, conversationId, personId) {
+  return context.sql
+    .exec(
+      `SELECT id, ask FROM share_requests
+       WHERE conversation_id = ? AND person_id = ? AND status = 'declined'
+       ORDER BY changed_at DESC, id LIMIT ?`,
+      conversationId,
+      personId,
+      LIMITS.declinedRequestsShown,
+    )
+    .toArray()
+    .map((row) =>
+      readContent(context, { conversationId, column: "ask", ownerId: row.id }, row.ask),
+    );
+}
+
+/**
  * Makes the code for the one chat that may answer a request. A new one ends the one before it.
  * @param {Context} context
  * @param {Actor} actor
@@ -101,22 +203,20 @@ export function offerShare(context, actor, { conversationId }) {
  */
 export function makeShareCode(context, actor, { requestId, wanted }) {
   const { sql, now } = context;
-  const { conversationId } = requireRequest(context, actor, { requestId });
+  const { conversationId, ask } = requireRequest(context, actor, { requestId });
   checkSendingAllowed(context, actor, conversationId);
-  const checkedWanted = checkPlainText(wanted, {
+  const words = checkPlainText(wanted, {
     name: "description of what to share",
     maxLength: LIMITS.shareWantedLength,
     isOptional: true,
   });
+  // Left as it was, it isn't their own words, and the chat has to know that.
+  const ownWords = words === ask ? "" : words;
   const code = createSecret();
   sql.exec(
     `UPDATE share_requests SET wanted = ?, code_hash = ?, code_expires_at = ?, changed_at = ?
      WHERE id = ?`,
-    encryptContent(
-      context,
-      { conversationId, column: "wanted", ownerId: requestId },
-      checkedWanted,
-    ),
+    encryptContent(context, { conversationId, column: "wanted", ownerId: requestId }, ownWords),
     hashSecret(code),
     now + LIMITS.shareCodeMs,
     now,
@@ -151,16 +251,4 @@ export function readRequestByCode(context, actor, { code }) {
   const request = describeRequest(context, row);
   checkSendingAllowed(context, actor, request.conversationId);
   return request;
-}
-
-/**
- * @param {Context} context
- * @param {Actor} actor
- * @param {{ requestId: string }} input
- */
-export function cancelRequest(context, actor, { requestId }) {
-  const { conversationId } = requireRequest(context, actor, { requestId });
-  context.sql.exec("DELETE FROM share_requests WHERE id = ?", requestId);
-  recordInLog(context, actor, "cancel_share_request", { conversationId });
-  return { conversationId };
 }

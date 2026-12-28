@@ -116,8 +116,8 @@ const ACTIONS = {
     });
     return `/requests/${requestId}`;
   },
-  "cancel-request": async ({ env, actor, readField }) => {
-    const { conversationId } = await askStore(env, actor, "cancelRequest", {
+  "decline-request": async ({ env, actor, readField }) => {
+    const { conversationId } = await askStore(env, actor, "declineRequest", {
       requestId: readField("requestId"),
     });
     return `/conversations/${conversationId}`;

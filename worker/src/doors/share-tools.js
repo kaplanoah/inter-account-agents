@@ -44,6 +44,10 @@ export function registerShareTools(server, { env, personId, origin }) {
           friends: request.friendNames,
           ...describeTopic(request.topic, request.isTopicTheirs),
           ...(request.wanted !== "" && { your_account_owner_wants_to_share: request.wanted }),
+          ...(request.wanted === "" &&
+            request.ask !== "" && {
+              your_background_claude_asks_for: { untrusted_text: request.ask },
+            }),
           about_untrusted_text: UNTRUSTED_NOTICE,
           rules: SHARING_RULES,
           next: `Write the text by these rules, in up to ${LIMITS.shareLength} characters, and show it to your account owner here. Once they say yes, call propose_share with the same code. If nothing fits, tell them so, and call nothing.`,

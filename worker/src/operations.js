@@ -44,15 +44,11 @@ import {
 } from "./core/people.js";
 import { readLifeDays, setLifeDays } from "./core/retention.js";
 import { RuleError } from "./core/rule-error.js";
-import {
-  cancelRequest,
-  makeShareCode,
-  offerShare,
-  readRequestByCode,
-} from "./core/share-requests.js";
+import { makeShareCode, offerShare, readRequestByCode } from "./core/share-requests.js";
 import {
   answerRequestYourself,
   approveShare,
+  declineRequest,
   discardShare,
   listWaitingShares,
   proposeShare,
@@ -122,7 +118,7 @@ const OPERATIONS = {
   offerShare: { via: ["page"], run: offerShare },
   readRequest: { via: ["page"], run: readRequest },
   makeShareCode: { via: ["page"], run: makeShareCode },
-  cancelRequest: { via: ["page"], run: cancelRequest },
+  declineRequest: { via: ["page"], run: declineRequest },
   readRequestByCode: { via: ["chat"], run: readRequestByCode },
   proposeShare: { via: ["chat"], run: proposeShare },
   approveShare: { via: ["page"], run: approveShare },

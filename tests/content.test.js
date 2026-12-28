@@ -17,11 +17,6 @@ function createFullConversation() {
   const conversationId = server.openConversation(ada, sam, { starterBrief: briefs });
   server.run(ada, "chat", "sendMessage", { conversationId, text: "Is Thursday free?" });
   server.run(sam, "chat", "sendMessage", { conversationId, text: "It is." });
-  const { requestId } = server.run(sam, "page", "offerShare", { conversationId });
-  const wanted = "Which place we like.";
-  const { code: shareCode } = server.run(sam, "page", "makeShareCode", { requestId, wanted });
-  const shared = { code: shareCode, text: "We like the noodle bar." };
-  server.run(sam, "chat", "proposeShare", shared);
   const code = server.wake().find(({ personId }) => personId === ada)?.code ?? "";
   server.openTurn(ada, code);
   server.run(ada, "background", "finishTurn", {
@@ -46,6 +41,32 @@ function createFullConversation() {
   return { server, ada, sam, conversationId, read };
 }
 
+/**
+ * Another conversation, where Sam's background Claude asked for something, and a chat has drafted it.
+ * @param {{ server: ReturnType<typeof createTestServer>, ada: string, sam: string }} people
+ */
+function addWaitingShare({ server, ada, sam }) {
+  server.openConversation(sam, ada);
+  const code = server.wake().find(({ personId }) => personId === sam)?.code ?? "";
+  server.openTurn(sam, code);
+  server.run(sam, "background", "finishTurn", {
+    code,
+    outcome: "needs_owner",
+    note: "Which place?",
+    nextStep: "Name a place.",
+    needs: "A place you like.",
+  });
+  const { openRequestId: requestId } =
+    server
+      .run(sam, "page", "readOverview")
+      .conversations.find(({ state }) => state === "share_wanted") ?? {};
+  assert.ok(requestId);
+  const wanted = "The noodle place.";
+  const { code: shareCode } = server.run(sam, "page", "makeShareCode", { requestId, wanted });
+  server.run(sam, "chat", "proposeShare", { code: shareCode, text: "The noodle bar." });
+  return { read: () => server.run(sam, "page", "readRequest", { requestId }) };
+}
+
 /** @param {ReturnType<typeof createTestServer>} server */
 const listStoredTexts = ({ sql }) =>
   CONTENT_COLUMNS.flatMap(({ table, column }) =>
@@ -56,18 +77,22 @@ const listStoredTexts = ({ sql }) =>
   );
 
 test("everything people and their Claudes write is stored encrypted", () => {
-  const { server } = createFullConversation();
+  const full = createFullConversation();
+  addWaitingShare(full);
+  const { server } = full;
   const stored = listStoredTexts(server);
   assert.equal(new Set(stored.map(({ column }) => column)).size, CONTENT_COLUMNS.length);
   for (const { column, text } of stored) assert.ok(text.startsWith(ENCRYPTED_MARK), column);
 });
 
 test("text put in the database without encryption is never shown", () => {
-  const { server, read } = createFullConversation();
+  const full = createFullConversation();
+  const { server, read } = full;
+  const request = addWaitingShare(full);
   for (const { table, column } of CONTENT_COLUMNS) {
     server.sql.exec(`UPDATE ${table} SET ${column} = 'planted' WHERE ${column} <> ''`);
   }
-  const shown = JSON.stringify(read());
+  const shown = JSON.stringify([read(), request.read()]);
   assert.doesNotMatch(shown, /planted/);
   assert.ok(shown.includes(UNREADABLE_TEXT));
 });
@@ -165,7 +190,9 @@ test("a text moved to another person or column can't be read", () => {
 });
 
 test("no table holds readable words", () => {
-  const { server } = createFullConversation();
+  const full = createFullConversation();
+  addWaitingShare(full);
+  const { server } = full;
   const words = /Dinner|Agree|evening|Thursday|It is|place|noodle|table/;
   for (const { name } of server.sql
     .exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite%'")

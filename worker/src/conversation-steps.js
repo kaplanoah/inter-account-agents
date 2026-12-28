@@ -15,6 +15,12 @@ export const CONVERSATION_STEPS = {
     claude:
       "Ask your account owner the question in the note. Then either send_message with their answer, or propose_brief with this conversation_id so your background Claude can go on.",
   },
+  share_wanted: {
+    person:
+      "Your Claude needs something it doesn't have. Open the request, and decide what to share, if anything. Nothing more is sent for you until then.",
+    claude:
+      "The background Claude needs something it doesn't have. Give your account owner the conversation's request_page link, where they choose what to share, if anything. Don't answer from this chat unless they give you a request code from that page.",
+  },
   draft: {
     person: "Approve the brief to send the invitation. It's under Conversations.",
     claude:

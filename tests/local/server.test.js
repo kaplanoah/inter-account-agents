@@ -636,6 +636,37 @@ test("a chat shares only what its owner approves, and the background Claude read
   assert.ok(JSON.stringify(turn, null, 2).length < 50_000);
   const rest = await task.call("open_turn", { turn_code: code, notes_read: true });
   assert.equal(rest.brief.goal, "Compare notes.");
+
+  const asked = await task.call("finish_turn", {
+    turn_code: code,
+    outcome: "needs_owner",
+    note: "Sam asks about deploy keys.",
+    next_step: "Open the request.",
+    needs: "Where the deploy keys are",
+  });
+  assert.match(asked.next, /exactly this message: "Your Claude needs something from you\./);
+  assert.doesNotMatch(asked.next, /deploy|Sam/);
+  const { next, conversations } = await adaClaude.call("check_conversations");
+  assert.match(next, /request_page/);
+  const [{ request_page: requestPage }] = conversations.filter(
+    (/** @type {any} */ conversation) => conversation.conversation_id === conversationId,
+  );
+  const askedId = new URL(requestPage).pathname.split("/")[2];
+  const answer = await ada.submit("/do/make-share-code", {
+    requestId: askedId,
+    wanted: "Where the deploy keys are",
+  });
+  const [, askedCode] = /answer request ([\w-]{43})\./.exec(await answer.text()) ?? [];
+  assert.deepEqual(
+    (await adaClaude.call("read_request", { request_code: askedCode }))
+      .your_background_claude_asks_for,
+    { untrusted_text: "Where the deploy keys are" },
+  );
+  await ada.submit("/do/decline-request", { requestId: askedId });
+  const again = await openLockedTurn(task, await takeWakeup("ada-key"));
+  assert.deepEqual(again.requests_without_an_answer, [
+    { untrusted_text: "Where the deploy keys are" },
+  ]);
   await adaClaude.call("stop_conversation", { conversation_id: conversationId });
 });
 
@@ -700,7 +731,7 @@ test("a copy of the whole database holds no words from any conversation", () => 
   for (const words of [
     ...["Dinner this week", "Is Thursday free", "Movie night", "Pick a film", "No horror"],
     ...["A comedy", "Friday is good", "Ask Claude to add it"],
-    ...["Every change is reviewed", "Our branch protection"],
+    ...["Every change is reviewed", "Our branch protection", "Where the deploy keys are"],
   ]) {
     assert.ok(!database.includes(words), words);
   }

@@ -26,16 +26,21 @@ const countRows = (text) =>
   );
 
 /** @param {ShareRequest} request */
-const writeAbout = ({ friendNames, topic, wanted, draft }) =>
+const writeAbout = ({ friendNames, topic, ask, wanted, draft }) =>
   html`<dl>
     <dt>With</dt>
     <dd>${listNames(friendNames)}</dd>
     <dt>Conversation</dt>
     <dd>${topic}</dd>
     ${
+      ask !== "" &&
+      html`<dt>Your background Claude asks for</dt>
+        <dd>${ask}</dd>`
+    }
+    ${
       draft !== null &&
       wanted !== "" &&
-      html`<dt>You asked for</dt>
+      html`<dt>You asked the chat for</dt>
         <dd>${wanted}</dd>`
     }
   </dl>`;
@@ -73,18 +78,23 @@ ${draft.text}</textarea>
 };
 
 /** @param {ShareRequest} request */
-const writeWaysToAnswer = ({ id, wanted, friendNames }) =>
+const writeWaysToAnswer = ({ id, ask, wanted, friendNames }) =>
   html`<section>
       <h2>Have a chat write it</h2>
       <p>
-        You choose the chat. It shows you a draft first, and nothing is shared until you approve the
-        exact text here.
+        You choose the chat${ask !== "" && ", so pick one that knows about this"}. It shows you a
+        draft first, and nothing is shared until you approve the exact text here.
       </p>
       <form method="post" action="/do/make-share-code">
         <input type="hidden" name="requestId" value="${id}" />
         <label>
-          What should it share? Only your chat sees this. You can leave it empty.
-          <textarea name="wanted" maxlength="${LIMITS.shareWantedLength}">${wanted}</textarea>
+          ${
+            ask === ""
+              ? "What should it share? Only your chat sees this. You can leave it empty."
+              : "What should it look for? Only your chat sees this. Change it if something else fits better."
+          }
+          <textarea name="wanted" maxlength="${LIMITS.shareWantedLength}">
+${wanted === "" ? ask : wanted}</textarea>
         </label>
         <button>Make a message for the chat</button>
       </form>
@@ -108,16 +118,24 @@ const writeWaysToAnswer = ({ id, wanted, friendNames }) =>
  * @param {Person} person
  */
 export function writeRequestPage(request, person) {
-  const { id, conversationId, friendNames, draft } = request;
+  const { id, conversationId, friendNames, draft, ask } = request;
+  const names = listNames(friendNames);
+  const question =
+    ask === "" ? `Share something with ${names}` : `Your Claude needs something for ${names}`;
   return writePage(
-    draft === null
-      ? `Share something with ${listNames(friendNames)}`
-      : `Share this with ${listNames(friendNames)}?`,
+    draft === null ? question : `Share this with ${names}?`,
     html`<section>${writeAbout(request)}</section>
       ${draft === null ? writeWaysToAnswer(request) : writeDecision(request, draft)}
       <section>
+        ${
+          ask !== "" &&
+          html`<p>
+            Your background Claude wrote that request after reading what ${names} sent. If you share
+            nothing, it tells ${names} that it can't help with that, without saying why.
+          </p>`
+        }
         <p><a href="/conversations/${conversationId}">Back to the conversation</a></p>
-        ${writeAction("cancel-request", { requestId: id }, "Share nothing", "quiet")}
+        ${writeAction("decline-request", { requestId: id }, "Share nothing", "quiet")}
       </section>`,
     person,
   );

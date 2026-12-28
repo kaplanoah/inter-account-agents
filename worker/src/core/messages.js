@@ -6,6 +6,7 @@ import { listOtherParticipants, requireConversation } from "./membership.js";
 import { findPerson, isServerPaused } from "./people.js";
 import { checkPlainText } from "./plain-text.js";
 import { RuleError, refuseOverConversation } from "./rule-error.js";
+import { settleQuestion } from "./share-cleanup.js";
 import { queueWakeup } from "./wakeups.js";
 
 /**
@@ -121,12 +122,7 @@ export function sendMessage(context, actor, { conversationId, text: rawText }) {
     conversationId,
   );
   // Someone answering by hand has answered whatever their Claude was waiting to hear.
-  sql.exec(
-    `UPDATE participants SET status = 'active', note = '', next_step = ''
-     WHERE conversation_id = ? AND person_id = ? AND status = 'needs_owner'`,
-    conversationId,
-    actor.personId,
-  );
+  settleQuestion(context, conversationId, actor.personId);
   const brief = findApprovedBrief(context, conversationId, actor.personId);
   recordInLog(context, actor, "send_message", { conversationId, briefId: brief?.id });
   const others = listOtherParticipants(context, conversationId, actor.personId);

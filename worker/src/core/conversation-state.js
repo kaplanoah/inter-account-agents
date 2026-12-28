@@ -3,12 +3,13 @@ import { findApprovedBrief } from "./brief-lookup.js";
 import { findHeldTurn } from "./holds.js";
 import { listOtherParticipants } from "./membership.js";
 import { findPerson, isServerPaused } from "./people.js";
+import { findAskedRequest } from "./share-requests.js";
 import { findSetupStep } from "./setup.js";
 
 /**
  * Where a conversation stands for one person, down to what is holding it up. Every state has words
  * for what to do about it in `conversation-steps.js`.
- * @typedef {"over" | "question" | "draft" | "invitation" | "waiting_for_approval" | "friend_finished" | "question_closed" | "brief_used_up" | "friends_brief_used_up" | "paused" | "server_paused" | "setup_needed" | "resting" | "daily_limit" | "friend_resting" | "action_waiting" | "going"} ConversationState
+ * @typedef {"over" | "question" | "share_wanted" | "draft" | "invitation" | "waiting_for_approval" | "friend_finished" | "question_closed" | "brief_used_up" | "friends_brief_used_up" | "paused" | "server_paused" | "setup_needed" | "resting" | "daily_limit" | "friend_resting" | "action_waiting" | "going"} ConversationState
  * @typedef {import("./log.js").Context} Context
  */
 
@@ -66,7 +67,9 @@ export function findConversationState(context, personId, { id, status, participa
     // Their Claude stopped at its question, so it is not started again to write a report.
     return participant.status === "needs_owner" ? "question_closed" : "friend_finished";
   }
-  if (participant.status === "needs_owner") return "question";
+  if (participant.status === "needs_owner") {
+    return findAskedRequest(context, id, personId) === null ? "question" : "share_wanted";
+  }
   if (!canStillSend(context, id, personId)) return "brief_used_up";
   const friends = listOtherParticipants(context, id, personId);
   if (!friends.every((friend) => canStillSend(context, id, friend.id))) {

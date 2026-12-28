@@ -72,14 +72,17 @@ export function suggestAfterOverview(overview, origin) {
   if (waiting !== undefined) {
     return "Your background Claude has a question. Read that conversation, and ask your account owner.";
   }
+  if (waitingShares.length > 0) {
+    return "Text to share with a friend is waiting for approval. Give your account owner its approval_link.";
+  }
+  if (conversations.some(({ state }) => state === "share_wanted")) {
+    return CONVERSATION_STEPS.share_wanted.claude;
+  }
   if (openActions.length > 0) {
     return "An action is ready for your account owner to decide on. Give them its action_page link.";
   }
   if (proposedBriefs.length > 0) {
     return "A brief is waiting for approval. Give your account owner its approval_link.";
-  }
-  if (waitingShares.length > 0) {
-    return "Text to share with a friend is waiting for approval. Give your account owner its approval_link.";
   }
   if (conversations.some(({ state }) => state === "invitation")) {
     return "There is an invitation. Tell your account owner who it is from and what about. If they want it, call propose_brief with its conversation_id. If not, call stop_conversation.";

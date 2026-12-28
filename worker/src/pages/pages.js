@@ -549,6 +549,7 @@ export function writeConversationListPage(overview, site, writeTime) {
 /** @type {Partial<Record<import("../core/conversation-state.js").ConversationState, string>>} */
 const CONVERSATION_LINE_WORDS = {
   question: "Your Claude has a question",
+  share_wanted: "Your Claude needs something from you",
   action_waiting: "Ready to add",
   resting: "Your Claude has stopped for now",
   daily_limit: "Your Claude has stopped for now",
@@ -722,6 +723,7 @@ export function writeConversationPage(conversation, person, writeTime) {
     state,
     resumesAt,
     openActionId,
+    openRequestId,
     brief,
     messages,
     pagesBack,
@@ -739,6 +741,10 @@ export function writeConversationPage(conversation, person, writeTime) {
         ${
           openActionId !== null &&
           html`<p><a class="button" href="/actions/${openActionId}">See the suggestion</a></p>`
+        }
+        ${
+          openRequestId !== null &&
+          html`<p><a class="button" href="/requests/${openRequestId}">Open the request</a></p>`
         }
         ${
           state === "invitation" &&

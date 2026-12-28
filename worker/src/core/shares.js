@@ -6,6 +6,7 @@ import { requireConversation } from "./membership.js";
 import { checkSendingAllowed } from "./messages.js";
 import { checkPlainText } from "./plain-text.js";
 import { RuleError } from "./rule-error.js";
+import { settleQuestion } from "./share-cleanup.js";
 import { readRequestByCode, requireRequest } from "./share-requests.js";
 import { queueWakeup } from "./wakeups.js";
 
@@ -146,18 +147,13 @@ export function listWaitingShares(context, actor) {
 }
 
 /**
- * Lets someone's background Claude carry on with what they just gave it.
+ * Lets someone's background Claude carry on with what they just decided.
  * @param {Context} context
  * @param {Actor} actor
  * @param {string} conversationId
  */
 function wakeOwnSide(context, { personId }, conversationId) {
-  context.sql.exec(
-    `UPDATE participants SET status = 'active', note = '', next_step = ''
-     WHERE conversation_id = ? AND person_id = ? AND status = 'needs_owner'`,
-    conversationId,
-    personId,
-  );
+  settleQuestion(context, conversationId, personId);
   queueWakeup(context, personId, conversationId, { isForMessagesOnly: false });
 }
 
@@ -241,6 +237,33 @@ export function discardShare(context, actor, { shareId }) {
   context.sql.exec("DELETE FROM shares WHERE id = ?", shareId);
   recordInLog(context, actor, "discard_share", { conversationId });
   return { requestId };
+}
+
+/**
+ * A person's no. An offer of their own just goes. What their background Claude asked for is
+ * remembered until the conversation ends, so that it tells the friend it can't help, and doesn't ask
+ * for the same again.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ requestId: string }} input
+ */
+export function declineRequest(context, actor, { requestId }) {
+  const { sql, now } = context;
+  const { conversationId, kind } = requireRequest(context, actor, { requestId });
+  recordInLog(context, actor, "decline_share_request", { conversationId });
+  if (kind !== "asked") {
+    sql.exec("DELETE FROM share_requests WHERE id = ?", requestId);
+    return { conversationId };
+  }
+  sql.exec("DELETE FROM shares WHERE request_id = ?", requestId);
+  sql.exec(
+    `UPDATE share_requests SET status = 'declined', wanted = '', code_hash = NULL,
+       code_expires_at = NULL, changed_at = ? WHERE id = ?`,
+    now,
+    requestId,
+  );
+  wakeOwnSide(context, actor, conversationId);
+  return { conversationId };
 }
 
 /**

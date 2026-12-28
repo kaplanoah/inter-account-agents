@@ -306,6 +306,9 @@ function describeConversation(conversation, origin) {
     ...(conversation.openActionId !== null && {
       action_page: `${origin}/actions/${conversation.openActionId}`,
     }),
+    ...(conversation.openRequestId !== null && {
+      request_page: `${origin}/requests/${conversation.openRequestId}`,
+    }),
     ...(conversation.note === ""
       ? {}
       : { note_from_your_background_claude: { untrusted_text: conversation.note } }),

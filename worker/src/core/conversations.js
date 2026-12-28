@@ -8,6 +8,7 @@ import { findConversationLife } from "./retention.js";
 import { refuseOverConversation } from "./rule-error.js";
 import { dropUnsharedText } from "./share-cleanup.js";
 import { listSharedNotes } from "./shares.js";
+import { findAskedRequest } from "./share-requests.js";
 import { queueWakeup } from "./wakeups.js";
 
 /**
@@ -72,7 +73,7 @@ export function finishSide(context, actor, conversationId, { note, nextStep }) {
     conversationId,
     actor.personId,
   );
-  dropUnsharedText(context, conversationId, actor.personId);
+  dropUnsharedText(context, conversationId);
   sql.exec(
     "DELETE FROM turns WHERE conversation_id = ? AND person_id = ?",
     conversationId,
@@ -114,7 +115,9 @@ export function finishSide(context, actor, conversationId, { note, nextStep }) {
  * @param {Context} context
  * @param {string} conversationId
  */
-export function endConversation({ sql, now }, conversationId) {
+export function endConversation(context, conversationId) {
+  const { sql, now } = context;
+  dropUnsharedText(context, conversationId);
   sql.exec(
     "UPDATE conversations SET status = 'ended', ended_at = ? WHERE id = ? AND status <> 'ended'",
     now,
@@ -249,6 +252,7 @@ export function readConversation(context, actor, { conversationId, pagesBack = 0
  */
 function describeConversation(context, actor, conversation) {
   const { id, topic, createdBy, status, participant } = conversation;
+  const state = findConversationState(context, actor.personId, conversation);
   const [{ unread }] = context.sql
     .exec(
       `SELECT COUNT(*) AS unread FROM messages
@@ -267,7 +271,8 @@ function describeConversation(context, actor, conversation) {
     yourStatus: participant.status,
     note: participant.note,
     nextStep: participant.nextStep,
-    state: findConversationState(context, actor.personId, conversation),
+    state,
+    openRequestId: state === "share_wanted" ? findAskedRequest(context, id, actor.personId) : null,
     resumesAt: findResumeTime(context, id, actor.personId),
     openActionId: findOpenAction(context, id, actor.personId)?.id ?? null,
     unreadCount: /** @type {number} */ (unread),

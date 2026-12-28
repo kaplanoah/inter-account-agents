@@ -13,6 +13,7 @@ import { findPerson, isServerPaused } from "./people.js";
 import { checkPlainText } from "./plain-text.js";
 import { RuleError } from "./rule-error.js";
 import { hashSecret } from "./secrets.js";
+import { askForShare, listDeclinedAsks } from "./share-requests.js";
 import { listSharedNotes } from "./shares.js";
 import { holdUnguardedTask, resumeTask } from "./wakeups.js";
 
@@ -89,7 +90,7 @@ function markReadByBackground({ sql }, conversationId, personId, messages) {
 
 /**
  * Everything the server tells a woken Claude: one conversation and its owner's brief for it. Null if
- * its other tools aren't locked, and then its turn is over. What its owner shared from a chat comes
+ * its other tools aren't locked, and then its turn is over. What its owner shared, or wouldn't, comes
  * first and by itself, because it might not fit in one answer with the messages.
  * @param {Context} context
  * @param {Actor} actor
@@ -125,8 +126,12 @@ export function openTurn(context, actor, { code, guardAnswer, hasReadNotes = fal
   const { status } = requireConversation(context, actor, conversationId);
   const ownerName = findPerson(context, actor.personId)?.name;
   const unreadNotes = hasReadNotes ? [] : listSharedNotes(context, conversationId, actor.personId);
-  if (unreadNotes.length > 0) {
-    return { ownerName, brief, status, unreadNotes, messages: [], hasEarlierMessages: false };
+  const declinedAsks = hasReadNotes
+    ? []
+    : listDeclinedAsks(context, conversationId, actor.personId);
+  const about = { ownerName, brief, status, unreadNotes, declinedAsks };
+  if (unreadNotes.length + declinedAsks.length > 0) {
+    return { ...about, messages: [], hasEarlierMessages: false };
   }
   const messages = keepNewestMessages(
     listMessages(context, conversationId, actor.personId),
@@ -134,10 +139,7 @@ export function openTurn(context, actor, { code, guardAnswer, hasReadNotes = fal
   );
   markReadByBackground(context, conversationId, actor.personId, messages);
   return {
-    ownerName,
-    brief,
-    status,
-    unreadNotes,
+    ...about,
     messages,
     hasEarlierMessages: hasMessagesBefore(context, conversationId, messages),
   };
@@ -215,9 +217,9 @@ function endTurn({ sql, now }, codeHash) {
  * How a background Claude ends its session: waiting for the friend, asking its owner, or finished.
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", note?: string, nextStep?: string, action?: import("./agreed-actions.js").ActionDraft }} input
+ * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", note?: string, nextStep?: string, needs?: string, action?: import("./agreed-actions.js").ActionDraft }} input
  */
-export function finishTurn(context, actor, { code, outcome, note, nextStep, action }) {
+export function finishTurn(context, actor, { code, outcome, note, nextStep, needs, action }) {
   const { codeHash, conversationId, brief } = requireOpenTurn(context, actor, code);
   const rule = { maxLength: LIMITS.noteLength, isOptional: outcome === "waiting" };
   const report = {
@@ -229,6 +231,13 @@ export function finishTurn(context, actor, { code, outcome, note, nextStep, acti
       "bad_action",
       "An action can only come with outcome done.",
       "Leave the action out, or finish with done if both sides have agreed.",
+    );
+  }
+  if (needs !== undefined && outcome !== "needs_owner") {
+    throw new RuleError(
+      "bad_needs",
+      "You can ask for something only with outcome needs_owner.",
+      "Leave `needs` out, or finish with needs_owner if you can't go on without it.",
     );
   }
   forgetHold(context, actor.personId);
@@ -248,6 +257,7 @@ export function finishTurn(context, actor, { code, outcome, note, nextStep, acti
       conversationId,
       actor.personId,
     );
+    if (needs !== undefined) askForShare(context, actor, conversationId, needs);
   }
   endTurn(context, codeHash);
 }

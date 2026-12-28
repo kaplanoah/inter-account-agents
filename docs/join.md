@@ -185,6 +185,8 @@ A background Claude knows only its brief, the conversation, and what its account
 
 Their background Claude then starts by itself, and can tell the friend what's in the text. For an artifact, the chat puts what matters in words, because a background Claude can't open files or links. To give the friend the real one, they share it themselves, as in [Write a document together](#write-a-document-together).
 
+Their background Claude can also ask. When it needs something it doesn't have, it stops, and their phone says that it needs something from them. `check_conversations` gives the conversation's `request_page`, where they choose in the same way, write the answer themselves, or select **Share nothing**. It then carries on, and tells the friend that it can't help with what they left out, without saying why.
+
 If a chat offers text without being given a code, the server refuses it.
 
 ## Add what they agree on

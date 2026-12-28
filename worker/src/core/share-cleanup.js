@@ -3,16 +3,36 @@ import { LIMITS } from "./limits.js";
 /** @typedef {import("./log.js").Context} Context */
 
 /**
- * Deletes what someone hadn't approved in a conversation, with the requests for it. What they
- * approved stays as long as the messages.
+ * Deletes what nobody has approved in a conversation where nothing can be shared any more, with the
+ * requests for it. What was approved stays as long as the messages.
+ * @param {Context} context
+ * @param {string} conversationId
+ */
+export function dropUnsharedText({ sql }, conversationId) {
+  sql.exec("DELETE FROM share_requests WHERE conversation_id = ?", conversationId);
+  sql.exec("DELETE FROM shares WHERE conversation_id = ? AND status = 'proposed'", conversationId);
+}
+
+/**
+ * Ends what someone's background Claude was waiting to hear, because they have just answered in one
+ * way or another.
  * @param {Context} context
  * @param {string} conversationId
  * @param {string} personId
  */
-export function dropUnsharedText({ sql }, conversationId, personId) {
-  const theirs = "conversation_id = ? AND person_id = ?";
-  sql.exec(`DELETE FROM share_requests WHERE ${theirs}`, conversationId, personId);
-  sql.exec(`DELETE FROM shares WHERE status = 'proposed' AND ${theirs}`, conversationId, personId);
+export function settleQuestion({ sql }, conversationId, personId) {
+  sql.exec(
+    `UPDATE participants SET status = 'active', note = '', next_step = ''
+     WHERE conversation_id = ? AND person_id = ? AND status = 'needs_owner'`,
+    conversationId,
+    personId,
+  );
+  sql.exec(
+    `DELETE FROM share_requests
+     WHERE conversation_id = ? AND person_id = ? AND kind = 'asked' AND status = 'open'`,
+    conversationId,
+    personId,
+  );
 }
 
 /**

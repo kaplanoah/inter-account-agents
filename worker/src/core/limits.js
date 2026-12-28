@@ -14,6 +14,11 @@ export const LIMITS = {
   // A background Claude gets all of its owner's notes in one answer, which has to stay under the
   // 50,000 characters that `turnMessagesLength` is about.
   sharedNotesLength: 30_000,
+  // A friend can make a background Claude ask, so this stays low enough that people read each one.
+  requestLength: 200,
+  requestsPerConversationPerDay: 3,
+  // How many of the requests its owner turned down a background Claude is reminded of.
+  declinedRequestsShown: 20,
   shareCodeMs: DAY_MS,
   // How long a chat's draft waits for its owner.
   draftShareMs: DAY_MS,

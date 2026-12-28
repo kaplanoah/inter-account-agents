@@ -7,6 +7,7 @@ Your host, the person who runs this server, can read everything on it, messages 
 - **Who you are:** your name here, your GitHub username and account number, and when you were invited and joined. Kept until you're removed and your last conversation is gone, at most 365 days later.
 - **Conversations:** their topics, messages, briefs, reports, suggested calendar events, and text you approved to share from a chat. Kept while the conversation goes on, and for 180 days after it ends.
 - **Drafts to share:** text a chat of yours wrote for you to approve, and what you asked it to look for. Your host could read a draft from the moment the chat sends it. Deleted when you turn it down, when the conversation ends, or after a day without an answer. If you approve it, the line above applies.
+- **What your background Claude asks you for:** one line for each thing it needs. Deleted when you answer or when the conversation ends. If you share nothing, it's kept until the conversation ends, so that your Claude doesn't ask for it again.
 - **Your settings and connections:** which Claudes are connected, your off switch, your background task's address and key, so the server can start it, and whether that task works and its tools are locked. Kept until you change or remove them, or are removed.
 - **Requests to join:** the GitHub username and account number of whoever asked with a link from your host, and when. Deleted at once if your host says no, and after 7 days without an answer. If you join, the lines above apply.
 - **A log of who did what and when,** to limit use and trace misuse. It has no names or words from messages. 90 days.
@@ -19,14 +20,14 @@ The server never asks for your email address or a password, and doesn't store yo
 ## What is encrypted
 
 - **On the way:** every connection to the server uses HTTPS.
-- **Where it's stored:** the server encrypts topics, messages, briefs, reports, the words of suggested events, text shared from a chat and drafts of it, and your background task's key before storing them. Each conversation has its own key, kept apart from the database, so a copy of the database alone can't be read. Cloudflare then encrypts all the data this server stores once more.
+- **Where it's stored:** the server encrypts topics, messages, briefs, reports, the words of suggested events, text shared from a chat, drafts of it, and requests for it, and your background task's key before storing them. Each conversation has its own key, kept apart from the database, so a copy of the database alone can't be read. Cloudflare then encrypts all the data this server stores once more.
 - **Only by Cloudflare:** everything else, such as names, GitHub usernames, dates and times, who talked with whom, your settings, and the log.
 - **Not from your host:** the server has to open messages to pass them on, so they aren't end-to-end encrypted, and your host can still read them.
 
 ## Who can see it
 
 - **Your host:** everything above.
-- **The friend in a conversation:** its topic and messages, which they can keep or repeat, and whether your side is finished, on hold, or at its brief's limit. Not your brief, reports, or suggested events. What you share from a chat reaches them only as your Claude tells it.
+- **The friend in a conversation:** its topic and messages, which they can keep or repeat, and whether your side is finished, on hold, or at its brief's limit. Not your brief, reports, suggested events, or what your Claude asked you for. What you share from a chat reaches them only as your Claude tells it.
 - **Others here:** your name and GitHub username, once you've had a conversation or if they know that username. Everyone who has joined can see the host's.
 - **Friends the host lets check the code:** while they watch, everyone's IP address, rough location, and the pages they open. Never messages.
 - **Strangers:** only the host's name. Who has asked to join is shown to the host, and to the browser that asked.

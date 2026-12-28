@@ -132,7 +132,8 @@ const STYLE = `
   .copy-button { place-self: start end; width: 44px; min-height: 44px; margin: 0.35rem; padding: 0; border: 0; background: none; color: var(--text); }
   .copy-button:hover { background: var(--rule); }
   .copy-status { margin-left: 0.6rem; color: var(--muted); font-size: 0.9375rem; font-weight: 400; }
-  .new-tab { flex: none; margin-left: 0.4rem; vertical-align: -0.1em; }
+  .new-tab { flex: none; width: 0.8em; height: 0.8em; margin-left: 0.3em; vertical-align: -0.05em; stroke-width: 1.8; }
+  .button .new-tab { stroke-width: 2.2; }
   p code { display: inline; padding: 0; border: 0; font-size: 0.94em; line-height: inherit; }
   .exchange { margin-bottom: 2rem; scroll-margin-top: 1rem; }
   .exchange > div { display: grid; grid-template-columns: 1fr 2fr; border-block: 1px solid var(--rule); }

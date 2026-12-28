@@ -313,7 +313,12 @@ test("someone can have their Claude look into the server before they say they un
 });
 
 test("text to copy looks different from code to read, and has a label", async () => {
-  const { browse, ada } = createTestWebsite();
+  const { server, browse, ada } = createTestWebsite();
+  server.run(server.ada, "page", "invitePerson", {
+    name: "Sam",
+    signInId: "github:2",
+    username: "sam",
+  });
   for (const [browser, path] of /** @type {const} */ ([
     [null, "/"],
     [ada, "/setup?help=on"],

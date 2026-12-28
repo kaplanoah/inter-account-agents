@@ -13,6 +13,9 @@ import { colorCommands, colorJson, writeMarkedText } from "./marked-text.js";
  * @typedef {{ server: import("./agent-page.js").ServerFacts, exchange: Exchange, writeClock: (time: number) => string, refreshPath: string }} Front
  */
 
+/** Where the front page says how someone's Claude looks into the server. */
+export const AGENT_CHECK_ID = "for-agents";
+
 const REFRESH_ICON = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
   <path
     d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"
@@ -127,7 +130,7 @@ const writeAgentStep = ({ task, commands, done }) =>
 function writeAgentCheck(server) {
   const { aim, steps, ideas } = describeForAgents(server);
   const guide = linkToFile("docs/check-server.md", server.health.release);
-  return html`<h3>For agents</h3>
+  return html`<h3 id="${AGENT_CHECK_ID}">For agents</h3>
     <p>Your Claude can compare the code itself.</p>
     ${writeCopyText(
       "Copy this message and paste it into Claude",

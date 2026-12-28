@@ -375,6 +375,23 @@ test("setup is titled by its step, shows how far along it is, and leads back fro
   assert.equal(title, "You&#39;re set up");
 });
 
+test("every button to the setup page has the same name as in the menu", async () => {
+  const { browse, submit, ada } = createTestWebsite();
+  const pages = [
+    await browse(ada, "/"),
+    await browse(ada, "/conversations"),
+    await browse(ada, "/settings"),
+    await submit(ada, "/do/test-task", {}),
+  ];
+  for (const page of pages) {
+    const buttons = [
+      ...(await page.text()).matchAll(/class="button[^"]*" href="\/setup"\s*>([^<]*)</g),
+    ];
+    assert.ok(buttons.length > 0);
+    for (const [, label] of buttons) assert.equal(label, "Set up");
+  }
+});
+
 test("what waits for someone comes first, and off switches come last", async () => {
   const { server, browse, ada, join } = createTestWebsite();
   const sam = join("Sam", "github:2");

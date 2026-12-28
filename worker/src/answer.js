@@ -93,7 +93,7 @@ const WAYS_ON = {
   ...Object.fromEntries(
     ["no_task", "daily_limit", "bad_authorization", "bad_app", "unknown_app"].map((code) => [
       code,
-      { label: "Go to setup", href: "/setup" },
+      { label: "Set up", href: "/setup" },
     ]),
   ),
   ...Object.fromEntries(

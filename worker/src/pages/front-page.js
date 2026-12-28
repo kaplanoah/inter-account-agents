@@ -195,6 +195,6 @@ export const writeMemberFrontPage = (front, person, isSetUp) =>
     front,
     isSetUp
       ? html`<p><a class="button" href="/conversations">Go to your conversations</a></p>`
-      : html`<p><a class="button" href="/setup">Go on with setup</a></p>`,
+      : html`<p><a class="button" href="/setup">Set up</a></p>`,
     person,
   );

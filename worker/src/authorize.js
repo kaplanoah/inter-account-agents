@@ -14,7 +14,7 @@ const CLAUDE_ORIGINS = ["https://claude.ai", "https://claude.com"];
 
 const START_AGAIN =
   "Open setup, which shows whether Claude is connected. If it isn't, open the connector in Claude and select Connect again.";
-const TO_SETUP = { label: "Go to setup", href: "/setup" };
+const TO_SETUP = { label: "Set up", href: "/setup" };
 
 /** @typedef {import("./env.js").Env} Env */
 

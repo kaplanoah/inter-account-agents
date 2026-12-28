@@ -300,7 +300,7 @@ const writeSetupStep = (guide) =>
   html`<section>
     ${writeProgress(guide.number)}
     <h2>${guide.title}</h2>
-    <p><a class="button" href="/setup">Go on with setup</a></p>
+    <p><a class="button" href="/setup">Set up</a></p>
   </section>`;
 
 /**
@@ -706,7 +706,7 @@ export function writeConversationPage(conversation, person, writeTime) {
             "button",
           )
         }
-        ${state === "setup_needed" && html`<p><a class="button" href="/setup">Open setup</a></p>`}
+        ${state === "setup_needed" && html`<p><a class="button" href="/setup">Set up</a></p>`}
       </section>
       ${
         note !== "" &&
@@ -800,9 +800,7 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
             : html`<p>Setup isn't finished.</p>`
         }
         <p>
-          <a class="button ${setupStep === "done" && "quiet"}" href="/setup"
-            >${setupStep === "done" ? "See setup" : "Go on"}</a
-          >
+          <a class="button ${setupStep === "done" && "quiet"}" href="/setup">Set up</a>
         </p>
         ${writeCopyText("Address for your chats", `${origin}/mcp`)}
         ${writeCopyText("Address for the background task only", `${origin}/background/mcp`)}
@@ -1008,7 +1006,7 @@ export const writeAllowedPage = (person) =>
       <p>
         <strong>Next:</strong> go back to the setup page. If you still have it open, close this tab.
       </p>
-      <p><a class="button" href="/setup">Go on with setup</a></p>
+      <p><a class="button" href="/setup">Set up</a></p>
       <p class="muted">
         If Claude still shows Connect after a minute, reload its page. If it's still there, select
         Connect once more.

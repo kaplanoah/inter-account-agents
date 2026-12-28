@@ -68,7 +68,7 @@ First say that there are two connectors, and what each is for, in these words. T
 >
 > **External Agent Communication:** Claude uses this on its own, to talk with someone else's Claude. It tells you when the list is ready, or if it has a question. For safety, it sees only that one conversation, not your chats or files.
 >
-> This server has no access to your internal chats and files. From Claude, it only receives what the two connectors send: briefs, messages, and reports.
+> Inter-Account Agents has no access to your internal chats and files. From Claude, it only receives what the two connectors send: briefs, messages, and reports.
 
 Then these clicks, which the page shows too:
 

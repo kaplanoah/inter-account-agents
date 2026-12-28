@@ -242,6 +242,13 @@ test("saying no, or using an old Allow page, shows the way to setup too", async 
   assert.match(await again.text(), /shows whether Claude is connected[^]*href="\/setup"/);
 });
 
+test("a request to connect that can't be used is refused in the server's own words", async () => {
+  const strange = await ada.openConsent(CHAT, { redirectUri: "https://example.com/words-to-show" });
+  assert.equal(strange.status, 400);
+  assert.match(strange.html, /That request to connect didn&#39;t work\./);
+  assert.doesNotMatch(strange.html, /words-to-show|redirect URI/i);
+});
+
 test("each door offers only its own tools, and tells Claude who can read messages", async () => {
   const chat = await connectClaude(worker.send, CHAT, tokens.samChat);
   const background = await connectClaude(worker.send, BACKGROUND, tokens.samBackground);

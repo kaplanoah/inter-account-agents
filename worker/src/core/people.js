@@ -242,6 +242,7 @@ export function removePerson(context, actor, { personId }) {
     "connections",
     "wake_settings",
     "task_status",
+    "guard_checks",
     "guard_failures",
     "task_holds",
   ]) {

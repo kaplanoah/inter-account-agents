@@ -137,6 +137,8 @@ function deleteOldData({ sql, now }) {
   );
   sql.exec("DELETE FROM log WHERE at <= ?", now - LIMITS.logLifeMs);
   sql.exec("DELETE FROM web_sessions WHERE expires_at <= ?", now);
+  sql.exec("DELETE FROM join_links WHERE expires_at <= ?", now);
+  sql.exec("DELETE FROM join_requests WHERE requested_at <= ?", now - LIMITS.joinRequestMs);
   sql.exec("DELETE FROM wakeup_counts WHERE sent_at <= ?", now - LIMITS.deliveryRecordLifeMs);
   sql.exec(
     "DELETE FROM wakeups WHERE status = 'sent' AND due_at <= ?",

@@ -175,9 +175,9 @@ function createBrowser(send) {
       headers: { Origin: ORIGIN, "Content-Type": "application/x-www-form-urlencoded" },
     });
 
-  /** @param {string} username */
-  const signIn = async (username) => {
-    const start = await visit("/sign-in");
+  /** @param {string} username @param {string} [path] */
+  const signIn = async (username, path = "/sign-in") => {
+    const start = await visit(path);
     const state = new URL(start.headers.get("Location") ?? "").searchParams.get("state") ?? "";
     return visit(`/sign-in/callback?${new URLSearchParams({ code: username, state })}`);
   };

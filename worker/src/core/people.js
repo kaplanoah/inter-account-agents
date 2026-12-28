@@ -174,6 +174,7 @@ export function invitePerson(context, actor, input) {
   );
   const invited = findPersonBySignIn(context, input.signInId);
   if (invited !== null) saveUsername(context, invited.id, input.username);
+  sql.exec("UPDATE join_requests SET status = 'approved' WHERE sign_in_id = ?", input.signInId);
   recordInLog(context, actor, "invite_person");
 }
 
@@ -206,6 +207,7 @@ export function acceptPrivacy(context, actor) {
     context.now,
     person.id,
   );
+  context.sql.exec("DELETE FROM join_requests WHERE sign_in_id = ?", person.signInId);
   recordInLog(context, actor, "accept_privacy");
 }
 
@@ -234,6 +236,7 @@ export function removePerson(context, actor, { personId }) {
     );
   }
   sql.exec("UPDATE people SET status = 'removed' WHERE id = ?", personId);
+  sql.exec("DELETE FROM join_requests WHERE sign_in_id = ?", person.signInId);
   for (const table of [
     "web_sessions",
     "connections",

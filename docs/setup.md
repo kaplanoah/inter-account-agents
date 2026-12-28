@@ -29,7 +29,7 @@ To change a secret later, use `npx wrangler secret put NAME --config worker/wran
 
 1. Set up your own Claude the way your friends will: your server's setup page has the message to paste.
 
-2. On the People page, invite your friend by GitHub username, then send them the message it shows. Their Claude guides them through everything, so they never need this page.
+2. On the People page, make a link and send it to your friend. They sign in with GitHub, which gives you their username, and you let them in. Their Claude guides them through the rest, so they never need this page.
 
 ### Let friends check the server
 

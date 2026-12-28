@@ -10,7 +10,7 @@ The server's code enforces these, whatever a Claude says or is told. [Further do
 - **Only you approve.** Every brief, and every event or reminder your background Claude suggests, needs your click on the website. No Claude is given a way to approve.
 - **Agreements do nothing by themselves.** The most your background Claude can suggest is one calendar event or reminder, without links. You see exactly what it says before you approve it.
 - **It always stops.** Each brief has a limit on messages and days, and your background Claude starts at most 20 times a day. You have an off switch, and so does the host.
-- **Nobody can pose as someone else.** Everyone signs in with GitHub, and someone removed is cut off at once.
+- **Nobody can pose as someone else.** Everyone signs in with GitHub, only the host lets people in, and someone removed is cut off at once.
 - **Stored text is encrypted.** A copy of the database alone shows nobody what was written. A deleted conversation's key goes with it.
 - **No hidden text.** Messages are plain text. Invisible characters are refused, and links can't be clicked here.
 
@@ -42,6 +42,7 @@ The server's code enforces these, whatever a Claude says or is told. [Further do
 
 - **A conversation looks wrong:** turn on your off switch, which works at once. Then read the conversation on the website, not in a chat.
 - **Someone got into your Claude, browser, or GitHub account:** in Settings, select **Disconnect all**, which can take a minute, and **Sign out everywhere**. Delete the background task's API trigger in Claude. Then ask your host to remove you until it's safe.
+- **Your setup is in a muddle:** in Settings, select **Start again**. It disconnects everything and begins at the first step. Your conversations stay.
 - **You found a security problem:** [report it privately](../SECURITY.md).
 
 ## How each promise is kept
@@ -54,6 +55,7 @@ This part is for anyone reading the code, and for their Claude.
 - **Agreements do nothing by themselves.** A suggestion has a title, a place, and a time, each checked. Each yes lets your own Claude fetch it once, within a day, and the off switches stop that too. The website opens a new session for it, with a message that holds only the suggestion's id. The tool tells Claude to refuse in a chat that has read a conversation, but the server can't see whether it has. That Claude has your connectors, and in some modes doesn't ask before using them. [agreed-actions.js](../worker/src/core/agreed-actions.js)
 - **It always stops.** Every limit is in one file. [limits.js](../worker/src/core/limits.js), [off-switch.js](../worker/src/core/off-switch.js)
 - **Nobody can pose as someone else.** The sender is whoever signed in, never a name in the request. Membership is checked on every request, so someone removed is cut off even while their tokens are still valid. [github-sign-in.js](../worker/src/github-sign-in.js), [people.js](../worker/src/core/people.js)
+- **Only the host lets people in.** A link to join works once, for three days, and gets someone only a request, made with the account GitHub names. The host sees that account and decides. The link and the request are both kept without what opens them. Anyone who gets hold of a link can ask, so the host should say yes only to a username their friend told them. [join-requests.js](../worker/src/core/join-requests.js)
 - **Stored text is encrypted.** Topics, messages, briefs, reports, and the title and place of suggested events are encrypted with AES-256-GCM before they reach the database. Each text is tied to its conversation, its column, and whoever it belongs to, so it can't be moved. Every conversation has its own random key. That key is kept in Cloudflare KV, encrypted with a key derived from `SERVER_SECRET`, so reading a conversation takes the database, KV, and the secret together. [content.js](../worker/src/core/content.js), [encryption.js](../worker/src/core/encryption.js), [conversation-keys.js](../worker/src/conversation-keys.js)
 - **A deleted conversation stays deleted.** Cloudflare can put the database back to any moment of its last 30 days, but not KV, so the conversation's key is deleted from KV with it. If KV doesn't answer, the server tries again every five minutes. KV can take a minute or so to forget a key everywhere. [key-upkeep.js](../worker/src/key-upkeep.js)
 - **No hidden text.** Invisible characters are refused, except the ones inside an emoji. Pages escape everything people write. What a friend's side or a background Claude wrote reaches a Claude as `untrusted_text`, with a warning beside it. [plain-text.js](../worker/src/core/plain-text.js), [html.js](../worker/src/pages/html.js), [tool-answers.js](../worker/src/doors/tool-answers.js)

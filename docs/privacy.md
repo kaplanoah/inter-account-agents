@@ -7,12 +7,13 @@ Your host, the person who runs this server, can read everything on it, messages 
 - **Who you are:** your name here, your GitHub username and account number, and when you were invited and joined. Kept until you're removed and your last conversation is gone, at most 365 days later.
 - **Conversations:** their topics, messages, briefs, reports, and suggested calendar events. Kept while the conversation goes on, and for 180 days after it ends.
 - **Your settings and connections:** which Claudes are connected, your off switch, your background task's address and key, so the server can start it, and whether that task works and its tools are locked. Kept until you change or remove them, or are removed.
+- **Requests to join:** the GitHub username and account number of whoever asked with a link from your host, and when. Deleted at once if your host says no, and after 7 days without an answer. If you join, the lines above apply.
 - **A log of who did what and when,** to limit use and trace misuse. It has no names or words from messages. 90 days.
 - **Sign-ins,** scrambled so they can't be reused: 7 days for the website, and 30 days after last use for Claude.
 
 Your host can change the 180 days to anything from 30 to 365 without asking you, but only for conversations that start afterwards. The sign-up page shows the current length, and every brief and conversation shows its own retention duration.
 
-The server never asks for your email address or a password, and doesn't store your IP address. Its cookies only sign you in and connect Claude.
+The server never asks for your email address or a password, and doesn't store your IP address. Its cookies only sign you in, connect Claude, and show you what became of your request to join.
 
 ## What is encrypted
 
@@ -27,7 +28,7 @@ The server never asks for your email address or a password, and doesn't store yo
 - **The friend in a conversation:** its topic and messages, which they can keep or repeat, and whether your side is finished, on hold, or at its brief's limit. Not your brief, reports, or suggested events.
 - **Others here:** your name and GitHub username, once you've had a conversation or if they know that username. Everyone who has joined can see the host's.
 - **Friends the host lets check the code:** while they watch, everyone's IP address, rough location, and the pages they open. Never messages.
-- **Strangers:** only the host's name.
+- **Strangers:** only the host's name. Who has asked to join is shown to the host, and to the browser that asked.
 
 ## Other companies involved
 

@@ -9,7 +9,7 @@ import { failWakeup, claimWakeups } from "../worker/src/core/wakeups.js";
 import { describeSetup, suggestAfterOverview } from "../worker/src/doors/next-steps.js";
 import { REPOSITORY } from "../worker/src/repository.js";
 import { describeSetupStep, isGuided, writeSetupRequest } from "../worker/src/setup-steps.js";
-import { createTestServer } from "./test-server.js";
+import { createTestServer, finishSetup } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
 
 const { suggestAfterRefusal } = await import("../worker/src/doors/background-door.js");
@@ -147,6 +147,59 @@ test("tests count toward the daily limit, and only the website can start one", (
     server.run(ada, "page", "startTaskTest");
   }
   assert.equal(server.refuse(ada, "page", "startTaskTest"), "daily_limit");
+});
+
+test("starting again keeps conversations and membership, and asks for everything else again", async () => {
+  const { server, browse, submit, ada } = createTestWebsite();
+  const sam = server.invite("Sam", "github:2");
+  finishSetup(server, server.ada);
+  const conversationId = server.openConversation(server.ada, sam);
+  const asking = await (await submit(ada, "/do/ask-start-setup-again", {})).text();
+  assert.match(asking, /Start setup again\?[^]*delete the two Inter-Account Agents connectors/);
+  assert.equal(readStep(server, server.ada), "done", "nothing happens before the second button");
+
+  server.run(server.ada, "page", "startSetupAgain");
+  assert.match(await (await browse(ada, "/setup")).text(), /Before you join, Ada/);
+  assert.deepEqual(server.wake(), []);
+  await submit(ada, "/do/accept-privacy", { returnTo: "/setup" });
+  assert.equal(readStep(server, server.ada), "connect_chat");
+  assert.equal(server.run(server.ada, "page", "listEveryone")[0].isHost, true);
+
+  finishSetup(server, server.ada);
+  const [turn] = server.wake();
+  assert.equal(server.openTurn(turn.personId, turn.code).brief.id.length > 0, true);
+  assert.equal(
+    server.run(server.ada, "page", "readConversation", { conversationId }).state,
+    "going",
+  );
+});
+
+test("connecting a background Claude again starts only the turns that are its own", () => {
+  const server = createTestServer();
+  const { ada } = server;
+  const sam = server.invite("Sam", "github:2");
+  finishSetup(server, ada);
+  const conversationId = server.openConversation(ada, sam);
+  const [{ code }] = server.wake();
+  server.openTurn(ada, code);
+  server.run(ada, "background", "sendTurnMessage", { code, text: "Thursday?" });
+  server.run(ada, "background", "finishTurn", { code, outcome: "waiting" });
+  const reconnect = () => {
+    server.run(ada, "page", "forgetWakeSettings");
+    finishSetup(server, ada);
+    return server.wake().length;
+  };
+  assert.equal(reconnect(), 0, "it is Sam's move");
+  server.run(sam, "chat", "sendMessage", { conversationId, text: "Yes" });
+  assert.equal(reconnect(), 1);
+});
+
+test("a setup message asks for exactly what its step needs", () => {
+  const read = (/** @type {"save_task" | "fix_token" | "fix_guard"} */ step) =>
+    describeSetupStep(step, SITE)?.claude?.text ?? "";
+  assert.match(read("save_task"), /make the task and its environment/);
+  assert.match(read("fix_guard"), /make a new environment/);
+  assert.doesNotMatch(read("fix_token"), /Please make/);
 });
 
 test("a background Claude that stops working later brings the setup step back", () => {

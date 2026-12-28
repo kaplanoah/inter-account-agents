@@ -3,6 +3,7 @@ import { finishConsent, showConsent } from "./authorize.js";
 import { RuleError } from "./core/rule-error.js";
 import { DOORS, answerDoor, answerOAuth } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
+import { answerJoin } from "./join.js";
 import { linkToFile } from "./repository.js";
 import { writeAgentPage } from "./pages/agent-page.js";
 import { COPY_SCRIPT_PATH, makeClockWriter, makeTimeWriter } from "./pages/html.js";
@@ -105,6 +106,8 @@ const WAYS_ON = {
       "name_taken",
       "already_invited",
       "host_stays",
+      "too_many_links",
+      "request_gone",
     ].map((code) => [code, { label: "Back to People", href: "/people" }]),
   ),
 };
@@ -273,6 +276,7 @@ async function answerWebsite(request, env, surroundings) {
   if (url.pathname === "/sign-in/callback") {
     return finishSignIn(request, env, surroundings.now, surroundings.fetcher);
   }
+  if (url.pathname === "/join") return answerJoin(request, env);
   const person = await findSignedInPerson(request, env);
   if (person === null) {
     if (url.pathname !== "/") return redirectToSignIn(url);
@@ -362,8 +366,9 @@ async function writeMemberPage(request, env, person) {
   }
   if (section === "people") {
     const people = await askStore(env, actor, "listEveryone");
-    const { isServerPaused, lifeDays } = await askStore(env, actor, "readOverview");
-    return writePeoplePage(people, person, { isServerPaused, lifeDays, site });
+    const links = await askStore(env, actor, "listJoinLinks");
+    const overview = await askStore(env, actor, "readOverview");
+    return writePeoplePage({ people, links, overview }, { site, writeTime });
   }
   if (section === "settings") {
     return writeSettingsPage(await askStore(env, actor, "readOverview"), origin);
@@ -397,7 +402,13 @@ async function answerForm(request, env, { fetcher }) {
     return finishConsent(request, form, env, person);
   }
   const name = pathname.startsWith("/do/") ? pathname.slice("/do/".length) : "";
-  const next = await runAction(name, form, { env, origin, person, fetcher });
+  const next = await runAction(name, form, {
+    env,
+    origin,
+    person,
+    fetcher,
+    writeTime: makeTimeWriter(readTimeZone(request)),
+  });
   if (next === null) {
     throw new RuleError(
       "not_found",

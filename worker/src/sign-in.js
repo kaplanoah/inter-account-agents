@@ -1,8 +1,9 @@
 import { RuleError } from "./core/rule-error.js";
 import { LIMITS } from "./core/limits.js";
-import { SESSION_COOKIE, SIGN_IN_COOKIE, readCookie, writeCookie } from "./cookies.js";
+import { JOIN_COOKIE, SESSION_COOKIE, SIGN_IN_COOKIE, readCookie, writeCookie } from "./cookies.js";
 import { openStore } from "./env.js";
 import { beginGitHubSignIn, finishGitHubSignIn } from "./github-sign-in.js";
+import { answerJoinLinkProblem } from "./join.js";
 import { redirectTo } from "./responses.js";
 
 /** @typedef {import("./env.js").Env} Env */
@@ -42,6 +43,7 @@ export async function beginSignIn(url, env, now) {
   const { address, sealedAttempt } = await beginGitHubSignIn(env, {
     origin: url.origin,
     returnTo: readReturnPath(url.searchParams.get("returnTo"), url.origin),
+    joinToken: url.searchParams.get("link"),
     now,
   });
   return redirectTo(address, [writeCookie(SIGN_IN_COOKIE, sealedAttempt, 600)]);
@@ -55,13 +57,16 @@ export async function beginSignIn(url, env, now) {
  */
 export async function finishSignIn(request, env, now, fetcher) {
   const url = new URL(request.url);
-  const { signInId, username, returnTo } = await finishGitHubSignIn(
+  const { signInId, username, returnTo, joinToken } = await finishGitHubSignIn(
     env,
     { url, sealedAttempt: readCookie(request, SIGN_IN_COOKIE), now },
     fetcher,
   );
   const store = openStore(env);
   const person = await store.findPersonBySignIn(signInId);
+  if (person === null && joinToken !== null) {
+    return requestToJoin(env, { token: joinToken, signInId, username });
+  }
   if (person === null) {
     throw new RuleError(
       "not_invited",
@@ -72,6 +77,22 @@ export async function finishSignIn(request, env, now, fetcher) {
   const token = await store.startWebSession(person.id, username);
   return redirectTo(readReturnPath(returnTo, url.origin), [
     writeCookie(SESSION_COOKIE, token, LIMITS.webSessionMs / 1000),
+    writeCookie(SIGN_IN_COOKIE, "", 0),
+    writeCookie(JOIN_COOKIE, "", 0),
+  ]);
+}
+
+/**
+ * Asks the host to let someone in. They aren't signed in: their browser gets only a way to see what
+ * became of it.
+ * @param {Env} env
+ * @param {{ token: string, signInId: string, username: string }} request
+ */
+async function requestToJoin(env, request) {
+  const answer = await openStore(env).askToJoin(request);
+  if (!answer.isWaiting) return answerJoinLinkProblem(env, answer.state);
+  return redirectTo("/join", [
+    writeCookie(JOIN_COOKIE, answer.statusToken, LIMITS.joinRequestMs / 1000),
     writeCookie(SIGN_IN_COOKIE, "", 0),
   ]);
 }

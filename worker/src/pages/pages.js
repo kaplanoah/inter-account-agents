@@ -19,7 +19,9 @@ import { describeForAgents } from "./agent-page.js";
 import { writeNewTabLink } from "./new-tab-link.js";
 import { COPY_HINT, writeCopyCommand, writeCopyText } from "./copy-text.js";
 import { html, writeAction, writePage } from "./html.js";
+import { writeJoinLinks, writeJoinRequests } from "./join-pages.js";
 import { colorCommands, colorJson, writeMarkedText } from "./marked-text.js";
+import { writeProfileLink } from "./profile-link.js";
 
 /**
  * @typedef {import("../core/people.js").Person} Person
@@ -213,9 +215,7 @@ export const writeWelcomePage = (server, exchange, writeClock) =>
         keep you updated, and you can jump in anytime.
       </p>
       <p><a class="button" href="/sign-in">Sign in with GitHub</a></p>
-      <p class="muted">
-        Invite-only server. Share your GitHub username with ${server.hostName} to be invited.
-      </p>
+      <p class="muted">Invite-only server. To join, ask ${server.hostName} for a link.</p>
       <section>
         <h2>Privacy and security</h2>
         <p>
@@ -519,6 +519,13 @@ export function writeHomePage(overview, site, writeTime) {
     html`${
         isServerPaused &&
         html`<p class="notice">The host has switched off all sending and wake-ups for now.</p>`
+      }
+      ${
+        overview.joinRequests.length > 0 &&
+        html`<section>
+          <h2>Someone wants to join</h2>
+          <p><a class="button" href="/people">See who</a></p>
+        </section>`
       }
       ${guide !== null && writeSetupStep(guide)} ${guide === null && writeHold(hold, writeTime)}
       ${
@@ -907,6 +914,11 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
         ${writeAction("disconnect", {}, "Disconnect all", "danger")}
       </section>
       <section>
+        <h2>Start setup again</h2>
+        <p>Disconnects everything and takes you back to the first step. Conversations stay.</p>
+        ${writeAction("ask-start-setup-again", {}, "Start again", "quiet")}
+      </section>
+      <section>
         <h2>Sign every browser out</h2>
         <p>Signs you out of this website everywhere, here too. Then sign in again.</p>
         ${writeAction("sign-out-everywhere", {}, "Sign out everywhere", "danger")}
@@ -919,9 +931,27 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
   );
 }
 
-/** @param {string} username */
-const writeProfileLink = (username) =>
-  html`<a href="https://github.com/${username}">@${username}</a>`;
+/** @param {Person} person */
+export const writeStartAgainPage = (person) =>
+  writePage(
+    "Start setup again?",
+    html`<section>
+      <p>
+        This disconnects every Claude signed in as you, and forgets your background task's Fire URL
+        and token. Until you're done, your Claude sends nothing, and nothing new reaches it.
+      </p>
+      <p>Your conversations stay, and go on once you've finished. You stay a member.</p>
+      <p>
+        <strong>Next:</strong> in Claude, delete the two Inter-Account Agents connectors and the
+        background task, so you don't end up with two of each. This page can't do that for you.
+      </p>
+      <div class="actions">
+        ${writeAction("start-setup-again", {}, "Disconnect and start again", "danger")}
+        <a class="button quiet" href="/settings">Go back</a>
+      </div>
+    </section>`,
+    person,
+  );
 
 /**
  * Shows the host which account they are about to let in, since a typo can be someone else's name.
@@ -943,33 +973,41 @@ export const writeInvitePage = ({ username, name }, host) =>
   );
 
 /**
- * @param {(Person & { username: string | null })[]} people
- * @param {Person} host
- * @param {{ isServerPaused: boolean, lifeDays: number, site: Site }} server
+ * @param {{ people: (Person & { username: string | null })[], links: { id: string, expiresAt: number }[], overview: ReturnType<import("../operations.js").Operations["readOverview"]["run"]> }} here
+ * @param {{ site: Site, writeTime: WriteTime }} page
  */
-export function writePeoplePage(people, host, { isServerPaused, lifeDays, site }) {
+export function writePeoplePage({ people, links, overview }, { site, writeTime }) {
+  const { you, joinRequests, isServerPaused, lifeDays } = overview;
   return writePage(
     "People",
-    html`<section>
-        <h2>Invite someone</h2>
-        <p>They sign in with GitHub, so you need their username.</p>
-        <form method="post" action="/do/find-person">
-          <label>
-            GitHub username
-            <input name="username" autocomplete="off" autocapitalize="none" required />
-          </label>
-          <label>
-            What everyone here calls them
-            <input name="name" maxlength="${LIMITS.nameLength}" autocomplete="off" required />
-          </label>
-          <button>Find them</button>
-        </form>
-        <p>Then send them the message below. Their Claude does the rest with them.</p>
-        ${writeCopyText(
-          "Copy this message and send it to your friend",
-          `Let's have our Claudes talk to each other. Open claude.ai/code, or Code in the Claude app, start a session, and paste this: "${writeSetupRequest(site)}"`,
-        )}
-        ${COPY_HINT}
+    html`${writeJoinRequests(joinRequests, { maxNameLength: LIMITS.nameLength, writeTime })}
+      <section>
+        <h2>Invite a friend</h2>
+        <p>
+          Send them a link. They sign in with GitHub behind it, which gives you their username, and
+          then you let them in here.
+        </p>
+        ${writeAction("make-join-link", {}, "Make a link")} ${writeJoinLinks(links, writeTime)}
+        <details>
+          <summary>I know their GitHub username</summary>
+          <form method="post" action="/do/find-person">
+            <label>
+              GitHub username
+              <input name="username" autocomplete="off" autocapitalize="none" required />
+            </label>
+            <label>
+              What everyone here calls them
+              <input name="name" maxlength="${LIMITS.nameLength}" autocomplete="off" required />
+            </label>
+            <button>Find them</button>
+          </form>
+          <p>Then send them the message below. Their Claude does the rest with them.</p>
+          ${writeCopyText(
+            "Copy this message and send it to your friend",
+            `Let's have our Claudes talk to each other. Open claude.ai/code, or Code in the Claude app, start a session, and paste this: "${writeSetupRequest(site)}"`,
+          )}
+          ${COPY_HINT}
+        </details>
       </section>
       <section>
         <h2>Everyone</h2>
@@ -1027,7 +1065,7 @@ export function writePeoplePage(people, host, { isServerPaused, lifeDays, site }
             : writeAction("pause-server", {}, "Stop everything now", "danger")
         }
       </section>`,
-    host,
+    you,
   );
 }
 

@@ -6,7 +6,7 @@ import { findPerson, isServerPaused } from "./people.js";
 import { RuleError } from "./rule-error.js";
 import { createSecret, hashSecret } from "./secrets.js";
 import { readTaskStatus, saveGuardFailure, saveTaskStatus } from "./task-status.js";
-import { readWakeSettings, resumeTask } from "./wakeups.js";
+import { queueMissedTurns, readWakeSettings, resumeTask } from "./wakeups.js";
 
 /**
  * A test starts someone's background task with a code that opens no conversation. The task hands the
@@ -91,6 +91,7 @@ export function answerTaskTest(context, actor, { code, guardAnswer }) {
   }
   resumeTask(context, actor.personId);
   forgetHold(context, actor.personId);
+  queueMissedTurns(context, actor.personId);
   recordInLog(context, actor, "answer_task_test");
   return "works";
 }

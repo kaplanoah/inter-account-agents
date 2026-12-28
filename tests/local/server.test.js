@@ -101,6 +101,24 @@ test("a stranger who signs in with GitHub gets nothing", async () => {
   assert.equal((await stranger.visit("/settings")).status, 303);
 });
 
+test("a link used twice at once makes one request, which the host sees", async () => {
+  const made = await (await ada.submit("/do/make-join-link", {})).text();
+  const link = new URL(/Ask to join here: (\S+?)<\/div>/.exec(made)?.[1] ?? "").searchParams;
+  const browsers = [worker.openBrowser(), worker.openBrowser()];
+  const answers = await Promise.all(
+    browsers.map((browser) => browser.signIn("stranger", `/sign-in?${link}`)),
+  );
+  assert.deepEqual(answers.map(({ status }) => status).sort(), [303, 404]);
+  const asked = browsers[answers.findIndex(({ status }) => status === 303)];
+  assert.match(await (await asked.visit("/join")).text(), /My GitHub username is stranger/);
+  assert.equal((await asked.visit("/settings")).status, 303, "asking signs nobody in");
+
+  const people = await (await ada.visit("/people")).text();
+  const requestId = /name="requestId" value="([^"]+)"/.exec(people)?.[1] ?? "";
+  await ada.submit("/do/decline-join-request", { requestId });
+  assert.match(await (await asked.visit("/join")).text(), /no longer waiting/);
+});
+
 test("a sign-in can't be finished in another browser", async () => {
   const start = await worker.openBrowser().visit("/sign-in");
   const state = new URL(start.headers.get("Location") ?? "").searchParams.get("state");
@@ -301,6 +319,8 @@ test("two people approve briefs and pass messages by hand", async () => {
     text: "Still there?",
   });
   assert.equal(refused.refused, "conversation_over");
+  // Ada's side ends too, so that no background Claude is started later to report on it.
+  await adaClaude.call("stop_conversation", { conversation_id: conversationId });
 });
 
 test("each conversation has a key outside the database, which goes when it is deleted", async () => {
@@ -577,6 +597,21 @@ test("a Claude in a chat says where the messages it can't see are", async () => 
   const seen = await samClaude.call("read_conversation", { conversation_id: id });
   assert.match(seen.earlier_messages, new RegExp(`/conversations/${id}, with "Show earlier`));
   await adaClaude.call("stop_conversation", { conversation_id: id });
+});
+
+test("starting setup again cuts off the old Claudes, and leads back through joining", async () => {
+  const samClaude = await connectClaude(worker.send, CHAT, tokens.samChat);
+  const started = await sam.submit("/do/start-setup-again", {});
+  assert.equal(started.headers.get("Location"), "/setup");
+  await assert.rejects(samClaude.call("check_conversations"));
+  assert.match(await (await sam.visit("/setup")).text(), /Before you join, Sam/);
+  await sam.submit("/do/accept-privacy", { returnTo: "/setup" });
+  assert.match(await (await sam.visit("/setup")).text(), /Connect your Claude/);
+  const { tokens: issued } = await sam.authorize(CHAT);
+  assert.ok(issued);
+  tokens.samChat = issued.access_token;
+  const again = await connectClaude(worker.send, CHAT, tokens.samChat);
+  assert.match((await again.call("check_conversations")).setup.step, /^3 of 5/);
 });
 
 test("removing someone cuts off their Claude and their browser at once", async () => {

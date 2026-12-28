@@ -48,6 +48,7 @@ export function createTestServer() {
     keys,
     sql: storage.sql,
     ada: join("github:1"),
+    join,
     /** @param {number} milliseconds */
     passTime: (milliseconds) => {
       context.now += milliseconds;

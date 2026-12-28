@@ -108,6 +108,12 @@ function createChatServer(door) {
           },
           settings_page: `${origin}/settings`,
           friends: overview.people,
+          ...(overview.joinRequests.length > 0 && {
+            asking_to_join: overview.joinRequests.map(({ username }) => ({
+              untrusted_text: username,
+            })),
+            people_page: `${origin}/people`,
+          }),
           friends_not_listed:
             "Only the host and people your account owner has talked with are listed. For anyone else, ask for their GitHub username.",
           briefs_waiting_for_approval: overview.proposedBriefs.map((brief) => ({

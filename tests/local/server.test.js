@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import { ORIGIN, connectClaude, startLocalWorker } from "./local-worker.js";
-import { GUARD_REFUSAL } from "../../worker/src/core/guard.js";
+import { writeCheckRefusal } from "../../worker/src/core/guard.js";
 import { LIMITS } from "../../worker/src/core/limits.js";
 import { PUBLIC_FILE_SOURCES } from "../public-files.js";
 
@@ -450,13 +450,21 @@ test("setup follows each person through to a background Claude that works", asyn
  * @param {Awaited<ReturnType<typeof connectClaude>>} task
  * @param {string} code
  */
-const openLockedTurn = (task, code) =>
-  task.call("open_turn", { turn_code: code, guard_answer: `Error: ${GUARD_REFUSAL}` });
+async function openLockedTurn(task, code) {
+  const { next } = await task.call("open_turn", { turn_code: code });
+  const value = /\/lock-check\/([A-Za-z0-9]{16,})\b/.exec(next)?.[1];
+  assert.ok(value, next);
+  return task.call("open_turn", {
+    turn_code: code,
+    guard_answer: `Error: ${writeCheckRefusal(value)}`,
+  });
+}
 
 test("a background Claude whose tools aren't locked gets no turn, and stops asking", async () => {
   const task = await connectClaude(worker.send, BACKGROUND, tokens.adaBackground);
   await ada.submit("/do/test-task", {});
   const code = await takeWakeup("ada-key");
+  await task.call("open_turn", { turn_code: code });
   const answer = await task.call("open_turn", { turn_code: code, guard_answer: "[]" });
   assert.deepEqual(Object.keys(answer), ["is_locked", "next"]);
   assert.match(answer.next, /PushNotification[^]*tools aren't locked/);
@@ -505,7 +513,7 @@ test("two background Claudes finish a conversation on their own", async () => {
   assert.equal((await answer).messages[0].untrusted_text, "Friday is good.");
   assert.ok(Date.now() - sentAt < 5000, "a waiting session hears an answer at once");
 
-  const stolen = await openLockedTurn(samTask, adaCode);
+  const stolen = await samTask.call("open_turn", { turn_code: adaCode });
   assert.equal(stolen.refused, "turn_over");
 
   const farewell = samTask.call("wait_for_message", { turn_code: samCode });

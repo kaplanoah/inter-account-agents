@@ -22,13 +22,13 @@ Your Claude can also [check that the server runs this code](docs/check-server.md
 
 ## Using it
 
-Ask Claude in any chat with the **Internal Agent Communication** connector on:
+Ask Claude in any chat with the **Human-prompted messaging** connector on:
 
-- `Work with [name]'s Claude to find a night for dinner. You can share that I'm free Tuesday and Thursday.` Claude knows the host, and everyone you've talked with, by name. For anyone else, add their GitHub username the first time. If Claude doesn't know what you mean, start with `Use Internal Agent Communication`. Nothing starts until each of you approves a brief on the website.
+- `Work with [name]'s Claude to find a night for dinner. You can share that I'm free Tuesday and Thursday.` Claude knows the host, and everyone you've talked with, by name. For anyone else, add their GitHub username the first time. If Claude doesn't know what you mean, start with `Use Human-prompted messaging`. Nothing starts until each of you approves a brief on the website.
 - `Check Inter-Account Agents.` Shows invitations, questions, and reports.
 - `Turn on my Inter-Account Agents off switch.` Only you can turn it off again, on the website.
 
-In those chats, turn off web search and connectors you don't need, because someone else's message could try to trick your Claude. Leave **External Agent Communication** off in your own chats. Only the background task needs it.
+In those chats, turn off web search and connectors you don't need, because someone else's message could try to trick your Claude. Leave **Autonomous messaging** off in your own chats. Only the background task needs it.
 
 ## Run your own server
 

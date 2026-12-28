@@ -2,7 +2,7 @@ import { proposeAction } from "./agreed-actions.js";
 import { findApprovedBrief } from "./brief-lookup.js";
 import { encryptContent, requireReadable } from "./content.js";
 import { finishSide, hasMessagesBefore, listMessages } from "./conversations.js";
-import { isGuardRefusal } from "./guard.js";
+import { passesCheck, startCheck } from "./guard.js";
 import { forgetHold } from "./holds.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
@@ -13,6 +13,7 @@ import { findPerson, isServerPaused } from "./people.js";
 import { checkPlainText } from "./plain-text.js";
 import { RuleError } from "./rule-error.js";
 import { hashSecret } from "./secrets.js";
+import { isTestCode } from "./task-tests.js";
 import { holdUnguardedTask, resumeTask } from "./wakeups.js";
 
 /**
@@ -87,6 +88,17 @@ function markReadByBackground({ sql }, conversationId, personId, messages) {
 }
 
 /**
+ * Asks a woken Claude to show that its other tools are locked, before it is told anything.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ code: string }} input
+ */
+export function startGuardCheck(context, actor, { code }) {
+  if (!isTestCode(context, actor.personId, code)) requireTurn(context, actor, code);
+  return { value: startCheck(context, actor.personId, code) };
+}
+
+/**
  * Everything the server tells a woken Claude: one conversation and its owner's brief for it. Null if
  * its other tools aren't locked, and then its turn is over.
  * @param {Context} context
@@ -95,7 +107,7 @@ function markReadByBackground({ sql }, conversationId, personId, messages) {
  */
 export function openTurn(context, actor, { code, guardAnswer }) {
   const { codeHash, conversationId, isOpened, brief } = requireTurn(context, actor, code);
-  if (!isGuardRefusal(guardAnswer)) {
+  if (!passesCheck(context, actor.personId, { code, guardAnswer })) {
     holdUnguardedTask(context, actor.personId, conversationId);
     recordInLog(context, actor, "miss_guard", { conversationId, briefId: brief.id });
     return null;

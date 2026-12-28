@@ -58,6 +58,7 @@ test("nothing new is stored without the privacy page being checked", () => {
         "connections",
         "conversation_lives",
         "conversations",
+        "guard_checks",
         "guard_failures",
         "join_links",
         "join_requests",

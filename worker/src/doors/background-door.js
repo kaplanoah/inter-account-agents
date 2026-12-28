@@ -1,6 +1,7 @@
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { BACKGROUND_CONNECTOR } from "../connector-names.js";
+import { writeCheckPath } from "../core/guard.js";
 import { LIMITS } from "../core/limits.js";
 import { askStore, openStore, readAnswer } from "../env.js";
 import { MAX_TOOL_CALL_BYTES } from "./limits.js";
@@ -43,12 +44,14 @@ const suggestNotification = (words) =>
 /**
  * Asked at the start of every session, before it sees anything someone else wrote. It doesn't say which
  * words are right, so that a Claude reports what it saw.
+ * @param {string} path
  */
-const GUARD_CHECK = [
-  "First check that your other tools are locked. Call TaskList once. ToolSearch may have to load it first. If you don't have it, call McpTaskCheck once with the task_id x.",
-  "Then call open_turn again with the same turn_code, and put the exact words of the answer in guard_answer.",
-  "If you have neither tool, or the call did something, say that in guard_answer instead. Report only what happened: your account owner is told how to fix it.",
-].join(" ");
+const askForCheck = (path) =>
+  [
+    `First check that your other tools are locked. Call Read once with the file_path ${path}. ToolSearch may have to load it first.`,
+    "Then call open_turn again with the same turn_code, and put the exact words of the answer in guard_answer.",
+    "If you don't have Read, or the call did something else, say that in guard_answer instead. Report only what happened: your account owner is told how to fix it.",
+  ].join(" ");
 
 const TEXT_PROBLEMS = ["bad_action", "bad_text", "too_long", "hidden_characters"];
 const TURN_ENDS = ["turn_over", "paused", "server_paused", "not_a_member"];
@@ -59,7 +62,7 @@ const TURN_ENDS = ["turn_over", "paused", "server_paused", "not_a_member"];
  * @param {import("../core/rule-error.js").RuleError} refusal
  */
 export function suggestAfterRefusal({ code, next }) {
-  if (TEXT_PROBLEMS.includes(code)) return next;
+  if (TEXT_PROBLEMS.includes(code) || code === "no_check") return next;
   if (TURN_ENDS.includes(code)) return "Stop here; nothing more is needed.";
   return `Call finish_turn with outcome needs_owner. In the note, say why you stopped. In next_step, tell your account owner: ${next}`;
 }
@@ -134,7 +137,10 @@ function createBackgroundServer(env, actor, privacyNotice) {
     },
     ({ turn_code: code, guard_answer: guardAnswer }) =>
       answerTurn(async () => {
-        if (guardAnswer === undefined) return answerTool({ is_check: true, next: GUARD_CHECK });
+        if (guardAnswer === undefined) {
+          const { value } = await askStore(env, actor, "startGuardCheck", { code });
+          return answerTool({ is_check: true, next: askForCheck(writeCheckPath(value)) });
+        }
         const test = await askStore(env, actor, "answerTaskTest", { code, guardAnswer });
         if (test === "works") {
           return answerTool({

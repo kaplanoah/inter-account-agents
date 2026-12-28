@@ -123,6 +123,13 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS guard_failures (
     person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE
   )`,
+  // Lock checks a background Claude has been asked for and hasn't answered yet.
+  `CREATE TABLE IF NOT EXISTS guard_checks (
+    code_hash TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    value TEXT NOT NULL,
+    started_at INTEGER NOT NULL
+  )`,
   // Whose background Claude is being left alone for a while. The row goes once it answers again.
   `CREATE TABLE IF NOT EXISTS task_holds (
     person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,

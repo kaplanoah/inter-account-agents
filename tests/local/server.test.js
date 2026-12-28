@@ -271,7 +271,7 @@ test("each door offers only its own tools, and tells Claude who can read message
   }
   assert.match(
     chat.instructions,
-    /"Work with \[name\] on a reading list", [^]*, they mean that person's Claude, on this server\. They don't have to say "\[name\]'s Claude"[^]*without asking first whether to use this server: nothing is sent until your account owner approves/,
+    /"Work with \[name\] on a reading list", [^]*, they mean that person's Claude, on this server\. They don't have to say "\[name\]'s Claude"[^]*without asking first whether to use this server: nothing reaches that person until your account owner approves the brief\. Put in the brief only what your account owner said here or pointed you to/,
   );
   assert.match(
     chat.instructions,

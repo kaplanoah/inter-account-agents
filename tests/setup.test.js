@@ -431,7 +431,7 @@ test("Claude hears the most pressing next step first", () => {
   assert.match(suggest(ada), /waiting for approval/);
   assert.match(
     suggest(ada),
-    /^If your account owner just asked you to start something with someone, [^]*do only that now\.[^]* Otherwise: A brief is waiting/,
+    /^If your account owner, in their own message in this chat, just asked you to start something with someone, [^]*do only that now\.[^]* Otherwise: A brief is waiting/,
     "what waits doesn't push aside what they just asked for",
   );
   server.run(ada, "page", "approveBrief", { briefId: brief.id });

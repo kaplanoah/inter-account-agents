@@ -69,7 +69,7 @@ export function suggestAfterOverview(overview, origin) {
 
 /** What waits must not push aside what the person just asked for. */
 const START_WHAT_WAS_ASKED =
-  "If your account owner just asked you to start something with someone, or to ask them something, do only that now. If that person is under `friends`, draft it with propose_brief. If not, ask one short question: what is their GitHub username, or did your account owner mean someone elsewhere?";
+  "If your account owner, in their own message in this chat, just asked you to start something with someone, or to ask them something, do only that now. If that person is under `friends`, draft it with propose_brief. If not, ask one short question: what is their GitHub username, or did your account owner mean someone elsewhere?";
 
 /**
  * @param {Overview} overview

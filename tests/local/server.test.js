@@ -273,6 +273,10 @@ test("each door offers only its own tools, and tells Claude who can read message
     chat.instructions,
     /"Work with \[name\]'s Claude to pick a movie", they mean this server/,
   );
+  assert.match(
+    chat.instructions,
+    /in their own message here[^]*"Make a list of books \[name\] and I would both like and haven't read", first ask in one line[^]*Until they say yes, don't use this server's tools for it/,
+  );
   assert.match((await chat.call("check_conversations")).privacy, /Ada runs the server/);
 });
 
@@ -710,7 +714,7 @@ test("starting setup again cuts off the old Claudes, and leads back through join
   await assert.rejects(samClaude.call("check_conversations"));
   assert.match(await (await sam.visit("/setup")).text(), /Before you join, Sam/);
   await sam.submit("/do/accept-privacy", { returnTo: "/setup" });
-  assert.match(await (await sam.visit("/setup")).text(), /Connect your Claude/);
+  assert.match(await (await sam.visit("/setup")).text(), /add two connectors/);
   const { tokens: issued } = await sam.authorize(CHAT);
   assert.ok(issued);
   tokens.samChat = issued.access_token;

@@ -1,3 +1,4 @@
+import { CONNECTOR_PICTURE } from "./connector-picture.js";
 import {
   ACTION_KINDS,
   writeActionLink,
@@ -15,11 +16,14 @@ import {
 import { FIRE_URL } from "../delivery.js";
 import { describeHostAccess } from "../host-access.js";
 import {
+  CONNECTORS_INTRODUCTION,
+  CONNECTORS_PATH,
   CONTINUE_SETUP,
   SETUP_STEP_COUNT,
   TEST_TASK_AGAIN,
   describeSetupStep,
   describeTaskConnection,
+  findStepPath,
   guideSetupRequest,
   hasClicks,
   isGuided,
@@ -28,6 +32,7 @@ import {
   needsTask,
   writeSetupRequest,
 } from "../setup-steps.js";
+import { linkToFile } from "../repository.js";
 import { writeSessionLink } from "../session-link.js";
 import { writeNewTabLink } from "./new-tab-link.js";
 import { writeCopyText } from "./copy-text.js";
@@ -42,9 +47,9 @@ import { writeProfileLink } from "./profile-link.js";
  * @typedef {import("../setup-steps.js").Site} Site
  * @typedef {(time: number) => string} WriteTime
  *
- * How someone looks at the setup page. `isWaiting` when the step ends somewhere else, and
+ * How someone looks at the setup page. `isIntroducing` when it explains both connectors, `isWaiting` when the step ends somewhere else, and
  * `isChecking` when the page then loads again by itself. The rest is what its address asks for.
- * @typedef {{ isWaiting: boolean, isChecking: boolean, isByHand: boolean, isStuck: boolean, task: string | null }} SetupView
+ * @typedef {{ isIntroducing: boolean, isWaiting: boolean, isChecking: boolean, isByHand: boolean, isStuck: boolean, task: string | null }} SetupView
  */
 
 /** @param {{ hostName: string, lifeDays: number }} server */
@@ -87,8 +92,8 @@ export const writeJoinPage = (person, server, returnTo) =>
       <p>
         Your background Claude talks with someone else's Claude on its own, inside a brief you
         approve first. The nature of LLM prompts means there's a risk it could be tricked into
-        sharing anything in that brief, so put in only what the other person may know. It uses your
-        Claude plan, and you can stop it at any time.
+        sharing anything in that brief, or in your replies to its questions, so put in only what the
+        other person may know. It uses your Claude plan, and you can stop it at any time.
       </p>
       <p>
         More about <a href="/privacy">privacy</a> and <a href="/security">security</a>. You can also
@@ -201,28 +206,61 @@ const writeHere = (here) =>
       : html`<div class="actions">${writeAction("test-task", {}, here.button)}</div>`
   }`;
 
-/** @param {{ isChecking: boolean }} page */
-const writeCheckingNote = ({ isChecking }) =>
+/** @param {{ isChecking: boolean, stepPath: string }} page */
+const writeCheckingNote = ({ isChecking, stepPath }) =>
   html`<p class="muted">
     ${
       isChecking
         ? "This page checks every few seconds, and moves on by itself."
         : "This page has stopped checking whether you've done it."
     }
-    <a href="${isChecking ? "/setup?check=off" : "/setup"}"
+    <a href="${isChecking ? "/setup?check=off" : stepPath}"
       >${isChecking ? "Stop checking" : "Check again"}</a
     >
   </p>`;
 
+/** For someone past the first step, who would otherwise not find it. */
+const CONNECTORS_LINK = html`<p>
+  <a href="${CONNECTORS_PATH}">${CONNECTORS_INTRODUCTION.link}</a>
+</p>`;
+
+/**
+ * What the two connectors are for: before someone adds the first, or again later.
+ * @param {import("../core/setup.js").SetupStep} setupStep
+ * @param {Site} site
+ */
+const writeConnectorsIntroduction = (setupStep, { release }) => {
+  const { instructions, chat, background, limits, button } = CONNECTORS_INTRODUCTION;
+  const isFirst = setupStep === "connect_chat";
+  return html`<section>
+    ${writeParagraphs(instructions)}
+    <div class="key">
+      ${[chat, background].map(
+        ({ name, text }, index) =>
+          html`<span>${index + 1}</span>
+            <p><strong>${name}</strong> ${text}</p>`,
+      )}
+    </div>
+    ${CONNECTOR_PICTURE}
+    <p>${limits}</p>
+    <p>${writeNewTabLink(linkToFile("docs/how-it-works.md", release), "Read how it works")}</p>
+    <p>
+      <a class="button" href="${findStepPath(setupStep)}"
+        >${isFirst ? button : nameSetupButton(setupStep)}</a
+      >
+    </p>
+  </section>`;
+};
+
 /**
  * A step that is a few clicks in Claude, which start from a button here.
  * @param {import("../setup-steps.js").StepGuide & { clicks: import("../setup-steps.js").Clicks }} guide
- * @param {{ isChecking: boolean }} page
+ * @param {{ isChecking: boolean, stepPath: string }} page
  */
-const writeClicksStep = ({ instructions, clicks, here }, { isChecking }) =>
+const writeClicksStep = ({ instructions, clicks, here }, page) =>
   html`<section>
       ${writeParagraphs(instructions)} ${writeSteps(clicks.steps)} ${writeButtons([clicks.link])}
-      ${here === undefined && writeCheckingNote({ isChecking })}
+      ${here === undefined && writeCheckingNote(page)}
     </section>
     ${here && html`<section>${writeHere(here)}</section>`}
     <section>
@@ -235,14 +273,15 @@ const writeClicksStep = ({ instructions, clicks, here }, { isChecking }) =>
  * someone reads it.
  * @param {import("../setup-steps.js").StepGuide & { clicks: import("../setup-steps.js").Clicks }} guide
  * @param {Site} site
+ * @param {string} stepPath
  */
-const writeClicksHelp = (guide, site) =>
+const writeClicksHelp = (guide, site, stepPath) =>
   html`<section>
       ${writeParagraphs(guide.clicks.help)}
       ${guide.clicks.copy.map(({ label, text }) => writeCopyText(label, text))}
       <div class="actions">
         ${writeNewTabLink("https://claude.ai/customize/connectors", "Open my connectors", "button")}
-        <a class="button quiet" href="/setup">Back to the step</a>
+        <a class="button quiet" href="${stepPath}">Back to the step</a>
       </div>
     </section>
     <section>
@@ -357,12 +396,22 @@ function writeFirstConversation({ you, people }) {
 export function writeSetupPage(overview, { site, writeTime, ...view }) {
   const { setupStep, you } = overview;
   const guide = describeSetupStep(setupStep, site);
+  if (view.isIntroducing) {
+    const { title, titleLater } = CONNECTORS_INTRODUCTION;
+    return writePage(
+      setupStep === "connect_chat" ? title : titleLater,
+      writeConnectorsIntroduction(setupStep, site),
+      you,
+      { ...(guide !== null && { above: writeProgress(guide.number) }), current: "/setup" },
+    );
+  }
   if (guide === null) {
     return writePage(
       "You're set up",
       html`${writeHold(overview.hold, writeTime)}
         <section>
           <p>Everything is connected, and your background Claude has answered.</p>
+          ${CONNECTORS_LINK}
           ${
             overview.conversations.length > 0 &&
             html`<p><a class="button" href="/conversations">See your conversations</a></p>`
@@ -380,27 +429,31 @@ export function writeSetupPage(overview, { site, writeTime, ...view }) {
       { current: "/setup" },
     );
   }
-  const above = writeProgress(guide.number);
+  const above = html`${writeProgress(guide.number)} ${CONNECTORS_LINK}`;
   if (view.task !== null && needsTask(setupStep)) {
     const { title } = describeTaskConnection(view.task);
     return writePage(title, writeTaskConnection(view.task), you, { above, current: "/setup" });
   }
-  return writePage(guide.title, writeStep(guide, site, view), you, { above, current: "/setup" });
+  const stepPath = findStepPath(setupStep);
+  const step = writeStep(guide, site, { ...view, stepPath });
+  return writePage(guide.title, step, you, { above, current: "/setup" });
 }
 
 /**
  * @param {import("../setup-steps.js").StepGuide} guide
  * @param {Site} site
- * @param {SetupView} view
+ * @param {SetupView & { stepPath: string }} view
  */
-function writeStep(guide, site, { isChecking, isByHand, isStuck, isWaiting }) {
+function writeStep(guide, site, { isChecking, isByHand, isStuck, isWaiting, stepPath }) {
   if (hasClicks(guide)) {
-    return isStuck ? writeClicksHelp(guide, site) : writeClicksStep(guide, { isChecking });
+    return isStuck
+      ? writeClicksHelp(guide, site, stepPath)
+      : writeClicksStep(guide, { isChecking, stepPath });
   }
   if (isGuided(guide)) return writeGuidedStep(guide, { isByHand });
   return html`<section>
       ${writeParagraphs(guide.instructions)}
-      ${isWaiting ? writeCheckingNote({ isChecking }) : guide.here && writeHere(guide.here)}
+      ${isWaiting ? writeCheckingNote({ isChecking, stepPath }) : guide.here && writeHere(guide.here)}
     </section>
     ${isWaiting && guide.here && html`<section>${writeHere(guide.here)}</section>`}
     <section>
@@ -1098,7 +1151,8 @@ export const writeAllowedPage = (person) =>
 const DOOR_WORDS = {
   chat: html`<p>
     It will be able to read your conversations, draft briefs for you to approve, and send messages
-    inside the ones you approved.
+    inside the ones you approved. It can also fetch an event or reminder you approved, end a
+    conversation, and turn on your off switch.
   </p>`,
   background: html`<p>
     This is the <strong>background</strong> address. It lets a background Claude take its turn in

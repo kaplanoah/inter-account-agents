@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
 import { createTestServer } from "./test-server.js";
 
 const DOCUMENTS = {
   privacy: readFileSync("docs/privacy.md", "utf8"),
   security: readFileSync("docs/security.md", "utf8"),
+  howItWorks: readFileSync("docs/how-it-works.md", "utf8"),
 };
 
 test("every file the documents link to exists", () => {
@@ -21,8 +22,31 @@ test("every file the documents link to exists", () => {
   }
 });
 
+/** The anchors GitHub gives a document's headings. @param {string} text */
+const listAnchors = (text) =>
+  [...text.matchAll(/^#+ (.*)$/gm)].map(([, heading]) =>
+    heading
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N} _-]/gu, "")
+      .replaceAll(" ", "-"),
+  );
+
+test("every heading the documents link to exists", () => {
+  const paths = ["README.md", ...readdirSync("docs").map((name) => join("docs", name))];
+  let count = 0;
+  for (const path of paths.filter((name) => name.endsWith(".md"))) {
+    const text = readFileSync(path, "utf8");
+    for (const [, file, anchor] of text.matchAll(/\]\((?!https:)([^)#]*\.md)?#([^)]+)\)/g)) {
+      const target = file === undefined ? text : readFileSync(join(dirname(path), file), "utf8");
+      assert.ok(listAnchors(target).includes(anchor), `${path}: ${file ?? ""}#${anchor}`);
+      count++;
+    }
+  }
+  assert.ok(count > 0);
+});
+
 test("the documents give the limits the code keeps", () => {
-  const { privacy, security } = DOCUMENTS;
+  const { privacy, security, howItWorks } = DOCUMENTS;
   const days = (/** @type {number} */ milliseconds) => `${milliseconds / DAY_MS} days`;
   for (const [what, time] of [
     ["Who you are", `at most ${LIMITS.maxConversationLifeDays} days`],
@@ -40,7 +64,14 @@ test("the documents give the limits the code keeps", () => {
   );
   const joining = readFileSync("docs/join.md", "utf8");
   assert.ok(joining.includes(`${LIMITS.defaultConversationLifeDays} days unless`));
-  assert.ok(security.includes(`at most ${LIMITS.wakeupsPerPersonPerDay} times a day`));
+  for (const document of [security, howItWorks]) {
+    assert.ok(document.includes(`at most ${LIMITS.wakeupsPerPersonPerDay} times a day`));
+  }
+  assert.ok(
+    howItWorks.includes(
+      `${LIMITS.defaultMessagesPerBrief} messages or ${LIMITS.defaultBriefDays} days`,
+    ),
+  );
 });
 
 test("nothing new is stored without the privacy page being checked", () => {

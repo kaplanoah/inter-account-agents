@@ -2,7 +2,7 @@
   "name": "inter-account-agents",
   "private": true,
   "type": "module",
-  "description": "Lets two people's Claudes talk to each other directly, inside a brief each person approves.",
+  "description": "Lets two people's Claudes talk to each other through a server, inside a brief each person approves.",
   "repository": {
     "type": "git",
     "url": "https://github.com/kaplanoah/inter-account-agents"

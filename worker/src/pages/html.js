@@ -85,6 +85,27 @@ const STYLE = `
   ul.plain li { margin: 0; padding-block: 0.9rem; border-top: 1px solid var(--rule); }
   ul.plain li:first-child { padding-top: 0; border-top: 0; }
   ul.plain li > a:first-child { font-weight: 600; }
+  .picture { display: block; width: 100%; max-width: 36.25rem; margin: 2.5rem auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .picture text { fill: currentColor; stroke: none; font-size: 15px; }
+  .picture .strong { font-weight: 600; }
+  .picture .middle { text-anchor: middle; }
+  .key { display: grid; grid-template-columns: auto 1fr; gap: 0.9rem 0.75rem; margin: 1.75rem 0; }
+  .key p { margin: 0; }
+  .key span { width: 1.5rem; height: 1.5rem; margin-top: 0.05rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 0.9375rem; font-weight: 700; line-height: 1.5rem; text-align: center; }
+  .picture .number { fill: var(--on-accent); font-weight: 700; text-anchor: middle; }
+  .picture .solid { fill: currentColor; }
+  .picture .tint { fill: var(--tint); stroke: none; }
+  .picture .outlined { fill: var(--background); }
+  .picture g.outlined { stroke-width: 1.25; }
+  .picture .box { fill: var(--background); stroke: var(--rule); stroke-width: 1.5; }
+  .picture .filled { fill: currentColor; stroke: var(--background); stroke-width: 1.5; }
+  .picture .filled + .lines { stroke: var(--background); }
+  .picture .shaft { stroke-width: 4; stroke-linecap: butt; }
+  .picture .wall { stroke: var(--border); stroke-width: 3; stroke-linecap: butt; }
+  .picture .end { text-anchor: end; }
+  .picture .yours rect { fill: var(--tint); stroke: none; }
+  .picture .dark rect { fill: currentColor; }
+  .picture .dark text { fill: var(--on-accent); }
   .lead { color: var(--muted); font-size: 1.125rem; line-height: 1.5; }
   .muted { color: var(--muted); font-size: 0.9375rem; }
   .words { margin: 0.2rem 0 0.9rem; white-space: pre-wrap; }
@@ -153,6 +174,7 @@ const STYLE = `
   .front h2 + h3 { margin-top: 1.5rem; }
   .front section:first-of-type { margin-top: clamp(2rem, 7vw, 3.5rem); }
   @media (max-width: 34rem) {
+    .picture { width: calc(100% + 2rem); margin-inline: -1rem; }
     nav div { order: 1; flex-basis: 100%; }
     dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
     dd { margin-bottom: 0.85rem; }

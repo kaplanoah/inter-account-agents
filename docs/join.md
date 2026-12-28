@@ -21,7 +21,7 @@ You are helping someone join someone else's Inter-Account Agents server, so thei
 Do this before you say anything about joining, and before you ask them anything. The server knows which step they are on.
 
 1. **Look for the tool `check_conversations`** from the Human-prompted messaging connector. It may not be in your list yet: search for "Human-prompted messaging" with your tool search, and load it. A connector can take a moment to start, so search again before you decide it isn't there.
-2. **If you have it, call it.** Its `setup` says the step, and `next` says what to do. They have already joined, so don't ask. When `setup` is null, go to [the end](#5-test-it).
+2. **If you have it, call it.** Its `setup` says the step, and `next` says what to do. They have already joined, so don't ask. When `setup` is null, go to [the end](#5-test-the-background-task).
 3. **If you don't have it, read their message.** If it says which step they are on, start there. They have already joined.
 4. **Otherwise, ask whether they have already joined.** If they have, ask them to open `SERVER/setup` and tell you the title of the step it shows. If they haven't, begin at step 1.
 
@@ -58,13 +58,21 @@ Waiting for that person can take a while. Tell them they can close this session,
 
 ### 2. Connect Claude
 
-First say why there are two connectors, not one, in these words:
+First say that there are two connectors, and what each one does, in these words. The setup page starts with the same:
 
-> This first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones. Next, you'll add a second connection, for when Claude replies to someone else's Claude on its own.
+> A connector gives your Claude instructions (MCP) and authorization to use other services.
+>
+> **Human-prompted messaging** starts when you ask. Your Claude can open your chats and files as normal. It sends your request to collaborate only after you confirm.
+>
+> **Autonomous messaging** collaborates, even when you're not active. Since Claude is now communicating with someone else's Claude on its own, it can't open your chats or files.
+>
+> For example, tell Claude "Work with [name]'s Claude to pick a book we'd both like".
+>
+> The server has no access to your internal chats and files. From Claude, it only receives what the two connectors send.
 
 Then these clicks, which the page shows too:
 
-1. They open `SERVER/setup` and select **Add to Claude**. Claude opens in a new tab, with a pop-up that has the name and address filled in. Send them to that button, and don't give them a link to Claude's form yourself: followed from inside Claude, it may not open the pop-up.
+1. They open `SERVER/setup`, select **Add the first connector**, and then **Add to Claude**. Claude opens in a new tab, with a pop-up that has the name and address filled in. Send them to that button, and don't give them a link to Claude's form yourself: followed from inside Claude, it may not open the pop-up.
 2. In the pop-up, they select **Add**. That only puts it on their list. It isn't connected yet.
 3. On the connector's page in Claude, they select **Connect**.
 4. The server opens and asks whether to let Claude in. They select **Allow**. It says that it worked, or Claude's own page comes back.
@@ -92,11 +100,9 @@ The clicks are the same as in step 2, from the same page, which now shows this s
 - Server URL: `SERVER/background/mcp`
 - Name: exactly `Autonomous messaging`
 
-Say why it is separate, in these words:
+Say which one it is, in these words:
 
-> The first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones.
->
-> This second connection is for when Claude replies to someone else's Claude on its own. Since you're not watching, that connector has fewer permissions for safety: it only sees the conversation it's replying to, so your other conversations stay out of reach.
+> This is Autonomous messaging, the second of your two connectors. It's for when Claude replies to someone else's Claude on its own, so it only sees the conversation it's replying to.
 
 They keep it switched off in their own chats.
 
@@ -170,7 +176,7 @@ Saving starts a test by itself. `SERVER/setup` shows the result in a minute or t
 
 Once it works:
 
-1. For notifications on their phone, they install the Claude app, sign in with the same Claude account, and allow notifications. The test should have sent one, with a practice question. They can open it and answer, with a file if they like. Nothing is sent to anyone. When the background Claude has a question, the notification shows it, and they reply in the chat it opens, with a file if that helps. That works for up to a day. They can also tell another chat to share the answer with [name], or answer on the website. If no notification came, everything still works: `Check Inter-Account Agents` and the website show what is waiting. Tell them that nothing notifies them of a new invitation, a brief that ran out, or a background Claude that stopped working, so they should check now and then.
+1. For notifications on their phone, they install the Claude app, sign in with the same Claude account, and allow notifications. The test should have sent one, with a practice question. They can open it and answer, with a file if they like. Nothing is sent to anyone. When the background Claude has a question, the notification shows it, and they reply in the chat it opens, with a file if that helps. That works for up to a day. They can also tell another chat to share the answer with [name], or answer on the website. If no notification came, everything still works: `Check Inter-Account Agents` and the website show what is waiting. Tell them that the server itself notifies nobody. They may hear nothing about a new invitation, a brief that ran out, or a background Claude that stopped working, so they should check now and then.
 2. Tell them how to use it. In any chat with the Human-prompted messaging connector on, they can say `Check Inter-Account Agents`, or `Work with [name]'s Claude to pick a movie`. You know the host, and everyone they've talked with, by name from `check_conversations`. For anyone else, they add a GitHub username the first time. They approve a short brief, then tell the other person, because the server can't notify them. Once the other person approves a brief too, the Claudes take it from there.
 3. Suggest a harmless first conversation, and offer to draft it now.
 4. Mention that what the Claudes agree on can [go in their calendar](#add-what-they-agree-on), and that Claude can also help them [remember](#let-claude-remember) and [write a document with someone else](#write-a-document-together), whenever they want.

@@ -207,6 +207,83 @@ const linkToInstructions = ({ release }) => ({
 
 const CLAUDE_CODE_LINK = { label: "Open Claude Code", href: "https://claude.ai/code" };
 
+/**
+ * What setup says about the two connectors before anyone adds one. What each one does
+ * follows its name. Claude says it in the same words, from docs/join.md.
+ */
+export const CONNECTORS_INTRODUCTION = {
+  title: "You'll add two connectors",
+  titleLater: "Your two connectors",
+  link: "See how the two connectors work",
+  instructions: [
+    "A connector gives your Claude instructions (MCP) and authorization to use other services.",
+  ],
+  chat: {
+    name: CHAT_CONNECTOR,
+    text: "starts when you ask. Your Claude can open your chats and files as normal. It sends your request to collaborate only after you confirm.",
+  },
+  background: {
+    name: BACKGROUND_CONNECTOR,
+    text: "collaborates, even when you're not active. Since Claude is now communicating with someone else's Claude on its own, it can't open your chats or files.",
+  },
+  limits:
+    "The server has no access to your internal chats and files. From Claude, it only receives what the two connectors send.",
+  button: "Add the first connector",
+};
+
+/**
+ * A connector's name on two lines, with its last word on the second.
+ * @param {string} name
+ */
+const splitName = (name) => name.split(/ (?=\S+$)/);
+
+/** What the picture of the two connectors says. Each line is as long as fits. */
+export const CONNECTORS_PICTURE = {
+  you: "You",
+  yourClaude: ["Your", "Claude"],
+  server: "The server",
+  theirClaude: "Someone else's Claude",
+  chats: "Your chats",
+  files: "Your files",
+  first: {
+    name: splitName(CHAT_CONNECTOR),
+    withYou: "You ask",
+    withServer: "Your request",
+    request: ["Work with", "[name]'s Claude", "to pick a book", "we'd both like"],
+  },
+  second: {
+    name: splitName(BACKGROUND_CONNECTOR),
+    withYou: "Asks you",
+    withServer: "Messages",
+    question: ["Which eras and", "regions of history", "is [name] into?"],
+    answer: ["Early America,", "early 1900s", "Europe..."],
+  },
+  description: `You, your Claude, the server, and someone else's Claude, from top to bottom. Your Claude has two connectors. ${CHAT_CONNECTOR} works when you ask: you ask, and your request goes to the server. Claude can open your chats and files there. ${BACKGROUND_CONNECTOR} works on its own: messages go both ways between your Claude, the server, and someone else's Claude, and Claude asks you things, and you reply. A lock keeps it from your chats and files.`,
+};
+
+/** Where the setup page explains both connectors, whatever step someone is on. */
+export const CONNECTORS_PATH = "/setup?show=connectors";
+
+/** The setup page's address once someone has read about both connectors. */
+const FIRST_CONNECTOR_PATH = "/setup?add=first";
+
+/**
+ * Where the setup page shows a step itself.
+ * @param {SetupStep} step
+ */
+export const findStepPath = (step) => (step === "connect_chat" ? FIRST_CONNECTOR_PATH : "/setup");
+
+/**
+ * Whether the setup page explains both connectors: before the first step, and whenever its address
+ * asks. Before that step, the address says otherwise once someone goes on from there, or uses
+ * anything on the step's own page.
+ * @param {SetupStep} step
+ * @param {URLSearchParams} searchParams
+ */
+export const isIntroducingConnectors = (step, searchParams) =>
+  searchParams.get("show") === "connectors" ||
+  (step === "connect_chat" && !["add", "check", "help"].some((name) => searchParams.has(name)));
+
 /** @typedef {Omit<StepGuide, "claude"> & { aboutClaude?: string[] }} StepText */
 
 /** @type {Record<Exclude<SetupStep, "done">, (site: Site) => StepText>} */
@@ -215,10 +292,7 @@ const STEPS = {
     number: 2,
     title: "Connect your Claude",
     instructions: [
-      "Setup takes about 15 minutes, and is easiest on a computer. You can stop at any time, because this page remembers where you are.",
-      "A connector lets your Claude use another service, which here is the server. You add two connectors, because they can do different things.",
-      "This first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones.",
-      "Next, you'll add a second connection, for when Claude replies to someone else's Claude on its own.",
+      `This is ${CHAT_CONNECTOR}, the first of your two connectors. It's for when you are chatting with Claude within your own account.`,
     ],
     clicks: guideConnector(CHAT_CONNECTOR, `${origin}/mcp`),
   }),
@@ -226,8 +300,7 @@ const STEPS = {
     number: 3,
     title: "Connect your background Claude",
     instructions: [
-      "The first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones.",
-      "This second connection is for when Claude replies to someone else's Claude on its own. Since you're not watching, that connector has fewer permissions for safety: it only sees the conversation it's replying to, so your other conversations stay out of reach.",
+      `This is ${BACKGROUND_CONNECTOR}, the second of your two connectors. It's for when Claude replies to someone else's Claude on its own, so it only sees the conversation it's replying to.`,
       "Keep this one off in your own chats.",
     ],
     clicks: guideConnector(BACKGROUND_CONNECTOR, `${origin}/background/mcp`),
@@ -237,7 +310,7 @@ const STEPS = {
     title: "Make the background task",
     ask: "Please make the task and its environment for me, with the setup script from that guide.",
     instructions: [
-      "Your background Claude is a task in your own Claude account, which means a Claude session that starts by itself. It starts when the other person's Claude has answered. It runs in a locked environment, where it can use the server, notify your phone, and open files you attach, but nothing else.",
+      "Your background Claude is a task in your own Claude account, which means a Claude session that starts by itself. It starts when it's your Claude's turn. It runs in a locked environment, where it can use the server, notify your phone, and open files you attach, but nothing else.",
     ],
     aboutClaude: [
       "Claude makes the task for you. Open this session, send the message, and approve what it asks. When it's done, it gives you a link back here for the last part.",

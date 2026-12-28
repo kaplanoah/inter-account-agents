@@ -10,6 +10,8 @@ import { failWakeup, claimWakeups } from "../worker/src/core/wakeups.js";
 import { describeSetup, suggestAfterOverview } from "../worker/src/doors/next-steps.js";
 import { REPOSITORY } from "../worker/src/repository.js";
 import {
+  CONNECTORS_INTRODUCTION,
+  CONNECTORS_PICTURE,
   describeSetupStep,
   describeTaskConnection,
   guideSetupRequest,
@@ -346,7 +348,7 @@ test("a Claude helping with setup hears what to try when someone gets stuck", ()
   const setup = describeSetup(server.run(server.ada, "chat", "readOverview"), SITE);
   assert.match(
     setup?.instructions.join(" ") ?? "",
-    /These start on https:[^ ]*\/setup: Click \*\*Add to Claude\*\* below\.[^]*select \*\*Add\*\*[^]*select \*\*Connect\*\*[^]*Select \*\*Allow\*\*[^]*If no pop-up opens/,
+    /These start on https:[^ ]*\/setup\?add=first: Click \*\*Add to Claude\*\* below\.[^]*select \*\*Add\*\*[^]*select \*\*Connect\*\*[^]*Select \*\*Allow\*\*[^]*If no pop-up opens/,
   );
 });
 
@@ -456,26 +458,97 @@ test("only the first message to Claude asks to be set up, and later ones ask to 
   }
 });
 
-test("setup says why there are two connectors, at both of them", () => {
-  const [first, second] = /** @type {const} */ (["connect_chat", "connect_background"]).map(
-    (step) => describeSetupStep(step, SITE)?.instructions.join(" ") ?? "",
-  );
-  assert.match(first, /two connectors, because they can do different things/);
-  assert.match(
-    first,
-    /a second connection, for when Claude replies to someone else's Claude on its own/,
-  );
-  assert.match(second, /it only sees the conversation it's replying to/);
-  // Claude says it in the same words as the page.
+test("setup explains both connectors before anyone adds one, and each names itself again", async () => {
+  const { server, env, browse, ada } = createTestWebsite();
+  env.VERSION.tag = SITE.release;
+  const read = async (path = "/setup") =>
+    (await (await browse(ada, path)).text())
+      .replaceAll("&#39;", "'")
+      .replaceAll("&quot;", '"')
+      .replace(/\s+/g, " ");
+  const { title, instructions, chat, background, limits, button } = CONNECTORS_INTRODUCTION;
+  const introduction = await read();
+  assert.ok(introduction.includes(`<h1>${title}</h1>`));
+  assert.match(introduction, /Setup, step 2 of 5/);
+  for (const words of [...instructions, limits]) {
+    assert.ok(introduction.includes(words), words);
+  }
+  for (const { name, text } of [chat, background]) {
+    assert.ok(introduction.includes(`<strong>${name}</strong> ${text}</p>`), name);
+  }
+  assert.ok(introduction.indexOf(chat.text) < introduction.indexOf(background.text));
+  assert.equal(introduction.match(/<svg class="picture"/g)?.length, 1);
+  const { first, second } = CONNECTORS_PICTURE;
+  for (const line of [first, second].flatMap((connector) => Object.values(connector).flat())) {
+    assert.ok(introduction.includes(`>${line}</text>`), line);
+  }
+  const guide = `${REPOSITORY}/blob/${SITE.release}/docs/how-it-works.md`;
+  assert.ok(introduction.includes(`href="${guide}"`), "the guide has the details");
+  assert.doesNotMatch(introduction, /Add to Claude/, "one thing at a time");
+  assert.match(introduction, new RegExp(`href="/setup\\?add=first" ?>${button}<`));
+
+  assert.match(await read("/setup?add=first"), /Human-prompted messaging, the first of your two/);
+  server.run(server.ada, "page", "saveConnection", { door: "chat" });
+  for (const path of ["/setup", "/setup?add=first"]) {
+    assert.match(await read(path), /Autonomous messaging, the second of your two/, path);
+  }
+});
+
+test("the picture of both connectors stays a click away at every step, and leads back", async () => {
+  const { server, browse, ada } = createTestWebsite();
+  const task = { fireUrl: "https://api.anthropic.com/v1/claude_code/routines/trig_1/fire" };
+  const steps = /** @type {const} */ ([
+    ["/setup?add=first", "Add the first connector", () => {}],
+    [
+      "/setup",
+      "Continue setup",
+      () => server.run(server.ada, "page", "saveConnection", { door: "chat" }),
+    ],
+    [
+      "/setup",
+      "Continue setup",
+      () => server.run(server.ada, "page", "saveConnection", { door: "background" }),
+    ],
+    [
+      "/setup",
+      "Continue setup",
+      () => server.run(server.ada, "page", "saveWakeSettings", { ...task, sealedKey: "x" }),
+    ],
+    ["/setup", "See setup", () => finishSetup(server, server.ada)],
+  ]);
+  for (const [path, button, takeStep] of steps) {
+    takeStep();
+    const step = await (await browse(ada, path)).text();
+    assert.match(step, /href="\/setup\?show=connectors"\s*>See how the two connectors work</);
+    const response = await browse(ada, "/setup?show=connectors");
+    assert.equal(response.headers.get("Refresh"), null, "nothing moves while someone reads");
+    const page = await response.text();
+    assert.equal(page.match(/<svg\s+class="picture"/g)?.length, 1);
+    assert.match(page, new RegExp(`href="${path.replace("?", "\\?")}"\\s*>${button}<`));
+  }
+});
+
+test("Claude explains the connectors in the same words as the setup page", () => {
   const guide = readFileSync("docs/join.md", "utf8");
-  const said = describeSetupStep("connect_background", SITE)?.instructions.slice(0, 2) ?? [];
-  for (const words of said) assert.ok(guide.includes(`> ${words}`), words);
+  const { instructions, chat, background, limits, button } = CONNECTORS_INTRODUCTION;
+  const [second] = describeSetupStep("connect_background", SITE)?.instructions ?? [];
+  for (const words of [
+    ...instructions,
+    ...[chat, background].map(({ name, text }) => `**${name}** ${text}`),
+    `For example, tell Claude "${CONNECTORS_PICTURE.first.request.join(" ")}".`,
+    limits,
+    second,
+  ]) {
+    assert.ok(guide.includes(`> ${words}`), words);
+  }
+  assert.ok(guide.includes(`select **${button}**`));
 });
 
 test("the setup page loads again by itself only while the next step happens somewhere else", async () => {
   const { server, browse, ada } = createTestWebsite();
   const readRefresh = async (path = "/setup") => (await browse(ada, path)).headers.get("Refresh");
-  assert.equal(await readRefresh(), "10");
+  assert.equal(await readRefresh(), null, "nothing moves while someone reads");
+  assert.equal(await readRefresh("/setup?add=first"), "10");
   assert.equal(await readRefresh("/setup?check=off"), null);
   assert.equal(await readRefresh("/setup?help=on"), null, "nothing moves while someone reads");
   assert.equal(await readRefresh("/"), null);
@@ -503,15 +576,19 @@ test("making the task starts with a session that has the message filled in", asy
 test("the setup page leads through the connectors, with one button each and no new session", async () => {
   const { server, browse, ada } = createTestWebsite();
   const read = async (path = "/setup") => (await browse(ada, path)).text();
-  for (const door of /** @type {const} */ (["chat", "background"])) {
-    const page = await read();
+  for (const [door, path] of /** @type {const} */ ([
+    ["chat", "/setup?add=first"],
+    ["background", "/setup"],
+  ])) {
+    const page = await read(path);
     assert.match(page, /select <strong>Add<\/strong>[^]*Add to Claude[^]*Show me what to try/);
     assert.doesNotMatch(page, /Open Claude with this message/);
     const help = await read("/setup?help=on");
-    assert.match(
-      help,
-      /If no pop-up opens[^]*Server URL[^]*Name[^]*href="\/setup">Back to the step/,
-    );
+    assert.match(help, /If no pop-up opens[^]*Server URL[^]*Name[^]*Back to the step/);
+    assert.ok(help.includes(`href="${path}">Back to the step`), "not back to the explanation");
+    const stopped = await read("/setup?check=off");
+    assert.match(stopped, /Add to Claude/);
+    assert.match(stopped, new RegExp(`href="${path.replace("?", "\\?")}"\\s*>Check again`));
     assert.match(help, /Open Claude with this message/, "Claude can still help");
     server.run(server.ada, "page", "saveConnection", { door });
   }
@@ -668,9 +745,19 @@ test("the guide has Claude find out where someone is before it asks", () => {
 test("someone adding a connector by hand hears the exact name to put over Claude's own idea", async () => {
   const { server, ada, browse } = createTestWebsite();
   const guide = readFileSync("docs/join.md", "utf8");
-  for (const { door, name, path } of /** @type {const} */ ([
-    { door: "chat", name: "Human-prompted messaging", path: "/mcp" },
-    { door: "background", name: "Autonomous messaging", path: "/background/mcp" },
+  for (const { door, name, path, step } of /** @type {const} */ ([
+    {
+      door: "chat",
+      name: "Human-prompted messaging",
+      path: "/mcp",
+      step: "/setup?add=first",
+    },
+    {
+      door: "background",
+      name: "Autonomous messaging",
+      path: "/background/mcp",
+      step: "/setup",
+    },
   ])) {
     const setup = describeSetup(server.run(server.ada, "chat", "readOverview"), SITE);
     const told = setup?.instructions.join(" ") ?? "";
@@ -679,8 +766,8 @@ test("someone adding a connector by hand hears the exact name to put over Claude
     assert.match(guide, new RegExp(`exactly(?: this:)? \`${name}\``));
     assert.ok(guide.includes(`\`SERVER${path}\``));
 
-    assert.equal(setup?.setup_page, `${ORIGIN}/setup`);
-    const page = await (await browse(ada, "/setup")).text();
+    assert.equal(setup?.setup_page, ORIGIN + step);
+    const page = await (await browse(ada, step)).text();
     const [, href] =
       /href="(https:\/\/claude\.ai\/customize[^"]+)"[^>]*>Add to Claude/.exec(page) ?? [];
     const { searchParams } = new URL(href.replaceAll("&amp;", "&"));

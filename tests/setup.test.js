@@ -511,7 +511,7 @@ test("someone adding a connector by hand hears the exact name to put over Claude
   ])) {
     const setup = describeSetup(server.run(server.ada, "chat", "readOverview"), SITE);
     const told = setup?.instructions.join(" ") ?? "";
-    assert.ok(told.includes(`paste this address: ${ORIGIN}${path}. If Claude suggests`), told);
+    assert.ok(told.includes(`paste this server URL: ${ORIGIN}${path}. If Claude suggests`), told);
     assert.ok(told.includes(`replace it with exactly this one: ${name}.`), told);
     assert.match(guide, new RegExp(`exactly(?: this:)? \`${name}\``));
     assert.ok(guide.includes(`\`SERVER${path}\``));

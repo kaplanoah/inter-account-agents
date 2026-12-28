@@ -77,7 +77,7 @@ const guideConnector = (name, address) => ({
   help: writeConnectorHelp(name, address),
   links: [{ label: "Add it to Claude", href: writeConnectorLink(name, address) }],
   copy: [
-    { label: "Address", text: address },
+    { label: "Server URL", text: address },
     { label: "Name", text: name },
   ],
 });
@@ -96,7 +96,7 @@ const CONNECTOR_STEPS = [
  * @param {string} address
  */
 const writeConnectorHelp = (name, address) => [
-  `If no pop-up opens, go to Customize, then Connectors, on claude.ai. Select Add custom connector, and paste this address: ${address}. If Claude suggests a name of its own, replace it with exactly this one: ${name}.`,
+  `If no pop-up opens, go to Customize, then Connectors, on claude.ai. Select Add custom connector, and paste this server URL: ${address}. If Claude suggests a name of its own, replace it with exactly this one: ${name}.`,
   "If you added it but closed the page, find it in that same list, open it, and select Connect.",
   `If it's in that list under another name, open it, and change its name to ${name}. Your background Claude can use only the exact name.`,
   "Leave the sign-in settings in the pop-up as Claude chose them. If it asks you to choose, pick Sign in now and Claude's published identity.",

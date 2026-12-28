@@ -74,8 +74,8 @@ They leave the sign-in settings in the pop-up as Claude chose them. If it asks t
 
 If no pop-up opens, they go to [Customize > Connectors](https://claude.ai/customize/connectors), select **Add custom connector**, and do this in order:
 
-1. Paste the address: `SERVER/mcp`
-2. Claude may now suggest a name that it made from the address. They replace it with exactly this: `Inter-Account Agents`
+1. Paste the server URL: `SERVER/mcp`
+2. Claude may now suggest a name that it made from that URL. They replace it with exactly this: `Inter-Account Agents`
 
 The name matters for both connectors. The background Claude can use only the exact name in step 3, and you find this one by its name. If one is already in the list under another name, they open it and change the name.
 
@@ -87,7 +87,7 @@ On a Team or Enterprise plan, only an owner can add a custom connector. They ask
 
 The clicks are the same as in step 2. By now `SERVER/setup?by=hand` shows this step, and its **Add it to Claude** is for this connector. By hand, it has:
 
-- Address: `SERVER/background/mcp`
+- Server URL: `SERVER/background/mcp`
 - Name: exactly `Inter-Account Agents background`
 
 Say why it is separate, in these words:

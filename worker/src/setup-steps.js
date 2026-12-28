@@ -227,8 +227,7 @@ export const CONNECTORS_EXAMPLE = /** @type {const} */ ({
 export const CONNECTORS_INTRODUCTION = {
   title: "You'll add two connectors",
   instructions: [
-    "Setup takes about 15 minutes, and is easiest on a computer. You can stop at any time, because this page remembers where you are.",
-    `A connector lets your Claude use another service, here this server. You add two. This is what they do:`,
+    "A connector gives your Claude instructions (MCP) and authorization to use other services.",
   ],
   chat: {
     name: CHAT_CONNECTOR,

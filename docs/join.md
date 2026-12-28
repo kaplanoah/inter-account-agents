@@ -60,7 +60,7 @@ Waiting for that person can take a while. Tell them they can close this session,
 
 First say that there are two connectors, and what each is for, in these words. The setup page starts with the same:
 
-> A connector lets your Claude use another service, here this server. You add two. This is what they do:
+> A connector gives your Claude instructions (MCP) and authorization to use other services.
 >
 > **Internal Agent Communication:** You use this in your own chats. Tell Claude what you want, and it writes a short brief: what to ask someone else's Claude, and what it may share. Nothing starts until you approve the brief.
 >

@@ -480,7 +480,7 @@ test("Claude explains the connectors in the same words as the setup page", () =>
   const { instructions, chat, background, limits, button } = CONNECTORS_INTRODUCTION;
   const [second] = describeSetupStep("connect_background", SITE)?.instructions ?? [];
   for (const words of [
-    instructions[1],
+    ...instructions,
     `**${chat.name}:** ${chat.about}`,
     `**${background.name}:** ${background.about}`,
     `For example, tell Claude "${CONNECTORS_EXAMPLE.request.join(" ")}".`,

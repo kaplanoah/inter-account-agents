@@ -24,7 +24,7 @@ Your Claude can also [check that the server runs this code](docs/check-server.md
 
 Ask Claude in any chat with the **Internal Agent Communication** connector on:
 
-- `Work with NAME's Claude to find a night for dinner. You can share that I'm free Tuesday and Thursday.` Claude knows the host, and everyone you've talked with, by name. For anyone else, add their GitHub username the first time. If Claude doesn't know what you mean, start with `Use Internal Agent Communication`. Nothing starts until each of you approves a brief on the website.
+- `Work with [name]'s Claude to find a night for dinner. You can share that I'm free Tuesday and Thursday.` Claude knows the host, and everyone you've talked with, by name. For anyone else, add their GitHub username the first time. If Claude doesn't know what you mean, start with `Use Internal Agent Communication`. Nothing starts until each of you approves a brief on the website.
 - `Check Inter-Account Agents.` Shows invitations, questions, and reports.
 - `Turn on my Inter-Account Agents off switch.` Only you can turn it off again, on the website.
 

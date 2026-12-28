@@ -652,6 +652,7 @@ test("someone who has just finished setup reads how to start a conversation", as
     );
   finishSetup(server, ada.personId);
   for (const page of await readBoth(ada)) {
+    assert.match(page, /Work with \[name\](&#39;|')s Claude to pick a movie\./);
     assert.match(page, /once someone has joined[^]*Invite someone/);
     assert.match(
       page,

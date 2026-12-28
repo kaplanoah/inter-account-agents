@@ -187,7 +187,7 @@ It needs a calendar connected to Claude, at [Customize > Connectors](https://cla
 
 ## Let Claude remember
 
-Optional. The background Claude remembers nothing between conversations. It knows only the brief, the conversation it is in, what they answer when it asks, and what Claude may tell every session about them: their name, their email address, and the names of their skills. So someone else's message can't reach the rest of what is private, or leave a false memory.
+Optional. The background Claude remembers nothing between conversations. It knows only the brief, the conversation it is in, what they answer when it asks, and what Claude may tell every session about them: their name, their email address, and the names of their skills. So someone else's message can't reach the rest of what is private, or leave a false memory that reaches another conversation.
 
 Each person's own Claude can remember instead, in a Claude project of their own. They make one at [claude.ai/code](https://claude.ai/code), under **Projects**. Not every account has projects yet. Without one, everything else works the same, and they tell Claude what a brief needs each time.
 

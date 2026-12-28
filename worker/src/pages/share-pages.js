@@ -46,6 +46,22 @@ const writeAbout = ({ friendNames, topic, ask, wanted, draft }) =>
   </dl>`;
 
 /**
+ * The box where someone reads, and can change, exactly what they are about to share.
+ * @param {{ name: string, question: string, text: string, isRequired: boolean }} box
+ */
+export const writeShareBox = ({ name, question, text, isRequired }) =>
+  html`<label>
+    ${question}
+    <textarea
+      name="${name}"
+      rows="${countRows(text)}"
+      maxlength="${LIMITS.shareLength}"
+      ${isRequired && "required"}
+    >
+${text}</textarea>
+  </label>`;
+
+/**
  * @param {ShareRequest} request
  * @param {{ id: string, text: string }} draft
  */
@@ -59,16 +75,12 @@ const writeDecision = ({ friendNames }, draft) => {
     </p>
     <form method="post" action="/do/approve-share">
       <input type="hidden" name="shareId" value="${draft.id}" />
-      <label>
-        What ${names} may be told. You can change it here.
-        <textarea
-          name="text"
-          rows="${countRows(draft.text)}"
-          maxlength="${LIMITS.shareLength}"
-          required
-        >
-${draft.text}</textarea>
-      </label>
+      ${writeShareBox({
+        name: "text",
+        question: `What ${names} may be told. You can change it here.`,
+        text: draft.text,
+        isRequired: true,
+      })}
       <button>Share with ${names}</button>
     </form>
     <div class="actions">
@@ -144,10 +156,10 @@ export function writeRequestPage(request, person) {
 /**
  * Shows a code once. It has a page of its own, because the script that copies text never runs on a
  * page that shares something.
- * @param {{ code: string, requestId: string }} made
+ * @param {{ code: string, backTo: string }} made
  * @param {Person} person
  */
-export const writeShareCodePage = ({ code, requestId }, person) =>
+export const writeShareCodePage = ({ code, backTo }, person) =>
   writePage(
     "Give this message to your chat",
     html`<section>
@@ -167,7 +179,7 @@ export const writeShareCodePage = ({ code, requestId }, person) =>
       <p class="muted">
         It works once, for a day, and this page shows it only once. If you lose it, make a new one.
       </p>
-      <p><a class="button quiet" href="/requests/${requestId}">Back to the request</a></p>
+      <p><a class="button quiet" href="${backTo}">Go back</a></p>
     </section>`,
     person,
   );

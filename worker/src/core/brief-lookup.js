@@ -6,8 +6,22 @@ import { RuleError } from "./rule-error.js";
 /**
  * @typedef {import("./log.js").Context} Context
  * @typedef {import("./log.js").Actor} Actor
- * @typedef {{ id: string, conversationId: string, topic: string, friends: { name: string, username: string | null }[], isInvitation: boolean, status: string, goal: string, mayShare: string, mayAgree: string, messageLimit: number, messagesUsed: number, endsAt: number, lifeDays: number }} Brief
+ * @typedef {{ id: string, conversationId: string, topic: string, friends: { name: string, username: string | null }[], isInvitation: boolean, status: string, goal: string, mayShare: string, mayAgree: string, messageLimit: number, messagesUsed: number, endsAt: number, lifeDays: number, draftShare: string | null }} Brief
  */
+
+/**
+ * What a chat drafted to share along with a brief, while its owner hasn't decided.
+ * @param {Context} context
+ * @param {string} briefId
+ */
+function findDraftShare(context, briefId) {
+  const [row] = context.sql
+    .exec("SELECT * FROM shares WHERE brief_id = ? AND status = 'proposed'", briefId)
+    .toArray();
+  if (row === undefined) return null;
+  const place = { conversationId: row.conversation_id, ownerId: row.id };
+  return readContent(context, { ...place, column: "shared_text" }, row.shared_text);
+}
 
 /**
  * One of the asker's own briefs. Nobody can read anyone else's.
@@ -50,6 +64,7 @@ export function readBrief(context, actor, { briefId }) {
     messagesUsed: row.messages_used,
     endsAt: row.ends_at,
     lifeDays: findConversationLife(context, row.conversation_id),
+    draftShare: findDraftShare(context, row.id),
   };
 }
 

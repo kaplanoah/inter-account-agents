@@ -19,7 +19,7 @@ import { queueWakeup } from "./wakeups.js";
  */
 
 /** @param {unknown} text */
-const checkShare = (text) =>
+export const checkShare = (text) =>
   checkPlainText(text, { name: "text to share", maxLength: LIMITS.shareLength });
 
 /**
@@ -92,7 +92,14 @@ function checkRoom(context, { personId }, conversationId, text) {
  */
 export function proposeShare(context, actor, { code, text: rawText }) {
   const { sql, now } = context;
-  const { id: requestId, conversationId } = readRequestByCode(context, actor, { code });
+  const { id: requestId, conversationId, kind } = readRequestByCode(context, actor, { code });
+  if (kind === "invitation") {
+    throw new RuleError(
+      "needs_a_brief",
+      "That code answers an invitation, which needs a brief.",
+      "Call propose_brief with the same request_code, and put this text in `share`.",
+    );
+  }
   const text = checkShare(rawText);
   checkRoom(context, actor, conversationId, text);
   const id = randomUUID();
@@ -198,31 +205,62 @@ export function approveShare(context, actor, { shareId, text }) {
 }
 
 /**
- * Shares what a person wrote or approved, and closes the request. A draft for it goes too.
+ * Saves what a person approved, just as they sent it.
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ requestId: string, text: string }} input
+ * @param {string} conversationId
+ * @param {string} rawText
  */
-export function answerRequestYourself(context, actor, { requestId, text: rawText }) {
-  const { sql, now } = context;
-  const { conversationId } = requireRequest(context, actor, { requestId });
-  requireReadable(context, conversationId);
-  checkSendingAllowed(context, actor, conversationId);
+export function saveSharedNote(context, actor, conversationId, rawText) {
   const text = checkShare(rawText);
   checkRoom(context, actor, conversationId, text);
   const id = randomUUID();
-  sql.exec(
+  context.sql.exec(
     `INSERT INTO shares (id, conversation_id, person_id, status, shared_text, changed_at)
      VALUES (?, ?, ?, 'approved', ?, ?)`,
     id,
     conversationId,
     actor.personId,
     encryptShare(context, { id, conversationId }, text),
-    now,
+    context.now,
   );
-  sql.exec("DELETE FROM share_requests WHERE id = ?", requestId);
-  wakeOwnSide(context, actor, conversationId);
   recordInLog(context, actor, "approve_share", { conversationId });
+}
+
+/**
+ * Keeps a chat's draft with the brief it came with. Both wait for the same yes.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ briefId: string, conversationId: string, text: string }} draft
+ */
+export function proposeBriefShare(context, actor, { briefId, conversationId, text }) {
+  const id = randomUUID();
+  context.sql.exec(
+    `INSERT INTO shares (id, conversation_id, person_id, brief_id, status, shared_text, changed_at)
+     VALUES (?, ?, ?, ?, 'proposed', ?, ?)`,
+    id,
+    conversationId,
+    actor.personId,
+    briefId,
+    encryptShare(context, { id, conversationId }, text),
+    context.now,
+  );
+  recordInLog(context, actor, "propose_share", { conversationId, briefId });
+}
+
+/**
+ * Shares what a person wrote or approved, and closes the request. A draft for it goes too.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ requestId: string, text: string }} input
+ */
+export function answerRequestYourself(context, actor, { requestId, text: rawText }) {
+  const { conversationId } = requireRequest(context, actor, { requestId });
+  requireReadable(context, conversationId);
+  checkSendingAllowed(context, actor, conversationId);
+  saveSharedNote(context, actor, conversationId, rawText);
+  context.sql.exec("DELETE FROM share_requests WHERE id = ?", requestId);
+  wakeOwnSide(context, actor, conversationId);
   return { conversationId };
 }
 

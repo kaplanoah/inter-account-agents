@@ -42,6 +42,7 @@ test("the documents give the limits the code keeps", () => {
   const joining = readFileSync("docs/join.md", "utf8");
   assert.ok(joining.includes(`${LIMITS.defaultConversationLifeDays} days unless`));
   assert.equal(LIMITS.draftShareMs, DAY_MS, "the privacy page says a day");
+  assert.equal(LIMITS.proposalLifeMs, 7 * DAY_MS, "the privacy page says 7 days");
   assert.equal(LIMITS.shareCodeMs, DAY_MS, "the security page says a day");
   assert.equal(LIMITS.requestsPerConversationPerDay, 3, "the security page says three");
   assert.ok(security.includes(`at most ${LIMITS.wakeupsPerPersonPerDay} times a day`));

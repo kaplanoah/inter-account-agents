@@ -30,7 +30,7 @@ export const CONVERSATION_STEPS = {
     person:
       "You're invited. If you want this, Claude helps you draft your own brief. If not, select End conversation.",
     claude:
-      "Ask your account owner whether they want this. If so, call propose_brief with this conversation_id. If not, call stop_conversation.",
+      "Ask your account owner whether they want this. If so, call propose_brief with this conversation_id. If one of their other chats or projects knows about it, they can start there instead: the conversation's page gives them a message for that chat. If they don't want it, call stop_conversation.",
   },
   waiting_for_approval: {
     person:

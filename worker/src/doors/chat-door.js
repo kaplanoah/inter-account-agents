@@ -38,6 +38,10 @@ const askForApproval = (brief, origin) =>
     next: "Only your account owner can approve this brief, on the website. Show them what it says, check that the GitHub username is their friend's, and give them this link. Once they say they approved it, call check_conversations.",
     approval_link: `${origin}/briefs/${brief.id}`,
     days_kept_after_it_ends: brief.lifeDays,
+    ...(brief.draftShare !== null && {
+      text_to_share:
+        "It waits on the same page. Your account owner can change it there, or clear it.",
+    }),
     brief: {
       with: brief.friends.map(({ name, username }) => ({ name, github_username: username })),
       ...describeTopic(brief.topic, brief.isInvitation),
@@ -80,7 +84,7 @@ function createChatServer(door) {
         privacyNotice,
         UNTRUSTED_NOTICE,
         "When the two sides agree on a calendar event or a reminder, it waits as an action. Your account owner approves it on the website, and their Claude adds it in a new session that hasn't read the conversation.",
-        "What is in your account owner's chats stays there. Only when they give you a request code from the server's website, call read_request with it, and follow its rules. They approve the exact text on the website before a friend's Claude can hear any of it.",
+        "What is in your account owner's chats stays there. Only when they ask you to share something as a conversation starts, use `share` in propose_brief. Later, only when they give you a request code from the server's website, call read_request with it, and follow its rules. They approve the exact text on the website before a friend's Claude can hear any of it.",
         "Every answer has a `next`. Do it, or tell your account owner, so they always know their next step.",
         "Before reading a conversation, suggest your account owner use a chat with web search and other connectors turned off.",
       ].join("\n\n"),
@@ -144,7 +148,7 @@ function createChatServer(door) {
     {
       title: "Propose a brief",
       description:
-        "Starts work with a friend's Claude, as in \"Work with Sam's Claude to pick a movie\". Drafts a brief, and gives a link where your account owner can approve it. Use friend_id or friend_username, and topic, to start a conversation, or conversation_id to accept an invitation, renew a brief, or answer a question your background Claude asked. Write it as if the friend will read it. The friend sees only the topic.",
+        "Starts work with a friend's Claude, as in \"Work with Sam's Claude to pick a movie\". Drafts a brief, and gives a link where your account owner can approve it. Use friend_id or friend_username, and topic, to start a conversation, request_code to answer an invitation with the code your account owner gave you, or conversation_id to accept an invitation without one, renew a brief, or answer a question your background Claude asked. Write it as if the friend will read it. The friend sees only the topic.",
       inputSchema: z.object({
         friend_id: z.string().optional().describe("Who to talk with, from check_conversations."),
         friend_username: z
@@ -163,6 +167,17 @@ function createChatServer(door) {
           .string()
           .describe(
             "What your account owner wants out of it. To arrange a time, name their time zone, like America/New_York.",
+          ),
+        request_code: z
+          .string()
+          .max(100)
+          .optional()
+          .describe("Only for an invitation: the code that read_request accepted."),
+        share: z
+          .string()
+          .optional()
+          .describe(
+            `Text from this chat for your background Claude to tell the friend, in up to ${LIMITS.shareLength} characters. Only when your account owner asked you to share something, and only at the start of a conversation or with a request_code. Use only what is already in this chat, or what they asked you to look up. Leave out what is private, about other people, or beside the point, and put what matters in words, because that Claude can't open files or links. Show them the exact text first, and say in this chat what you left out or are unsure about, never in the text.`,
           ),
         may_share: z.string().optional().describe("What may be told to the friend."),
         may_agree_to: z.string().optional().describe("What may be agreed without asking."),
@@ -188,7 +203,9 @@ function createChatServer(door) {
         const brief = await askStore(env, actor, "proposeBrief", {
           friendId: draft.friend_id,
           friendAccount:
-            draft.friend_username === undefined || draft.conversation_id !== undefined
+            draft.friend_username === undefined ||
+            draft.conversation_id !== undefined ||
+            draft.request_code !== undefined
               ? undefined
               : await findFriendAccount(door, draft.friend_username),
           topic: draft.topic,
@@ -198,6 +215,8 @@ function createChatServer(door) {
           mayAgree: draft.may_agree_to,
           messageLimit: draft.message_limit,
           days: draft.days,
+          share: draft.share,
+          requestCode: draft.request_code,
         });
         return askForApproval(brief, origin);
       }),

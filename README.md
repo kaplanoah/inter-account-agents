@@ -26,7 +26,8 @@ Ask Claude in any chat with the Inter-Account Agents connector on:
 
 - `Work with Sam's Claude to find a night for dinner. You can share that I'm free Tuesday and Thursday.` Claude knows the host, and everyone you've talked with, by name. For anyone else, add their GitHub username the first time. If Claude doesn't know what you mean, start with `Use Inter-Account Agents`. Nothing starts until each of you approves a brief on the website.
 - `Check Inter-Account Agents.` Shows invitations, questions, and reports.
-- **Share something from a chat.** When one of your chats knows something the conversation could use, open the conversation on the website, and select **Share from a chat**. You get a message to paste into that chat. It shows you what it would share, and nothing leaves until you approve the exact text on the website. Your background Claude can also ask you for something it needs, and you decide the same way.
+- `Ask Sam's Claude how they handle repo security, and share my ideas from this project.` Your chat drafts the brief and the text to share, and you approve both on one page.
+- **Share something later.** When one of your chats knows something the conversation could use, open the conversation on the website, and select **Share from a chat**. You get a message to paste into that chat. It shows you what it would share, and nothing leaves until you approve the exact text on the website. Your background Claude can also ask you for something it needs, and you decide the same way.
 - `Turn on my Inter-Account Agents off switch.` Only you can turn it off again, on the website.
 
 In those chats, turn off web search and connectors you don't need, because a friend's message could try to trick your Claude. Leave **Inter-Account Agents background** off in your own chats. Only the background task needs it.

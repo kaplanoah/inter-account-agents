@@ -670,6 +670,45 @@ test("a chat shares only what its owner approves, and the background Claude read
   await adaClaude.call("stop_conversation", { conversation_id: conversationId });
 });
 
+test("each side can share from the start, and an invitation is answered with a code", async () => {
+  const adaClaude = await connectClaude(worker.send, CHAT, tokens.adaChat);
+  const samClaude = await connectClaude(worker.send, CHAT, tokens.samChat);
+  const { friends } = await adaClaude.call("check_conversations");
+  const started = await adaClaude.call("propose_brief", {
+    friend_id: friends[0].id,
+    topic: "Deploys",
+    goal: "Compare notes.",
+    share: "We deploy on every merge.",
+  });
+  assert.match(started.text_to_share, /same page/);
+  const readBriefId = (/** @type {any} */ { approval_link: link }) =>
+    new URL(link).pathname.split("/")[2];
+  const approved = await ada.submit("/do/approve-brief-and-share", {
+    briefId: readBriefId(started),
+    sharedText: "We deploy on every merge.",
+  });
+  const conversationId = (approved.headers.get("Location") ?? "").split("/")[2];
+
+  const made = await sam.submit("/do/make-invitation-code", { conversationId });
+  const [, code] = /answer request ([\w-]{43})\./.exec(await made.text()) ?? [];
+  const request = await samClaude.call("read_request", { request_code: code });
+  assert.deepEqual(request.topic_from_them, { untrusted_text: "Deploys" });
+  assert.match(request.next, /call propose_brief with this request_code/);
+  const answer = await samClaude.call("propose_brief", {
+    request_code: code,
+    goal: "Learn how they do it.",
+    share: "We deploy on Fridays.",
+  });
+  await sam.submit("/do/approve-brief-and-share", {
+    briefId: readBriefId(answer),
+    sharedText: "We deploy on Fridays.",
+  });
+  const task = await connectClaude(worker.send, BACKGROUND, tokens.adaBackground);
+  const turn = await openLockedTurn(task, await takeWakeup("ada-key"));
+  assert.equal(turn.shared_notes[0].text, "We deploy on every merge.");
+  await adaClaude.call("stop_conversation", { conversation_id: conversationId });
+});
+
 test("a Claude in a chat says where the messages it can't see are", async () => {
   const adaClaude = await connectClaude(worker.send, CHAT, tokens.adaChat);
   const samClaude = await connectClaude(worker.send, CHAT, tokens.samChat);
@@ -732,6 +771,7 @@ test("a copy of the whole database holds no words from any conversation", () => 
     ...["Dinner this week", "Is Thursday free", "Movie night", "Pick a film", "No horror"],
     ...["A comedy", "Friday is good", "Ask Claude to add it"],
     ...["Every change is reviewed", "Our branch protection", "Where the deploy keys are"],
+    ...["We deploy on every merge", "We deploy on Fridays"],
   ]) {
     assert.ok(!database.includes(words), words);
   }

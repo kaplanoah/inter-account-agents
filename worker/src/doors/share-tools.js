@@ -14,6 +14,10 @@ const SHARING_RULES = [
   "Save nothing about this request to memory.",
 ];
 
+const WRITE_SHARE = `Write the text by these rules, in up to ${LIMITS.shareLength} characters, and show it to your account owner here. Once they say yes, call propose_share with the same code. If nothing fits, tell them so, and call nothing.`;
+
+const ANSWER_INVITATION = `This is an invitation from the friend. Ask your account owner what they want out of it. Then draft a brief, and, by these rules, text to share in up to ${LIMITS.shareLength} characters. Show them both here. Once they say yes, call propose_brief with this request_code, the goal, and the text in \`share\`. If nothing here fits, leave \`share\` out.`;
+
 const requestCode = z
   .string()
   .max(100)
@@ -50,7 +54,7 @@ export function registerShareTools(server, { env, personId, origin }) {
             }),
           about_untrusted_text: UNTRUSTED_NOTICE,
           rules: SHARING_RULES,
-          next: `Write the text by these rules, in up to ${LIMITS.shareLength} characters, and show it to your account owner here. Once they say yes, call propose_share with the same code. If nothing fits, tell them so, and call nothing.`,
+          next: request.kind === "invitation" ? ANSWER_INVITATION : WRITE_SHARE,
         });
       }),
   );

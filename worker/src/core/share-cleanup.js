@@ -14,6 +14,21 @@ export function dropUnsharedText({ sql }, conversationId) {
 }
 
 /**
+ * Deletes what a chat drafted along with someone's brief, once that brief is decided or replaced.
+ * @param {Context} context
+ * @param {string} conversationId
+ * @param {string} personId
+ */
+export function dropBriefShare({ sql }, conversationId, personId) {
+  sql.exec(
+    `DELETE FROM shares WHERE conversation_id = ? AND person_id = ? AND status = 'proposed'
+       AND brief_id IS NOT NULL`,
+    conversationId,
+    personId,
+  );
+}
+
+/**
  * Ends what someone's background Claude was waiting to hear, because they have just answered in one
  * way or another.
  * @param {Context} context
@@ -45,5 +60,8 @@ export function dropOldDrafts({ sql, now }) {
     "DELETE FROM shares WHERE status = 'proposed' AND request_id IS NOT NULL AND changed_at <= ?",
     oldest,
   );
-  sql.exec("DELETE FROM share_requests WHERE kind = 'offered' AND changed_at <= ?", oldest);
+  sql.exec(
+    "DELETE FROM share_requests WHERE kind IN ('offered', 'invitation') AND changed_at <= ?",
+    oldest,
+  );
 }

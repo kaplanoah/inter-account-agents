@@ -183,6 +183,8 @@ A background Claude knows only its brief, the conversation, and what its account
 2. They paste that message into the chat that knows about it. The chat calls `read_request`, shows them a draft, and says what it left out or is unsure about.
 3. Once they say yes there, the chat calls `propose_share` and gives them a link. On that page they read the text, change it if they like, and select **Share with NAME**.
 
+They can also share from the start. "Ask Sam's Claude how they handle repo security, and share my ideas from this project" makes a brief with text to share, and both wait on one page. When a friend invites them, the invitation's page has **Make a message for the chat** too, for a chat or project that already knows about it. That chat drafts their brief and what they could share.
+
 Their background Claude then starts by itself, and can tell the friend what's in the text. For an artifact, the chat puts what matters in words, because a background Claude can't open files or links. To give the friend the real one, they share it themselves, as in [Write a document together](#write-a-document-together).
 
 Their background Claude can also ask. When it needs something it doesn't have, it stops, and their phone says that it needs something from them. `check_conversations` gives the conversation's `request_page`, where they choose in the same way, write the answer themselves, or select **Share nothing**. It then carries on, and tells the friend that it can't help with what they left out, without saying why.

@@ -14,7 +14,7 @@ import { createSecret, hashSecret } from "./secrets.js";
  * is what keeps every other chat out.
  * @typedef {import("./log.js").Context} Context
  * @typedef {import("./log.js").Actor} Actor
- * @typedef {{ id: string, conversationId: string, kind: "offered" | "asked", ask: string, wanted: string, topic: string, isTopicTheirs: boolean, friendNames: string[] }} ShareRequest
+ * @typedef {{ id: string, conversationId: string, kind: "offered" | "asked" | "invitation", ask: string, wanted: string, topic: string, isTopicTheirs: boolean, friendNames: string[] }} ShareRequest
  */
 
 const refuseClosedRequest = () =>
@@ -49,14 +49,18 @@ const REQUESTS = `SELECT share_requests.*, topic, created_by FROM share_requests
   WHERE share_requests.status = 'open'`;
 
 /**
- * One of the asker's own open requests. Nobody can read anyone else's.
+ * One of the asker's own open requests with a page of its own. Nobody can read anyone else's.
  * @param {Context} context
  * @param {Actor} actor
  * @param {{ requestId: string }} input
  */
 export function requireRequest(context, { personId }, { requestId }) {
   const [row] = context.sql
-    .exec(`${REQUESTS} AND share_requests.id = ? AND person_id = ?`, requestId, personId)
+    .exec(
+      `${REQUESTS} AND share_requests.id = ? AND person_id = ? AND kind <> 'invitation'`,
+      requestId,
+      personId,
+    )
     .toArray();
   if (row === undefined) throw refuseClosedRequest();
   return describeRequest(context, row);
@@ -227,6 +231,70 @@ export function makeShareCode(context, actor, { requestId, wanted }) {
 }
 
 /**
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {string} conversationId
+ */
+function requireInvitation(context, actor, conversationId) {
+  const { status, participant } = requireConversation(context, actor, conversationId);
+  if (status !== "invited" || participant.status !== "invited") {
+    throw new RuleError(
+      "not_an_invitation",
+      "That invitation has already been answered, or is over.",
+      "Look at the conversation to see where it stands.",
+    );
+  }
+}
+
+/**
+ * Makes the code for the chat that is to answer an invitation, with a brief and maybe something to
+ * share. A new one ends the one before it.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ conversationId: string }} input
+ */
+export function makeInvitationCode(context, actor, { conversationId }) {
+  const { sql, now } = context;
+  requireInvitation(context, actor, conversationId);
+  const code = createSecret();
+  sql.exec(
+    `INSERT INTO share_requests
+       (id, conversation_id, person_id, kind, status, code_hash, code_expires_at, changed_at)
+     VALUES (?, ?, ?, 'invitation', 'open', ?, ?, ?)
+     ON CONFLICT (conversation_id, person_id, kind) WHERE status = 'open' DO UPDATE SET
+       code_hash = excluded.code_hash, code_expires_at = excluded.code_expires_at,
+       changed_at = excluded.changed_at`,
+    randomUUID(),
+    conversationId,
+    actor.personId,
+    hashSecret(code),
+    now + LIMITS.shareCodeMs,
+    now,
+  );
+  recordInLog(context, actor, "make_invitation_code", { conversationId });
+  return { code };
+}
+
+/**
+ * Uses up the code for an invitation, for the brief that answers it.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {string} code
+ */
+export function useInvitationCode(context, actor, code) {
+  const { id, kind, conversationId } = readRequestByCode(context, actor, { code });
+  if (kind !== "invitation") {
+    throw new RuleError(
+      "not_an_invitation",
+      "That code is for text to share, not for a brief.",
+      "Call propose_share with it.",
+    );
+  }
+  context.sql.exec("DELETE FROM share_requests WHERE id = ?", id);
+  return { conversationId };
+}
+
+/**
  * The request a code belongs to, for the chat it was given to.
  * @param {Context} context
  * @param {Actor} actor
@@ -249,6 +317,7 @@ export function readRequestByCode(context, actor, { code }) {
     );
   }
   const request = describeRequest(context, row);
-  checkSendingAllowed(context, actor, request.conversationId);
+  if (request.kind === "invitation") requireInvitation(context, actor, request.conversationId);
+  else checkSendingAllowed(context, actor, request.conversationId);
   return request;
 }

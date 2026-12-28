@@ -34,7 +34,7 @@ import { html, writeAction, writePage } from "./html.js";
 import { writeJoinLinks, writeJoinRequests } from "./join-pages.js";
 import { writeMarkedText } from "./marked-text.js";
 import { writeProfileLink } from "./profile-link.js";
-import { writeSharedNotes, writeWaitingShares } from "./share-pages.js";
+import { writeShareBox, writeSharedNotes, writeWaitingShares } from "./share-pages.js";
 
 /**
  * @typedef {import("../core/people.js").Person} Person
@@ -588,6 +588,36 @@ const writeBriefDetails = (brief, writeTime) =>
   </dl>`;
 
 /**
+ * One yes covers the brief and the text that came with it, which its owner can change or clear.
+ * @param {import("../core/brief-lookup.js").Brief} brief
+ */
+function writeBriefDecision({ id, friends, draftShare }) {
+  const decline = writeAction("decline-brief", { briefId: id }, "Decline", "quiet");
+  if (draftShare === null) {
+    return html`<div class="actions">
+      ${writeAction("approve-brief", { briefId: id }, "Approve")} ${decline}
+    </div>`;
+  }
+  const names = friends.map(({ name }) => name).join(", ");
+  return html`<h2>Your Claude also wants to share this</h2>
+    <p>
+      One of your chats wrote it. If you approve, your background Claude may tell ${names} all of
+      it. What ${names} has been told can't be taken back.
+    </p>
+    <form method="post" action="/do/approve-brief-and-share">
+      <input type="hidden" name="briefId" value="${id}" />
+      ${writeShareBox({
+        name: "sharedText",
+        question: `What ${names} may be told. Change it here, or clear it to share nothing.`,
+        text: draftShare,
+        isRequired: false,
+      })}
+      <button>Approve both</button>
+    </form>
+    <div class="actions">${decline}</div>`;
+}
+
+/**
  * @param {import("../core/brief-lookup.js").Brief} brief
  * @param {Person} person
  * @param {WriteTime} writeTime
@@ -613,11 +643,7 @@ export function writeBriefPage(brief, person, writeTime) {
                 If you approve, your Claude talks with theirs on its own until this ends. It can't
                 change the brief.
               </p>
-              ${writeLife(brief.lifeDays)}
-              <div class="actions">
-                ${writeAction("approve-brief", { briefId: brief.id }, "Approve")}
-                ${writeAction("decline-brief", { briefId: brief.id }, "Decline", "quiet")}
-              </div>`
+              ${writeLife(brief.lifeDays)} ${writeBriefDecision(brief)}`
           : html`<p>
               This brief is ${brief.status}.
               <a href="/conversations/${brief.conversationId}">See the conversation</a>
@@ -703,6 +729,27 @@ export const writeActionPage = (action, person) =>
     person,
   );
 
+/**
+ * How to answer an invitation: from a chat that knows about it, or from a new one.
+ * @param {string} conversationId
+ */
+const writeInvitationWays = (conversationId) =>
+  html`<h2>Does one of your chats know about this?</h2>
+    <p>
+      Start from that chat or project. It drafts your brief, and what it could share. You approve
+      both here.
+    </p>
+    <div class="actions">
+      ${writeAction("make-invitation-code", { conversationId }, "Make a message for the chat")}
+    </div>
+    <h2>Or start fresh</h2>
+    ${writeClaudeRequest(
+      makeSessionRequest(
+        `Use Inter-Account Agents to help me answer the invitation to conversation ${conversationId}.`,
+      ),
+      "button quiet",
+    )}`;
+
 /** @type {Record<string, string>} */
 const WRITER_WORDS = { chat: "in a chat", page: "on this website", background: "on its own" };
 
@@ -746,15 +793,7 @@ export function writeConversationPage(conversation, person, writeTime) {
           openRequestId !== null &&
           html`<p><a class="button" href="/requests/${openRequestId}">Open the request</a></p>`
         }
-        ${
-          state === "invitation" &&
-          writeClaudeRequest(
-            makeSessionRequest(
-              `Use Inter-Account Agents to help me answer the invitation to conversation ${id}.`,
-            ),
-            "button",
-          )
-        }
+        ${state === "invitation" && writeInvitationWays(id)}
         ${state === "setup_needed" && html`<p><a class="button" href="/setup">${CONTINUE_SETUP}</a></p>`}
       </section>
       ${

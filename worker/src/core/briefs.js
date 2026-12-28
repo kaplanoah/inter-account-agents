@@ -9,13 +9,15 @@ import { requireFriend } from "./people.js";
 import { checkPlainText, checkWholeNumber } from "./plain-text.js";
 import { saveConversationLife } from "./retention.js";
 import { RuleError, refuseOverConversation } from "./rule-error.js";
-import { settleQuestion } from "./share-cleanup.js";
+import { dropBriefShare, settleQuestion } from "./share-cleanup.js";
+import { useInvitationCode } from "./share-requests.js";
+import { checkShare, proposeBriefShare, saveSharedNote } from "./shares.js";
 import { forgetUnusedKey } from "./unused-keys.js";
 
 /**
  * @typedef {import("./log.js").Context} Context
  * @typedef {import("./log.js").Actor} Actor
- * @typedef {{ friendId?: string, friendAccount?: { signInId: string, username: string }, topic?: string, conversationId?: string, goal: string, mayShare?: string, mayAgree?: string, messageLimit?: number, days?: number }} BriefDraft
+ * @typedef {{ friendId?: string, friendAccount?: { signInId: string, username: string }, topic?: string, conversationId?: string, goal: string, mayShare?: string, mayAgree?: string, messageLimit?: number, days?: number, share?: string, requestCode?: string }} BriefDraft
  */
 
 /**
@@ -61,6 +63,7 @@ function checkBrief(draft) {
   const part = { maxLength: LIMITS.briefPartLength };
   return {
     goal: checkPlainText(draft.goal, { ...part, name: "goal" }),
+    share: draft.share === undefined ? null : checkShare(draft.share),
     mayShare:
       checkPlainText(draft.mayShare, {
         ...part,
@@ -86,6 +89,28 @@ function checkBrief(draft) {
       fallback: LIMITS.defaultBriefDays,
     }),
   };
+}
+
+/**
+ * Whether a brief starts a conversation, rather than joining or renewing one.
+ * @param {BriefDraft} draft
+ */
+export const startsConversation = ({ conversationId, requestCode }) =>
+  conversationId === undefined && requestCode === undefined;
+
+/**
+ * Text can come with a brief only where its owner has just asked for it: at a new conversation, or
+ * with the code for an invitation. In one that is under way, "Share from a chat" is the way.
+ * @param {BriefDraft} draft
+ */
+function checkShareAllowed(draft) {
+  if (draft.share === undefined || startsConversation(draft)) return;
+  if (draft.requestCode !== undefined) return;
+  throw new RuleError(
+    "share_needs_code",
+    "Text to share can come with a brief only when it starts a conversation, or answers an invitation with a request code.",
+    "Leave `share` out. If your account owner wants to share something, they open the conversation on the server's website. It gives them a message for this chat.",
+  );
 }
 
 /**
@@ -162,7 +187,11 @@ function draftConversation(context, actor, draft) {
  */
 export function proposeBrief(context, actor, draft) {
   const { sql, now } = context;
-  let conversationId = draft.conversationId;
+  checkShareAllowed(draft);
+  let conversationId =
+    draft.requestCode === undefined
+      ? draft.conversationId
+      : useInvitationCode(context, actor, draft.requestCode).conversationId;
   if (conversationId === undefined) {
     conversationId = draftConversation(context, actor, draft);
   } else {
@@ -177,7 +206,8 @@ export function proposeBrief(context, actor, draft) {
     conversationId,
     actor.personId,
   );
-  const { goal, mayShare, mayAgree, messageLimit, days } = checkBrief(draft);
+  dropBriefShare(context, conversationId, actor.personId);
+  const { goal, mayShare, mayAgree, messageLimit, days, share } = checkBrief(draft);
   const id = randomUUID();
   const place = { conversationId, ownerId: id };
   sql.exec(
@@ -194,6 +224,9 @@ export function proposeBrief(context, actor, draft) {
     now + days * DAY_MS,
     now,
   );
+  if (share !== null) {
+    proposeBriefShare(context, actor, { briefId: id, conversationId, text: share });
+  }
   recordInLog(context, actor, "propose_brief", { conversationId, briefId: id });
   return readBrief(context, actor, { briefId: id });
 }
@@ -216,12 +249,13 @@ function requireProposedBrief(context, actor, briefId) {
 }
 
 /**
- * A person's yes. It is the only way a brief starts or widens (see `OPERATIONS`).
+ * A person's yes. It is the only way a brief starts or widens (see `OPERATIONS`). What a chat drafted
+ * to share with it is shared only as they send it back here, and goes otherwise.
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ briefId: string }} input
+ * @param {{ briefId: string, sharedText?: string }} input
  */
-export function approveBrief(context, actor, { briefId }) {
+export function approveBrief(context, actor, { briefId, sharedText = "" }) {
   const { sql, now } = context;
   const brief = requireProposedBrief(context, actor, briefId);
   const { conversationId } = brief;
@@ -245,6 +279,8 @@ export function approveBrief(context, actor, { briefId }) {
   );
   sql.exec("UPDATE briefs SET status = 'approved' WHERE id = ?", briefId);
   settleQuestion(context, conversationId, actor.personId);
+  dropBriefShare(context, conversationId, actor.personId);
+  if (sharedText.trim() !== "") saveSharedNote(context, actor, conversationId, sharedText);
   sql.exec(
     `UPDATE participants SET status = 'active', note = '', next_step = ''
      WHERE conversation_id = ? AND person_id = ?`,
@@ -267,6 +303,7 @@ export function approveBrief(context, actor, { briefId }) {
 export function declineBrief(context, actor, { briefId }) {
   const { conversationId } = requireProposedBrief(context, actor, briefId);
   context.sql.exec("UPDATE briefs SET status = 'declined' WHERE id = ?", briefId);
+  dropBriefShare(context, conversationId, actor.personId);
   context.sql.exec("DELETE FROM conversations WHERE id = ? AND status = 'draft'", conversationId);
   recordInLog(context, actor, "decline_brief", { conversationId, briefId });
 }

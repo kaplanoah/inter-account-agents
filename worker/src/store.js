@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { startsConversation } from "./core/briefs.js";
 import { findNextDueTime, tidyUp } from "./core/housekeeping.js";
 import { askToJoin, readJoinLink, readJoinStatus } from "./core/join-requests.js";
 import {
@@ -105,7 +106,7 @@ export class ServerStore extends DurableObject {
   async #runOperation(actor, name, input) {
     if (needsKeys(name)) await this.#loadKeys();
     let newConversationId;
-    if (name === "proposeBrief" && input.conversationId === undefined) {
+    if (name === "proposeBrief" && startsConversation(input)) {
       const count = runOperation(this.#open(), actor, "countNewConversation", input);
       if (!count.isAllowed) return count;
       try {

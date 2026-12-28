@@ -63,6 +63,11 @@ const ACTIONS = {
     const brief = await askStore(env, actor, "approveBrief", { briefId: readField("briefId") });
     return `/conversations/${brief.conversationId}`;
   },
+  "approve-brief-and-share": async ({ env, actor, readField }) => {
+    const input = { briefId: readField("briefId"), sharedText: readField("sharedText") };
+    const brief = await askStore(env, actor, "approveBrief", input);
+    return `/conversations/${brief.conversationId}`;
+  },
   "decline-brief": async ({ env, actor, readField }) => {
     await askStore(env, actor, "declineBrief", { briefId: readField("briefId") });
     return "/conversations";
@@ -98,7 +103,13 @@ const ACTIONS = {
     const requestId = readField("requestId");
     const input = { requestId, wanted: readField("wanted") };
     const { code } = await askStore(env, actor, "makeShareCode", input);
-    return { page: writeShareCodePage({ code, requestId }, person) };
+    return { page: writeShareCodePage({ code, backTo: `/requests/${requestId}` }, person) };
+  },
+  "make-invitation-code": async ({ env, actor, person, readField }) => {
+    const conversationId = readField("conversationId");
+    const { code } = await askStore(env, actor, "makeInvitationCode", { conversationId });
+    const backTo = `/conversations/${conversationId}`;
+    return { page: writeShareCodePage({ code, backTo }, person) };
   },
   "approve-share": async ({ env, actor, readField }) => {
     const input = { shareId: readField("shareId"), text: readField("text") };

@@ -8,7 +8,7 @@ import { html } from "./html.js";
  */
 
 const ICON_MIDDLE = 30;
-const TEXT_LEFT = 66;
+const TEXT_LEFT = 76;
 const LINE_HEIGHT = 18;
 
 /** @param {number} y */
@@ -86,7 +86,7 @@ const DESCRIPTION = `You tell your Claude: ${request.join(" ")}. That uses the f
 
 export const CONNECTOR_PICTURE = html`<svg
   class="picture"
-  viewBox="0 0 264 364"
+  viewBox="0 0 272 364"
   role="img"
   aria-label="${DESCRIPTION}"
 >

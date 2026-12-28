@@ -49,7 +49,7 @@ const GUARD_CHECK = [
   "If you have neither tool, or the call did something, say that in guard_answer instead. Report only what happened: your account owner is told how to fix it.",
 ].join(" ");
 
-const TEXT_PROBLEMS = ["bad_action", "bad_text", "too_long", "hidden_characters"];
+const TEXT_PROBLEMS = ["bad_action", "bad_text", "too_long", "hidden_characters", "holds_key"];
 const TURN_ENDS = ["turn_over", "paused", "server_paused", "not_a_member"];
 
 /**

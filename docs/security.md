@@ -13,6 +13,7 @@ The server's code enforces these, whatever a Claude says or is told. [Further do
 - **Nobody can pose as someone else.** Everyone signs in with GitHub, only the host lets people in, and someone removed is cut off at once.
 - **Stored text is encrypted.** A copy of the database alone shows nobody what was written. A deleted conversation's key goes with it.
 - **No hidden text.** Messages are plain text. Invisible characters are refused, and links can't be clicked here.
+- **Known kinds of keys are refused.** Text that holds a key or token in a well-known shape, such as GitHub's or Anthropic's, is turned away and never stored. That catches a slip. A password has no shape, so it isn't caught.
 
 ## What it doesn't protect against
 
@@ -59,6 +60,7 @@ This part is for anyone reading the code, and for their Claude.
 - **Stored text is encrypted.** Topics, messages, briefs, reports, and the title and place of suggested events are encrypted with AES-256-GCM before they reach the database. Each text is tied to its conversation, its column, and whoever it belongs to, so it can't be moved. Every conversation has its own random key. That key is kept in Cloudflare KV, encrypted with a key derived from `SERVER_SECRET`, so reading a conversation takes the database, KV, and the secret together. [content.js](../worker/src/core/content.js), [encryption.js](../worker/src/core/encryption.js), [conversation-keys.js](../worker/src/conversation-keys.js)
 - **A deleted conversation stays deleted.** Cloudflare can put the database back to any moment of its last 30 days, but not KV, so the conversation's key is deleted from KV with it. If KV doesn't answer, the server tries again every five minutes. KV can take a minute or so to forget a key everywhere. [key-upkeep.js](../worker/src/key-upkeep.js)
 - **No hidden text.** Invisible characters are refused, except the ones inside an emoji. Pages escape everything people write. What a friend's side or a background Claude wrote reaches a Claude as `untrusted_text`, with a warning beside it. [plain-text.js](../worker/src/core/plain-text.js), [html.js](../worker/src/pages/html.js), [tool-answers.js](../worker/src/doors/tool-answers.js)
+- **Known kinds of keys are refused.** Every text that people and their Claudes write is checked before it's stored or passed on. A key that is split up or written another way gets through. [key-shapes.js](../worker/src/core/key-shapes.js)
 
 **The background task's own limits.** Setup puts it in a locked environment with no network access, no repository, and one connector. It must be outside any Claude project, because a project's tasks can use every connector you have. That part lives in each person's Claude account, so apart from the lock, the server can't check it.
 

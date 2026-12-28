@@ -1,3 +1,4 @@
+import { holdsKey } from "./key-shapes.js";
 import { RuleError } from "./rule-error.js";
 
 // Characters a reader can't see can carry instructions only a Claude would notice: control and
@@ -19,7 +20,7 @@ const refuseText = (name, problem) =>
   new RuleError("bad_text", `The ${name} ${problem}.`, "Correct it and send it again.");
 
 /**
- * Text checked to be plain, visible, and no longer than allowed.
+ * Text checked to be plain, visible, no longer than allowed, and without a key someone left in it.
  * @param {unknown} value
  * @param {{ name: string, maxLength: number, isOptional?: boolean, isOneLine?: boolean }} rule
  */
@@ -40,6 +41,13 @@ export function checkPlainText(value, { name, maxLength, isOptional = false, isO
       "hidden_characters",
       `The ${name} holds invisible or control characters.`,
       "Send it again as plain text without them.",
+    );
+  }
+  if (holdsKey(text)) {
+    throw new RuleError(
+      "holds_key",
+      `The ${name} holds what looks like a key or token, so it wasn't saved.`,
+      "Take it out and send the rest again. If it's real, replace it where it came from, because it has already left there. If it's a made-up example, shorten it.",
     );
   }
   if (isOneLine && text.includes("\n")) {

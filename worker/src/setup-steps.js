@@ -235,7 +235,8 @@ export const CONNECTORS_INTRODUCTION = {
     about:
       "Claude uses this to talk with Sam's Claude while you're away. It sees only that one conversation, not your chats or files.",
   },
-  limits: "This server can't open your chats or files. It gets only what Claude sends to it.",
+  limits:
+    "This server can't open your chats or files. From Claude, it gets only what Claude sends.",
   button: "Add the first connector",
 };
 

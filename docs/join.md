@@ -66,7 +66,7 @@ First say that there are two connectors, and what each is for, in these words. T
 >
 > **External Agent Communication:** Claude uses this to talk with Sam's Claude while you're away. It sees only that one conversation, not your chats or files.
 >
-> This server can't open your chats or files. It gets only what Claude sends to it.
+> This server can't open your chats or files. From Claude, it gets only what Claude sends.
 
 Then these clicks, which the page shows too:
 

@@ -162,12 +162,12 @@ The page shows these clicks, so repeat them only if they get stuck:
 1. Select **Open the task**. Claude opens in a new tab.
 2. Select **Edit** in the menu next to the task's name.
 3. Open **Advanced settings**, then **Connectors**, and add **Autonomous messaging**. It should be the only one.
-4. Select **Save changes**.
-5. Select **Edit** in that menu again, then **+** in the **Trigger** row, then **API**.
-6. Select **Generate token**, and copy the token. Claude shows it only once. They never paste it into a chat, this one included.
+4. Select **+** in the **Trigger** row of the same window, then **API**.
+5. Select **Generate token**, and copy the token. Claude shows it only once. They never paste it into a chat, this one included.
+6. Select **Save changes** before you leave Claude. Without that, the connector isn't saved, and the test gets no answer.
 7. Paste the token on the setup page, and select **Save**. That starts a test by itself.
 
-The connector comes first, because without it the task can't reach the server and the test gets no answer. If they lost the token, they select **Regenerate** for another. If the page has no **Edit** or no **API** on a phone, asking the browser for the desktop site may help. If not, this is a step for a computer: they sign in at `SERVER` there and open the same link. Everything so far is saved.
+On a new task, Claude keeps **Save changes** gray until there is a token, so it can't come sooner. If they lost the token, they select **Regenerate** for another. If the page has no **Edit** or no **API** on a phone, asking the browser for the desktop site may help. If not, this is a step for a computer: they sign in at `SERVER` there and open the same link. Everything so far is saved.
 
 The server keeps the token encrypted.
 

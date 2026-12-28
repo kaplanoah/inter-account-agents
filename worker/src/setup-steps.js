@@ -135,7 +135,6 @@ const TASKS_LINK = { label: "Open my scheduled tasks", href: TASKS_PAGE };
 const ADD_CONNECTOR_STEPS = [
   "Select **Edit** in the menu next to the task's name.",
   `Open **Advanced settings**, then **Connectors**, and add **${BACKGROUND_CONNECTOR}**. It should be the only one.`,
-  "Select **Save changes**.",
 ];
 
 /** What the setup page's address has for a task whose id isn't known. */
@@ -149,8 +148,8 @@ const writeFireUrl = (taskId) => `https://api.anthropic.com/v1/claude_code/routi
 
 /**
  * How someone connects the task that Claude made to this server: one visit to the task's page in
- * Claude, and one paste. The connector comes first, with its own Save changes, because someone who
- * has just copied a token goes straight to paste it. The token itself takes effect at once.
+ * Claude, and one paste. Claude keeps Save changes gray on a new task until it has a token. So that
+ * comes after the token, and before the paste, because someone who has pasted it doesn't go back.
  *
  * Claude gives them a link here with the task's id. The Fire URL is made from it, so the token is all
  * they copy. An id that isn't the token's own task only makes the test fail.
@@ -169,9 +168,10 @@ export function describeTaskConnection(task) {
         ? "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**."
         : "Select **Open the task**. Claude opens in a new tab.",
       ...ADD_CONNECTOR_STEPS,
-      "Select **Edit** in that menu again, then **+** in the **Trigger** row, then **API**.",
+      "Select **+** in the **Trigger** row of the same window, then **API**.",
       ...(taskId === null ? ["Copy the **Fire URL** into the form on the setup page."] : []),
       "Select **Generate token**, and copy the token. Claude shows it only once. Never paste it into a chat.",
+      "Select **Save changes** before you leave Claude. Without that, the connector isn't saved, and the test gets no answer.",
       "Paste the token on the setup page, and select **Save**. That starts a test by itself.",
     ],
     link:
@@ -185,8 +185,9 @@ const NEW_TOKEN_STEPS = [
   "Select **Edit** in the menu next to its name.",
   "Select **API** in the **Trigger** row. If it isn't there, select **+** first.",
   "Copy the **Fire URL** into the form on the setup page.",
-  "Select **Regenerate**, or **Generate token** if there is none. Copy the token into the same form, never into a chat.",
-  "Select **Save** on the setup page.",
+  "Select **Regenerate**, or **Generate token** if there is none. Copy the token, and never paste it into a chat.",
+  "Select **Save changes** in Claude. If it's gray, there is nothing to save.",
+  "Paste the token into the same form, and select **Save** there.",
 ];
 
 const ENVIRONMENT_STEPS = [
@@ -396,6 +397,7 @@ const STEPS = {
       steps: [
         "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**.",
         ...ADD_CONNECTOR_STEPS,
+        "Select **Save changes**.",
         `Select **${TEST_TASK_AGAIN}** on the setup page.`,
       ],
       link: TASKS_LINK,

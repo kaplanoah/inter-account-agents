@@ -89,8 +89,8 @@ test("saying the notes are read doesn't get around the lock check", () => {
   share();
   const code = server.wake().find(({ personId }) => personId === ada)?.code ?? "";
   assert.equal(
-    server.run(ada, "background", "openTurn", { code, hasReadNotes: true }),
-    null,
+    server.refuse(ada, "background", "openTurn", { code, hasReadNotes: true }),
+    "guard_unchecked",
     "a turn that never passed the check gives nothing",
   );
 });

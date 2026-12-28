@@ -658,14 +658,14 @@ test("a chat shares only what its owner approves, and the background Claude read
   const askedId = new URL(requestPage).pathname.split("/")[2];
   const answer = await ada.submit("/do/make-share-code", {
     requestId: askedId,
-    wanted: "Where the deploy keys are",
+    wanted: "Only where, not how.",
   });
   const [, askedCode] = /answer request ([\w-]{43})\./.exec(await answer.text()) ?? [];
-  assert.deepEqual(
-    (await adaClaude.call("read_request", { request_code: askedCode }))
-      .your_background_claude_asks_for,
-    { untrusted_text: "Where the deploy keys are" },
-  );
+  const asking = await adaClaude.call("read_request", { request_code: askedCode });
+  assert.deepEqual(asking.your_background_claude_asks_for, {
+    untrusted_text: "Where the deploy keys are",
+  });
+  assert.equal(asking.your_account_owner_wants_to_share, "Only where, not how.");
   await ada.submit("/do/decline-request", { requestId: askedId });
   const again = await openLockedTurn(task, await takeWakeup("ada-key"));
   assert.deepEqual(again.requests_without_an_answer, [

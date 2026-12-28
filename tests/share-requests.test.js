@@ -43,13 +43,9 @@ test("a background Claude asks, waits for its owner, and carries on with their a
   assert.equal(read().state, "share_wanted");
   assert.equal(server.run(ada, "page", "readRequest", { requestId }).ask, NEEDS);
   assert.deepEqual(server.wake(), []);
-  const { code } = server.run(ada, "page", "makeShareCode", { requestId, wanted: NEEDS });
+  const { code } = server.run(ada, "page", "makeShareCode", { requestId, wanted: "" });
   const request = server.run(ada, "chat", "readRequestByCode", { code });
-  assert.deepEqual(
-    [request.ask, request.wanted],
-    [NEEDS, ""],
-    "unchanged, it isn't Ada's own words",
-  );
+  assert.deepEqual([request.ask, request.wanted], [NEEDS, ""]);
   server.run(ada, "chat", "proposeShare", { code, text: "In a password manager." });
   const { draft } = server.run(ada, "page", "readRequest", { requestId });
   assert.ok(draft);
@@ -61,12 +57,13 @@ test("a background Claude asks, waits for its owner, and carries on with their a
   );
 });
 
-test("the chat gets its owner's own words when they change the request", () => {
+test("the chat gets its owner's own words beside the request", () => {
   const { server, ada, ask } = createAsker();
   const requestId = ask();
   const wanted = "Only that we use a password manager.";
   const { code } = server.run(ada, "page", "makeShareCode", { requestId, wanted });
-  assert.equal(server.run(ada, "chat", "readRequestByCode", { code }).wanted, wanted);
+  const request = server.run(ada, "chat", "readRequestByCode", { code });
+  assert.deepEqual([request.ask, request.wanted], [NEEDS, wanted], "and still what was asked");
 });
 
 test("after a no, it carries on without, and is told not to ask again", () => {

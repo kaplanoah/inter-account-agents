@@ -1,4 +1,4 @@
-import { isGuardRefusal } from "./guard.js";
+import { passesCheck } from "./guard.js";
 import { countWakeup, findNextAllowedWakeup, forgetHold } from "./holds.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
@@ -71,6 +71,20 @@ export function failTaskTest(context, { personId }, { code, status }) {
 }
 
 /**
+ * Whether a code belongs to the owner's own latest test, and still counts.
+ * @param {Context} context
+ * @param {string} personId
+ * @param {string} code
+ */
+export function isTestCode(context, personId, code) {
+  const current = readTaskStatus(context, personId);
+  return (
+    current?.testCodeHash === hashSecret(code) &&
+    current.changedAt + LIMITS.turnStartMs > context.now
+  );
+}
+
+/**
  * What a code shows if it is the owner's own test: that their task works, as long as its other tools
  * are locked.
  * @param {Context} context
@@ -79,14 +93,8 @@ export function failTaskTest(context, { personId }, { code, status }) {
  * @returns {"not_a_test" | "works" | "unguarded"}
  */
 export function answerTaskTest(context, actor, { code, guardAnswer }) {
-  const current = readTaskStatus(context, actor.personId);
-  if (
-    current?.testCodeHash !== hashSecret(code) ||
-    current.changedAt + LIMITS.turnStartMs <= context.now
-  ) {
-    return "not_a_test";
-  }
-  if (!isGuardRefusal(guardAnswer)) {
+  if (!isTestCode(context, actor.personId, code)) return "not_a_test";
+  if (!passesCheck(context, actor.personId, { code, guardAnswer })) {
     saveGuardFailure(context, actor.personId);
     recordInLog(context, actor, "miss_guard");
     return "unguarded";

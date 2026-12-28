@@ -52,6 +52,7 @@ import {
   openTurn,
   readNewMessages,
   sendTurnMessage,
+  startGuardCheck,
 } from "./core/turns.js";
 import { forgetWakeSettings, hasWakeSettings, saveWakeSettings } from "./core/wakeups.js";
 import { endEverySession } from "./core/web-sessions.js";
@@ -135,6 +136,7 @@ const OPERATIONS = {
   declineJoinRequest: { via: ["page"], run: declineJoinRequest },
   endEverySession: { via: ["page"], run: endEverySession },
   removePerson: { via: ["page"], run: removePerson },
+  startGuardCheck: { via: ["background"], run: startGuardCheck },
   answerTaskTest: { via: ["background"], run: answerTaskTest },
   openTurn: { via: ["background"], run: openTurn },
   sendTurnMessage: { via: ["background"], run: sendTurnMessage },

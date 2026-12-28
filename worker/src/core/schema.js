@@ -123,6 +123,13 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS guard_failures (
     person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE
   )`,
+  // Lock checks a background Claude has been asked for and hasn't answered yet.
+  `CREATE TABLE IF NOT EXISTS guard_checks (
+    code_hash TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    value TEXT NOT NULL,
+    started_at INTEGER NOT NULL
+  )`,
   // Whose background Claude is being left alone for a while. The row goes once it answers again.
   `CREATE TABLE IF NOT EXISTS task_holds (
     person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,
@@ -161,6 +168,22 @@ const TABLES = [
     expires_at INTEGER NOT NULL,
     UNIQUE (person_id, conversation_id)
   )`,
+  // What a background Claude asked its owner, and the answer it says it got. While a question is open,
+  // `code_hash` is the turn that sleeps on it. It can only be woken by that code, before `sleeps_until`.
+  `CREATE TABLE IF NOT EXISTS questions (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    brief_id TEXT NOT NULL,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL DEFAULT '',
+    asked_at INTEGER NOT NULL,
+    answered_at INTEGER,
+    code_hash TEXT,
+    sleeps_until INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS one_open_question
+    ON questions (conversation_id, person_id) WHERE answered_at IS NULL`,
   `CREATE TABLE IF NOT EXISTS log (
     number INTEGER PRIMARY KEY AUTOINCREMENT,
     at INTEGER NOT NULL,

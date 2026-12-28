@@ -2,6 +2,7 @@ import { countWakeup, endHold, findHold, forgetHold, holdTask } from "./holds.js
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { findPerson, isServerPaused } from "./people.js";
+import { endSleep } from "./questions.js";
 import { forgetTaskStatus, saveGuardFailure, saveTaskStatus } from "./task-status.js";
 import { startTurn } from "./turn-codes.js";
 
@@ -223,6 +224,7 @@ export function holdUnguardedTask(context, personId, conversationId) {
     personId,
     conversationId,
   );
+  endSleep(context, personId);
   saveGuardFailure(context, personId);
   holdTask(context, personId, "broken");
   queueWakeup(context, personId, conversationId, { isForMessagesOnly: false });
@@ -300,6 +302,7 @@ export function forgetWakeSettings(context, actor) {
     "DELETE FROM wakeups WHERE person_id = ? AND status = 'waiting'",
     actor.personId,
   );
+  endSleep(context, actor.personId);
   forgetTaskStatus(context, actor.personId);
   forgetHold(context, actor.personId);
   recordInLog(context, actor, "forget_wake_settings");

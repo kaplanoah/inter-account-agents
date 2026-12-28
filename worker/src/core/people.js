@@ -242,6 +242,7 @@ export function removePerson(context, actor, { personId }) {
     "connections",
     "wake_settings",
     "task_status",
+    "guard_checks",
     "guard_failures",
     "task_holds",
   ]) {
@@ -249,6 +250,10 @@ export function removePerson(context, actor, { personId }) {
   }
   const theirs = `(SELECT conversation_id FROM participants WHERE person_id = ?)`;
   sql.exec(`DELETE FROM turns WHERE conversation_id IN ${theirs}`, personId);
+  sql.exec(
+    `DELETE FROM questions WHERE answered_at IS NULL AND conversation_id IN ${theirs}`,
+    personId,
+  );
   sql.exec(
     `DELETE FROM wakeups WHERE status = 'waiting' AND conversation_id IN ${theirs}`,
     personId,

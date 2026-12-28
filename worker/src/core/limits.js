@@ -8,6 +8,10 @@ export const LIMITS = {
   topicLength: 120,
   briefPartLength: 1000,
   noteLength: 2000,
+  // What fits in a phone's notification. The lock refuses a longer one too.
+  questionLength: 150,
+  // How long a background Claude can wait for its owner to reply in its own chat.
+  questionSleepMs: DAY_MS,
   actionPartLength: 100,
   maxActionAheadMs: 366 * DAY_MS,
   maxActionLengthMs: DAY_MS,
@@ -49,6 +53,8 @@ export const LIMITS = {
   // Claude Code saves an answer over 50,000 characters to a file, which a background Claude may not
   // open. The rest is room for the rules and the brief.
   turnMessagesLength: 38_000,
+  // How much of that the owner's earlier answers may take.
+  turnAnswersLength: 8000,
   // How long the other side has to write its report once one side is done.
   closingMs: DAY_MS,
   // How long after its last brief ends a conversation can still be renewed.

@@ -1,4 +1,5 @@
 import { LIMITS } from "./limits.js";
+import { closeQuestion } from "./questions.js";
 import { createSecret, hashSecret } from "./secrets.js";
 
 /**
@@ -7,7 +8,9 @@ import { createSecret, hashSecret } from "./secrets.js";
  * @param {string} personId
  * @param {string} conversationId
  */
-export function startTurn({ sql, now }, personId, conversationId) {
+export function startTurn(context, personId, conversationId) {
+  const { sql, now } = context;
+  closeQuestion(context, { conversationId, personId });
   const code = createSecret();
   sql.exec(
     `INSERT OR REPLACE INTO turns (code_hash, person_id, conversation_id, last_seen_at, expires_at)

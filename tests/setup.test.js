@@ -68,7 +68,10 @@ test("setup goes one step at a time, from what the server has seen", () => {
   const { turnCode } = server.run(ada, "page", "startTaskTest");
   assert.equal(readStep(server, ada), "wait_for_test");
   assert.equal(
-    server.run(ada, "background", "answerTaskTest", { code: turnCode, guardAnswer: GUARD_REFUSAL }),
+    server.run(ada, "background", "answerTaskTest", {
+      code: turnCode,
+      guardAnswer: server.tryLockedTool(ada, turnCode),
+    }),
     "works",
   );
   assert.equal(readStep(server, ada), "done");
@@ -83,7 +86,7 @@ test("saving the task tests it, and its answer finishes setup", async () => {
   assert.match(await (await browse(ada, "/setup")).text(), /Testing the background task/);
   server.run(ada.personId, "background", "answerTaskTest", {
     code: codes[0],
-    guardAnswer: GUARD_REFUSAL,
+    guardAnswer: server.tryLockedTool(ada.personId, codes[0]),
   });
   assert.match(await (await browse(ada, "/setup")).text(), /You&#39;re set up|You're set up/);
 });
@@ -110,7 +113,10 @@ test("a task that starts and never answers leads to a fix, and a late answer sti
   server.passTime(LIMITS.taskTestMs);
   assert.equal(readStep(server, ada), "fix_task");
   assert.equal(
-    server.run(ada, "background", "answerTaskTest", { code: turnCode, guardAnswer: GUARD_REFUSAL }),
+    server.run(ada, "background", "answerTaskTest", {
+      code: turnCode,
+      guardAnswer: server.tryLockedTool(ada, turnCode),
+    }),
     "works",
   );
   assert.equal(readStep(server, ada), "done");
@@ -165,7 +171,7 @@ test("starting again keeps conversations and membership, and asks for everything
   const asking = await (await submit(ada, "/do/ask-start-setup-again", {})).text();
   assert.match(
     asking,
-    /Start setup again\?[^]*delete the Internal Agent Communication\s+and\s+External Agent Communication\s+connectors/,
+    /Start setup again\?[^]*delete the Human-prompted messaging\s+and\s+Autonomous messaging\s+connectors/,
   );
   assert.equal(readStep(server, server.ada), "done", "nothing happens before the second button");
 
@@ -267,6 +273,14 @@ test("a setup message asks for exactly what its step needs", () => {
   assert.match(read("save_task"), /make the task and its environment/);
   assert.match(read("fix_guard"), /make a new environment/);
   assert.doesNotMatch(read("fix_token"), /Please make/);
+});
+
+test("someone who needs a new environment gets the task's new instructions too", () => {
+  const guide = describeSetupStep("fix_guard", SITE);
+  assert.match(guide?.claude?.text ?? "", /update the task's instructions/);
+  assert.match(guide?.byHand?.steps.join(" ") ?? "", /See the instructions/);
+  const links = guide?.byHand?.links.map(({ href }) => href) ?? [];
+  assert.ok(links.some((href) => href.endsWith("/docs/background-prompt.txt")));
 });
 
 test("a background Claude that stops working later brings the setup step back", () => {
@@ -381,7 +395,7 @@ test("Claude hears the most pressing next step first", () => {
     const { turnCode } = server.run(personId, "page", "startTaskTest");
     server.run(personId, "background", "answerTaskTest", {
       code: turnCode,
-      guardAnswer: GUARD_REFUSAL,
+      guardAnswer: server.tryLockedTool(personId, turnCode),
     });
   }
   const sam = server.run(ada, "chat", "readOverview").people[0].id;
@@ -398,7 +412,8 @@ test("a background Claude either fixes a refusal, stops, or leaves it to its per
   const suggest = (/** @type {string} */ code) =>
     suggestAfterRefusal(/** @type {any} */ ({ code, next: "Shorten it." }));
   assert.equal(suggest("too_long"), "Shorten it.");
-  assert.match(suggest("turn_over"), /^Stop here/);
+  assert.equal(suggest("turn_over"), "Shorten it.");
+  assert.match(suggest("not_a_member"), /^Stop here/);
   assert.match(suggest("message_limit"), /finish_turn with outcome needs_owner.*Shorten it\./);
 });
 
@@ -559,7 +574,7 @@ test("the connector is saved before anyone holds a token, and a silent task star
     const steps = describeTaskConnection(task).steps.join(" ");
     assert.match(
       steps,
-      /add \*\*External Agent Communication\*\*[^]*Save changes[^]*Generate token[^]*paste the token/,
+      /add \*\*Autonomous messaging\*\*[^]*Save changes[^]*Generate token[^]*paste the token/,
     );
     assert.doesNotMatch(steps, /Generate token[^]*(Connectors|Save changes)/);
   }
@@ -646,7 +661,7 @@ test("a Claude that made the task hears which link to give", () => {
 test("the guide has Claude find out where someone is before it asks", () => {
   const guide = readFileSync("docs/join.md", "utf8");
   const start = guide.slice(guide.indexOf("## Find out where they are"));
-  assert.ok(start.indexOf('search for "Internal Agent Communication"') < start.indexOf("call it"));
+  assert.ok(start.indexOf('search for "Human-prompted messaging"') < start.indexOf("call it"));
   assert.ok(start.indexOf("call it") < start.indexOf("ask whether they have already joined"));
 });
 
@@ -654,8 +669,8 @@ test("someone adding a connector by hand hears the exact name to put over Claude
   const { server, ada, browse } = createTestWebsite();
   const guide = readFileSync("docs/join.md", "utf8");
   for (const { door, name, path } of /** @type {const} */ ([
-    { door: "chat", name: "Internal Agent Communication", path: "/mcp" },
-    { door: "background", name: "External Agent Communication", path: "/background/mcp" },
+    { door: "chat", name: "Human-prompted messaging", path: "/mcp" },
+    { door: "background", name: "Autonomous messaging", path: "/background/mcp" },
   ])) {
     const setup = describeSetup(server.run(server.ada, "chat", "readOverview"), SITE);
     const told = setup?.instructions.join(" ") ?? "";

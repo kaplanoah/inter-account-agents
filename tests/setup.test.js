@@ -275,6 +275,14 @@ test("a setup message asks for exactly what its step needs", () => {
   assert.doesNotMatch(read("fix_token"), /Please make/);
 });
 
+test("someone who needs a new environment gets the task's new instructions too", () => {
+  const guide = describeSetupStep("fix_guard", SITE);
+  assert.match(guide?.claude?.text ?? "", /update the task's instructions/);
+  assert.match(guide?.byHand?.steps.join(" ") ?? "", /See the instructions/);
+  const links = guide?.byHand?.links.map(({ href }) => href) ?? [];
+  assert.ok(links.some((href) => href.endsWith("/docs/background-prompt.txt")));
+});
+
 test("a background Claude that stops working later brings the setup step back", () => {
   const start = () => {
     const server = createTestServer();

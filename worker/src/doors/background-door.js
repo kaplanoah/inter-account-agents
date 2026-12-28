@@ -1,5 +1,6 @@
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { BACKGROUND_CONNECTOR } from "../connector-names.js";
 import { LIMITS } from "../core/limits.js";
 import { askStore, openStore, readAnswer } from "../env.js";
 import { MAX_TOOL_CALL_BYTES } from "./limits.js";
@@ -101,7 +102,7 @@ function createBackgroundServer(env, actor, privacyNotice) {
   const server = new McpServer(
     {
       name: "inter-account-agents-background",
-      title: "Inter-Account Agents (background)",
+      title: BACKGROUND_CONNECTOR,
       version: "1.0.0",
     },
     {

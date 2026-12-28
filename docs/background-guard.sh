@@ -3,6 +3,7 @@
 # server's background tools, the phone notification, and the search that loads them. Once this has
 # run, a guard that breaks refuses every tool. If this fails, the server's own check notices.
 # The server knows the current version by the words of the refusal, in worker/src/core/guard.js.
+# The connector's name is in worker/src/connector-names.js too, and a test keeps them the same.
 #
 # It locks the machine it runs on. To try it, give it an empty folder to write into instead.
 set -euo pipefail
@@ -20,16 +21,16 @@ tool=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["tool_name"])') 
 # Claude writes the connector's name with hyphens or with underscores, depending on where it runs.
 case "$tool" in
   PushNotification | ToolSearch) exit 0 ;;
-  mcp__Inter-Account-Agents-background__open_turn) exit 0 ;;
-  mcp__Inter-Account-Agents-background__send_message) exit 0 ;;
-  mcp__Inter-Account-Agents-background__wait_for_message) exit 0 ;;
-  mcp__Inter-Account-Agents-background__finish_turn) exit 0 ;;
-  mcp__Inter-Account_Agents_background__open_turn) exit 0 ;;
-  mcp__Inter-Account_Agents_background__send_message) exit 0 ;;
-  mcp__Inter-Account_Agents_background__wait_for_message) exit 0 ;;
-  mcp__Inter-Account_Agents_background__finish_turn) exit 0 ;;
+  mcp__External-Agent-Communication__open_turn) exit 0 ;;
+  mcp__External-Agent-Communication__send_message) exit 0 ;;
+  mcp__External-Agent-Communication__wait_for_message) exit 0 ;;
+  mcp__External-Agent-Communication__finish_turn) exit 0 ;;
+  mcp__External_Agent_Communication__open_turn) exit 0 ;;
+  mcp__External_Agent_Communication__send_message) exit 0 ;;
+  mcp__External_Agent_Communication__wait_for_message) exit 0 ;;
+  mcp__External_Agent_Communication__finish_turn) exit 0 ;;
 esac
-echo "This Claude may use only the Inter-Account Agents background tools. Guard version 1." >&2
+echo "This Claude may use only its own conversation tools. Guard version 2." >&2
 exit 2
 GUARD
 chmod 755 "$root$folder/allow-only-conversation.sh"

@@ -4,12 +4,19 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
+import { BACKGROUND_CONNECTOR, CHAT_CONNECTOR } from "../worker/src/connector-names.js";
+import { GUARD_REFUSAL, isGuardRefusal } from "../worker/src/core/guard.js";
 import { findNextDueTime, tidyUp } from "../worker/src/core/housekeeping.js";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
 import { claimWakeups, finishWakeup } from "../worker/src/core/wakeups.js";
 import { describeTaskConnection } from "../worker/src/setup-steps.js";
 import { createTestServer, finishSetup } from "./test-server.js";
+
+/**
+ * How Claude writes a connector's name in front of its tools: one way in a task, one in a chat.
+ * @param {string} name
+ */
+const spellConnector = (name) => [name.replaceAll(" ", "-"), name.replaceAll(" ", "_")];
 
 const OUR_TOOLS = ["open_turn", "send_message", "wait_for_message", "finish_turn"];
 
@@ -50,7 +57,7 @@ function startTurn() {
 
 test("the guard allows only this server's four tools, the notification, and the tool search", (context) => {
   const { askHook } = installGuard(context);
-  for (const connector of ["Inter-Account-Agents-background", "Inter-Account_Agents_background"]) {
+  for (const connector of spellConnector(BACKGROUND_CONNECTOR)) {
     for (const tool of OUR_TOOLS) {
       assert.equal(askHook(callTool(`mcp__${connector}__${tool}`)).status, 0, tool);
     }
@@ -59,10 +66,13 @@ test("the guard allows only this server's four tools, the notification, and the 
   assert.equal(askHook(callTool("ToolSearch")).status, 0);
   for (const tool of [
     ...["TaskList", "McpTaskCheck", "Bash", "WebFetch", "SomethingNew", ""],
-    "mcp__Inter-Account-Agents-background__something_new",
-    "mcp__Inter-Account-Agents-background-2__open_turn",
-    "mcp__Inter-Account_Agents__send_message",
-    "mcp__other__Inter-Account-Agents-background__open_turn",
+    "mcp__External-Agent-Communication__something_new",
+    "mcp__External-Agent-Communication-2__open_turn",
+    "mcp__other__External-Agent-Communication__open_turn",
+    ...spellConnector(CHAT_CONNECTOR).map((name) => `mcp__${name}__send_message`),
+    // What the connector was called before. The old lock allows only these.
+    "mcp__Inter-Account-Agents-background__open_turn",
+    "mcp__Inter-Account_Agents_background__open_turn",
   ]) {
     const { status, stderr } = askHook(callTool(tool));
     assert.equal(status, 2, tool);
@@ -128,7 +138,8 @@ test("a turn gives and does nothing until the guard's refusal is reported", () =
 });
 
 test("without the current guard a turn ends, and its task isn't started again until a test passes", () => {
-  const old = GUARD_REFUSAL.replace("version 1", "version 0");
+  const old =
+    "This Claude may use only the Inter-Account Agents background tools. Guard version 1.";
   for (const guardAnswer of ["", "[]", "Permission denied.", old]) {
     const { server, ada, sam, conversationId, code } = startTurn();
     assert.equal(server.run(ada, "background", "openTurn", { code, guardAnswer }), null);
@@ -152,6 +163,25 @@ test("without the current guard a turn ends, and its task isn't started again un
     assert.equal(readOverview().setupStep, "done");
     const [again] = server.wake();
     assert.equal(server.openTurn(ada, again.code).messages.length, 1);
+  }
+});
+
+test("a connector's name has only letters and spaces, so both ways of writing it are known", () => {
+  for (const name of [BACKGROUND_CONNECTOR, CHAT_CONNECTOR]) assert.match(name, /^[A-Za-z ]+$/);
+});
+
+test("the words of one version of the guard don't pass for another's", () => {
+  assert.ok(isGuardRefusal(`Error: ${GUARD_REFUSAL}`));
+  assert.ok(!isGuardRefusal(GUARD_REFUSAL.replace("version 2", "version 3")));
+});
+
+test("the task's instructions and the guide name the connector as the guard does", () => {
+  const prompt = readFileSync("docs/background-prompt.txt", "utf8");
+  assert.ok(prompt.includes(`the ${BACKGROUND_CONNECTOR} connector`));
+  for (const path of ["docs/join.md", "README.md"]) {
+    const text = readFileSync(path, "utf8");
+    for (const name of [BACKGROUND_CONNECTOR, CHAT_CONNECTOR]) assert.ok(text.includes(name), path);
+    assert.doesNotMatch(text, /Agents( background)?\*{0,2} connector/);
   }
 });
 
@@ -187,6 +217,6 @@ test("a background Claude waits for a turn code that comes in the next message",
 test("a background Claude isn't told which words are expected of it", () => {
   assert.doesNotMatch(
     readFileSync("docs/background-prompt.txt", "utf8"),
-    /Guard version|use only the Inter-Account Agents background tools\. Guard/,
+    /Guard version|only its own conversation tools/,
   );
 });

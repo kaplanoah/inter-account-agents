@@ -4,6 +4,7 @@ import {
   writeActionRequest,
   writeActionTime,
 } from "../action-words.js";
+import { BACKGROUND_CONNECTOR, CHAT_CONNECTOR } from "../connector-names.js";
 import { LIMITS } from "../core/limits.js";
 import {
   CONVERSATION_STEPS,
@@ -662,7 +663,7 @@ function writeActionStep({ id, kind, status, isExpired, changedAt }) {
         <strong>Approved. One step left:</strong> open Claude and send the message that's filled in.
         Your own Claude then adds it.
       </p>
-      <p>The session needs your Inter-Account Agents and calendar connectors on.</p>
+      <p>The session needs your ${CHAT_CONNECTOR} and calendar connectors on.</p>
       ${writeClaudeRequest(
         { text: writeActionRequest(id), link: { label: "Open Claude", href: writeActionLink(id) } },
         "button",
@@ -734,7 +735,7 @@ export function writeConversationPage(conversation, person, writeTime) {
           state === "invitation" &&
           writeClaudeRequest(
             makeSessionRequest(
-              `Use Inter-Account Agents to help me answer the invitation to conversation ${id}.`,
+              `Use ${CHAT_CONNECTOR} to help me answer the invitation to conversation ${id}.`,
             ),
             "button",
           )
@@ -903,8 +904,9 @@ export const writeStartAgainPage = (person) =>
       </p>
       <p>Your conversations stay, and go on once you've finished. You stay a member.</p>
       <p>
-        <strong>Next:</strong> in Claude, delete the two Inter-Account Agents connectors and the
-        background task, so you don't end up with two of each. This page can't do that for you.
+        <strong>Next:</strong> in Claude, delete the ${CHAT_CONNECTOR} and ${BACKGROUND_CONNECTOR}
+        connectors, and the background task, so you don't end up with two of each. This page can't
+        do that for you.
       </p>
       <div class="actions">
         ${writeAction("start-setup-again", {}, "Disconnect and start again", "danger")}

@@ -1,3 +1,4 @@
+import { BACKGROUND_CONNECTOR, CHAT_CONNECTOR } from "./connector-names.js";
 import { linkToFile } from "./repository.js";
 import { writeSessionLink } from "./session-link.js";
 
@@ -130,7 +131,7 @@ const TASKS_LINK = { label: "Open my scheduled tasks", href: TASKS_PAGE };
 
 const ADD_CONNECTOR_STEPS = [
   "Open the menu next to the task's name, and select **Edit**.",
-  "Open **Advanced settings**, then **Connectors**, and add **Inter-Account Agents background**. It should be the only one.",
+  `Open **Advanced settings**, then **Connectors**, and add **${BACKGROUND_CONNECTOR}**. It should be the only one.`,
   "Select **Save changes**.",
 ];
 
@@ -219,7 +220,7 @@ const STEPS = {
       "This first connection is for when you are chatting with Claude within your own account. It can see all your conversations and start new ones.",
       "Next, you'll add a second connection, for when Claude replies to your friend's Claude on its own.",
     ],
-    clicks: guideConnector("Inter-Account Agents", `${origin}/mcp`),
+    clicks: guideConnector(CHAT_CONNECTOR, `${origin}/mcp`),
   }),
   connect_background: ({ origin }) => ({
     number: 3,
@@ -229,7 +230,7 @@ const STEPS = {
       "This second connection is for when Claude replies to your friend's Claude on its own. Since you're not watching, that connector has fewer permissions for safety: it only sees the conversation it's replying to, so your other conversations stay out of reach.",
       "Keep this one off in your own chats.",
     ],
-    clicks: guideConnector("Inter-Account Agents background", `${origin}/background/mcp`),
+    clicks: guideConnector(BACKGROUND_CONNECTOR, `${origin}/background/mcp`),
   }),
   save_task: (site) => ({
     number: 4,
@@ -255,7 +256,7 @@ const STEPS = {
         "Name it **Inter-Account Agents background**. Select **See the instructions**, and copy them all into the task.",
         "In the **Trigger** row, select **API**.",
         "For **Cloud environment**, choose **Inter-Account Agents locked**. If you don't see it, look under **Advanced settings**, then **General**. Don't pick a repository, unless Claude insists. Then use a new private one with nothing in it but a README.",
-        "Under **Advanced settings**, open **Connectors**. Keep **Inter-Account Agents background**, and remove all the others.",
+        `Under **Advanced settings**, open **Connectors**. Keep **${BACKGROUND_CONNECTOR}**, and remove all the others.`,
         "Select **Create**. Claude shows the token once. Copy it into the form on the setup page, never into a chat.",
         "In Claude, open the menu next to the task's name, select **Edit**, then **API** in the **Trigger** row. Copy the **Fire URL** into the same form.",
         "On the setup page, select **Save**. That starts a test by itself.",
@@ -324,9 +325,10 @@ const STEPS = {
       ],
       link: TASKS_LINK,
       help: [
-        "If the connector was there already, open your connectors. Check that its name is exactly Inter-Account Agents background, and that it doesn't show Connect.",
+        `If the connector was there already, open your connectors. Check that its name is exactly ${BACKGROUND_CONNECTOR}, and that it doesn't show Connect.`,
+        "If you changed the connector's name, the task also needs a new environment, because the old one allows only the old name.",
         "Check that your Claude plan has usage left, at claude.ai/settings/usage.",
-        "If both are fine, let Claude check the task with you.",
+        "If all of that is fine, let Claude check the task with you.",
       ],
       copy: [],
     },

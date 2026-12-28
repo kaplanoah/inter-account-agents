@@ -763,9 +763,12 @@ test("the finished setup page is the same two steps for everyone", async () => {
   const page = await read(ada);
   assert.equal(await read(sam), page);
   const start =
-    /Tell Claude<\/strong> what to work on, such as "Work with \[name\] on \.\.\."[^]*Approve the brief<[^]*ask \[name\] to approve theirs[^]*but if not, try "Use Human-prompted messaging to work with \[name\]'s Claude on/;
+    /Tell Claude<\/strong> what to work on, such as "Work with \[name\] on \.\.\."[^]*Approve the brief<[^]*\[name\] gets a notification to approve theirs[^]*but if not, try "Use Human-prompted messaging to work with \[name\]'s Claude on/;
   assert.match(page, start);
-  assert.doesNotMatch(page, /Invite|phone|See your conversations/);
+  assert.doesNotMatch(
+    page,
+    /Invite|phone|[Tt]ell (the other person|\[name\])|See your conversations/,
+  );
   assert.match(await read(ada, "/conversations"), start);
 
   server.openConversation(ada.personId, sam.personId);

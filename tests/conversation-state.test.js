@@ -30,8 +30,10 @@ test("a new conversation says whose move it is until both have approved", () => 
     server.run(personId, "page", "readConversation", { conversationId }).state;
   assert.equal(readState(ada), "draft");
   server.run(ada, "page", "approveBrief", { briefId: id });
-  assert.equal(readState(ada), "waiting_for_approval");
+  assert.equal(readState(ada), "friend_to_tell", "Sam's Claude can't notify Sam yet");
   assert.equal(readState(sam), "invitation");
+  finishSetup(server, sam);
+  assert.equal(readState(ada), "waiting_for_approval");
 });
 
 test("an open conversation says what is holding it up", () => {

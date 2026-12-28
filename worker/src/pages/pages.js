@@ -918,9 +918,9 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
         <h2>Hear from your Claude on your phone</h2>
         <p>
           Your background Claude can notify you through the Claude app when it finishes or has a
-          question. You can answer the question in the chat that opens. Install the app, sign in
-          with the same Claude account, and allow notifications. Everything it reports is on this
-          website too.
+          question, and when someone invites you. You can answer the question in the chat that
+          opens. Install the app, sign in with the same Claude account, and allow notifications.
+          Everything it reports is on this website too.
         </p>
       </section>
       <section>

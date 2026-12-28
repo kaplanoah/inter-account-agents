@@ -21,6 +21,7 @@ import {
   stopConversation,
 } from "./core/conversations.js";
 import { findHold } from "./core/holds.js";
+import { answerInvitationNotice } from "./core/invitation-notices.js";
 import {
   approveJoinRequest,
   cancelJoinLink,
@@ -138,6 +139,7 @@ const OPERATIONS = {
   removePerson: { via: ["page"], run: removePerson },
   startGuardCheck: { via: ["background"], run: startGuardCheck },
   answerTaskTest: { via: ["background"], run: answerTaskTest },
+  answerInvitationNotice: { via: ["background"], run: answerInvitationNotice },
   openTurn: { via: ["background"], run: openTurn },
   sendTurnMessage: { via: ["background"], run: sendTurnMessage },
   readNewMessages: { via: ["background"], run: readNewMessages },

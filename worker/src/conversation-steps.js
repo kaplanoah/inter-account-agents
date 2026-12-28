@@ -30,9 +30,15 @@ export const CONVERSATION_STEPS = {
   },
   waiting_for_approval: {
     person:
-      "Let the other person know, because the server can't notify them. They ask their Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
+      "The server has the other person's Claude notify them. It starts once they approve their own brief. If nothing happens within a day, let them know yourself.",
     claude:
-      "Tell your account owner to let the other person know, because the server can't notify them. The other person asks their own Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
+      "Nothing for your account owner to do. The server has the other person's Claude notify them, and it starts once they approve their own brief. If nothing happens within a day, your account owner can let them know.",
+  },
+  friend_to_tell: {
+    person:
+      "Let the other person know, because their Claude can't notify them yet. They ask their Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
+    claude:
+      "Tell your account owner to let the other person know, because that person's Claude can't notify them yet. They ask their own Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
   },
   friend_finished: {
     person:
@@ -108,7 +114,7 @@ export const CONVERSATION_STEPS = {
 /** How a conversation starts, for someone who has never had one. */
 export const CONVERSATION_START_STEPS = [
   '**Tell Claude** what to work on, such as "Work with [name] on ..."',
-  "**Approve the brief** at the link Claude gives you, and ask [name] to approve theirs.",
+  "**Approve the brief** at the link Claude gives you. [name] gets a notification to approve theirs.",
 ];
 
 /** What to say when Claude doesn't think of this server. */

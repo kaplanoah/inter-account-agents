@@ -421,7 +421,9 @@ test("an approval link works only for its own person", async () => {
     const link = proposal.approval_link;
     assert.equal((await sam.visit(link)).status, 404);
     assert.match(await (await ada.visit(link)).text(), /Approve on the page\./);
-    await approveBrief(ada, proposal);
+    const conversationId = await approveBrief(ada, proposal);
+    // Sam would hear of it once set up, which other tests don't expect.
+    await claude.call("stop_conversation", { conversation_id: conversationId });
   }
 });
 
@@ -496,6 +498,7 @@ test("a background Claude asks its owner, and goes on with the reply in its own 
       goal: "Lend a book.",
     }),
   );
+  await takeWakeup("sam-key");
   await approveBrief(
     sam,
     await samClaude.call("propose_brief", { conversation_id: conversationId, goal: "Borrow one." }),
@@ -558,6 +561,19 @@ test("two background Claudes finish a conversation on their own", async () => {
       goal: "Pick a film.",
     }),
   );
+  const notice = await openLockedTurn(
+    await connectClaude(worker.send, BACKGROUND, tokens.samBackground),
+    await takeWakeup("sam-key"),
+  );
+  assert.equal(notice.is_invitation, true, "Sam's phone hears of the invitation");
+  assert.match(notice.next, /"Ada would like their Claude to work with yours\. Open this/);
+  const [invitationPage] = /https?:\/\/\S+\/conversations\/\S+/.exec(notice.next) ?? [""];
+  assert.ok(invitationPage.endsWith(`/conversations/${conversationId}`), notice.next);
+  assert.match(
+    await (await sam.visit(new URL(invitationPage).pathname)).text(),
+    /You&#39;re invited/,
+  );
+  assert.doesNotMatch(JSON.stringify(notice), /Movie|film/, "it says nothing of what's in it");
   await approveBrief(
     sam,
     await samClaude.call("propose_brief", { conversation_id: conversationId, goal: "No horror." }),

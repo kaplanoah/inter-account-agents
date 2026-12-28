@@ -4,6 +4,7 @@ import { BACKGROUND_CONNECTOR } from "../connector-names.js";
 import { writeCheckPath } from "../core/guard.js";
 import { LIMITS } from "../core/limits.js";
 import { askStore, openStore, readAnswer } from "../env.js";
+import { writeInvitation } from "./invitation-words.js";
 import { MAX_TOOL_CALL_BYTES } from "./limits.js";
 import {
   UNTRUSTED_NOTICE,
@@ -67,6 +68,20 @@ const PRACTICE = [
 ].join(" ");
 
 /**
+ * @param {{ inviterName: string, conversationId: string }} invitation
+ * @param {string} origin
+ */
+function announceInvitation({ inviterName, conversationId }, origin) {
+  const { words, notification } = writeInvitation(inviterName);
+  return [
+    "This run is only to tell your account owner about an invitation. There is no turn to take.",
+    askForNotification(notification),
+    `Then end your reply with exactly these lines, and stop:\n\n${words}\n\nSee what it's about, and accept it or say no: ${origin}/conversations/${conversationId}\n\nNothing starts unless you approve it.\n\n`,
+    "If your account owner replies in this chat, don't call open_turn or any other tool of this server. Tell them that this chat can't see or answer the invitation, and that the link above can.",
+  ].join(" ");
+}
+
+/**
  * Asked at the start of every session, before it sees anything someone else wrote. It doesn't say which
  * words are right, so that a Claude reports what it saw.
  * @param {string} path
@@ -128,9 +143,9 @@ const turnCode = z.string().max(100).describe("The turn code you were started wi
  * What a background Claude can do: take the one turn it was woken for.
  * @param {import("../env.js").Env} env
  * @param {import("../core/log.js").Actor} actor
- * @param {string} privacyNotice
+ * @param {{ privacyNotice: string, origin: string }} site
  */
-function createBackgroundServer(env, actor, privacyNotice) {
+function createBackgroundServer(env, actor, { privacyNotice, origin }) {
   const server = new McpServer(
     {
       name: "inter-account-agents-background",
@@ -180,8 +195,15 @@ function createBackgroundServer(env, actor, privacyNotice) {
         if (test === "works") {
           return answerTool({ is_test: true, next: PRACTICE });
         }
-        const turn =
+        const invitation =
           test === "unguarded"
+            ? null
+            : await askStore(env, actor, "answerInvitationNotice", { code, guardAnswer });
+        if (invitation?.isLocked) {
+          return answerTool({ is_invitation: true, next: announceInvitation(invitation, origin) });
+        }
+        const turn =
+          test === "unguarded" || invitation !== null
             ? null
             : await askStore(env, actor, "openTurn", { code, guardAnswer, ownerAnswer });
         if (turn === null) {
@@ -347,9 +369,10 @@ function suggestAfterAnswer(status, messageCount) {
  */
 export async function answerBackgroundDoor(request, env, { personId }) {
   const store = openStore(env);
-  const notice = writePrivacyNotice(await store.readHostName(), await store.readLifeDays());
+  const { origin } = new URL(request.url);
+  const privacyNotice = writePrivacyNotice(await store.readHostName(), await store.readLifeDays());
   return createMcpHandler(
-    () => createBackgroundServer(env, { personId, via: "background" }, notice),
+    () => createBackgroundServer(env, { personId, via: "background" }, { privacyNotice, origin }),
     { maxRequestBodySize: MAX_TOOL_CALL_BYTES },
   ).fetch(request);
 }

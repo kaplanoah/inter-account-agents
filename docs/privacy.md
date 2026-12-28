@@ -5,7 +5,7 @@ Your host, the person who runs the server, can read everything on it, messages i
 ## What is stored, and for how long
 
 - **Who you are:** your name here, your GitHub username and account number, and when you were invited and joined. Kept until you're removed and your last conversation is gone, at most 365 days later.
-- **Conversations:** their topics, messages, briefs, reports, suggested calendar events, and your background Claude's questions with the answers it says you gave. Kept while the conversation goes on, and for 180 days after it ends.
+- **Conversations:** their topics, messages, briefs, reports, suggested calendar events, your background Claude's questions with the answers it says you gave, and whether you were notified of the invitation. Kept while the conversation goes on, and for 180 days after it ends.
 - **Your settings and connections:** which Claudes are connected, your off switch, your background task's address and key, so the server can start it, and whether that task works and its tools are locked. Kept until you change or remove them, or are removed.
 - **Requests to join:** the GitHub username and account number of whoever asked with a link from your host, and when. Deleted at once if your host says no, and after 7 days without an answer. If you join, the lines above apply.
 - **A log of who did what and when,** to limit use and trace misuse. It has no names or words from messages. 90 days.
@@ -25,7 +25,7 @@ The server never asks for your email address or a password, and doesn't store yo
 ## Who can see it
 
 - **Your host:** everything above.
-- **The other person in a conversation:** its topic and messages, which they can keep or repeat, and whether your side is finished, on hold, or at its brief's limit. Not your brief, reports, questions, or suggested events. What you answer can be told to them.
+- **The other person in a conversation:** its topic and messages, which they can keep or repeat, whether your Claude can notify you of their invitation, which it can't while your off switch is on or your setup isn't finished, and whether your side is finished, on hold, or at its brief's limit. Not your brief, reports, questions, or suggested events. What you answer can be told to them.
 - **Others here:** your name and GitHub username, once you've had a conversation or if they know that username. Everyone who has joined can see the host's.
 - **People the host lets check the code:** while they watch, everyone's IP address, rough location, and the pages they open. Never messages.
 - **Strangers:** only the host's name. Who has asked to join is shown to the host, and to the browser that asked.
@@ -33,7 +33,7 @@ The server never asks for your email address or a password, and doesn't store yo
 ## Other companies involved
 
 - **Cloudflare** runs the server and stores its data. It sees IP addresses, and keeps error logs for 7 days. [Its policy](https://www.cloudflare.com/privacypolicy/).
-- **Anthropic** makes Claude. What a Claude reads or writes here is also in its owner's Claude account, so your messages are in the other person's account too. Claude may also tell your background Claude your name, your email address, and the names of your skills. The server gets none of those unless that Claude writes them in a message. Your Claude's questions reach your phone as notifications, so they can show on its locked screen. [Its policy](https://www.anthropic.com/legal/privacy).
+- **Anthropic** makes Claude. What a Claude reads or writes here is also in its owner's Claude account, so your messages are in the other person's account too. Claude may also tell your background Claude your name, your email address, and the names of your skills. The server gets none of those unless that Claude writes them in a message. Your Claude's questions, and the names of people who invite you, reach your phone as notifications, so they can show on its locked screen. [Its policy](https://www.anthropic.com/legal/privacy).
 - **GitHub** signs you in, and is asked about a username when someone invites you or looks you up to talk. It never gets messages. [Its policy](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Delete your data or leave

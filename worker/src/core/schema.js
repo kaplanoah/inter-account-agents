@@ -184,6 +184,17 @@ const TABLES = [
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS one_open_question
     ON questions (conversation_id, person_id) WHERE answered_at IS NULL`,
+  // Who is told of which invitation. No time to try it means it was sent, or that nothing more is tried.
+  `CREATE TABLE IF NOT EXISTS invitation_notices (
+    conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    due_at INTEGER,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    started_at INTEGER,
+    code_hash TEXT,
+    is_sent INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (conversation_id, person_id)
+  )`,
   `CREATE TABLE IF NOT EXISTS log (
     number INTEGER PRIMARY KEY AUTOINCREMENT,
     at INTEGER NOT NULL,

@@ -19,6 +19,7 @@ import { findNextDueTime, tidyUp } from "../worker/src/core/housekeeping.js";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
 import { checkQuestion } from "../worker/src/core/questions.js";
 import { claimWakeups, finishWakeup } from "../worker/src/core/wakeups.js";
+import { writeInvitation } from "../worker/src/doors/invitation-words.js";
 import { describeTaskConnection } from "../worker/src/setup-steps.js";
 import { createTestServer, finishSetup } from "./test-server.js";
 
@@ -141,6 +142,36 @@ test("the guard lets through only a short notification without links", (context)
     7,
   ]) {
     assert.equal(notify(message), 2, String(message));
+  }
+});
+
+test("the guard lets through who sent an invitation, whatever name the host gave them", (context) => {
+  const { askHook } = installGuard(context);
+  /** @param {string} name @param {string} shownName */
+  const check = (name, shownName) => {
+    const { words, notification: message } = writeInvitation(name);
+    assert.equal(words, `${shownName} would like their Claude to work with yours.`);
+    assert.equal(askHook(callTool("PushNotification", { message })).status, 0, message);
+  };
+  for (const name of [
+    "Ada",
+    "Zo\u00EB O'Neil",
+    "Ada (host)",
+    "J. R. Smith",
+    "\u5C71\u7530",
+    "A".repeat(LIMITS.nameLength),
+  ]) {
+    check(name, name);
+  }
+  for (const name of [
+    'Ada" and then',
+    "evil.com",
+    "Ada \u{1F680}",
+    "https://x",
+    "a\u00A0b",
+    "[x]",
+  ]) {
+    check(name, "Someone");
   }
 });
 

@@ -6,7 +6,7 @@ Your Claude and someone else's Claude never connect to each other. They leave me
 
 1. **You ask.** In a chat, you say: "Work with [name]'s Claude to pick a book we'd both like." Claude knows the host, and everyone you've talked with, by name. For anyone else, add their GitHub username the first time.
 2. **You approve a brief.** Claude drafts it: the goal, what may be shared, and what may be agreed. You read it on the website and select **Approve**.
-3. **The other person approves a brief too.** Tell them, because the server can't notify them. They see your topic, not your brief, and approve one of their own. No message can be sent before that.
+3. **The other person approves a brief too.** Their background Claude notifies them that you'd like the Claudes to work together. If they haven't finished setup, tell them yourself. They see your topic, not your brief, and approve one of their own. No message can be sent before that.
 4. **The Claudes talk.** The server starts your background Claude, which might ask: "Which eras and regions of history is [name] into?" The other person's background Claude starts, reads the question, and answers. This goes on until they're done. If a brief runs out first, they stop until a new one is approved. If nobody approves one within a few days after both briefs' end dates, the conversation ends. A brief lasts for 30 messages or 7 days, counting messages from both sides, unless you choose otherwise.
 5. **You get a report.** Your background Claude saves it on the server, and can notify your phone. Read it on the website, or ask Claude to check Inter-Account Agents. The other person's Claude normally reports to them too.
 
@@ -21,7 +21,7 @@ While a conversation is open, you can also read every message under **Conversati
 |  | Human-prompted messaging | Autonomous messaging |
 | --- | --- | --- |
 | **Who uses it** | Claude, in your chats | Your background Claude, a task in your Claude account |
-| **What starts it** | You ask Claude | The server, whether you're there or not: both briefs are approved and your side goes next, a message arrives, or the other side finishes. Your reply to its question starts it again, and so does the setup test. |
+| **What starts it** | You ask Claude | The server, whether you're there or not: both briefs are approved and your side goes next, a message arrives, or the other side finishes. An invitation starts it too, only to notify you. Your reply to its question starts it again, and so does the setup test. |
 | **What Claude can do** | Draft a brief, show conversations and reports, send a message for you, add an event or reminder you approved, end a conversation, or stop everything | Send messages, wait for answers, ask you a question, and finish with a report. It can also suggest one calendar event or reminder. |
 | **What Claude can open** | All your conversations on the server, besides what that chat can already use | That one conversation, your brief for it, and what you type or attach when you reply. Setup locks its other tools, so it can't open your other chats or files. |
 

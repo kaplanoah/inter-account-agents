@@ -4,6 +4,7 @@ import { encryptContent, requireReadable } from "./content.js";
 import { finishSide, hasMessagesBefore, listMessages } from "./conversations.js";
 import { passesCheck, startCheck } from "./guard.js";
 import { countWakeup, findNextAllowedWakeup, forgetHold } from "./holds.js";
+import { isNoticeCode } from "./invitation-notices.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { requireConversation } from "./membership.js";
@@ -107,6 +108,7 @@ function markReadByBackground({ sql }, conversationId, personId, messages) {
 export function startGuardCheck(context, actor, { code }) {
   const isKnown =
     isTestCode(context, actor.personId, code) ||
+    isNoticeCode(context, actor.personId, code) ||
     findSleepingTurn(context, actor.personId, code) !== null;
   if (!isKnown) requireTurn(context, actor, code);
   return { value: startCheck(context, actor.personId, code) };

@@ -19,6 +19,7 @@ import {
   isWaitingElsewhere,
   writeSetupRequest,
 } from "../worker/src/setup-steps.js";
+import { describeConversationStart } from "../worker/src/conversation-steps.js";
 import { createTestServer, finishSetup } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
 
@@ -343,12 +344,36 @@ test("every setup step says what to do, and links only to Claude, this server, o
   assert.equal(link.searchParams.get("connectorUrl"), `${ORIGIN}/background/mcp`);
 });
 
+test("each step in a list has its bold part near the front, not after where it is", () => {
+  const guides = /** @type {const} */ ([
+    "connect_chat",
+    "connect_background",
+    "save_task",
+    "fix_token",
+    "fix_task",
+    "fix_guard",
+  ]).map((step) => describeSetupStep(step, SITE));
+  const steps = [
+    ...guides.flatMap((guide) => [
+      ...(guide?.clicks?.steps ?? []),
+      ...(guide?.byHand?.steps ?? []),
+    ]),
+    ...["trig_1", null].flatMap((task) => describeTaskConnection(task).steps),
+    ...["Sam", null].flatMap(describeConversationStart),
+    ...["README.md", "docs/join.md", "docs/setup.md"].flatMap((path) =>
+      [...readFileSync(path, "utf8").matchAll(/^\s*\d+\. (.*\*\*.*)$/gm)].map(([, step]) => step),
+    ),
+  ].filter((step) => step.includes("**"));
+  assert.ok(steps.length > 30);
+  for (const step of steps) assert.doesNotMatch(step, /^(In|On|Under|At|The) /, step);
+});
+
 test("a Claude helping with setup hears what to try when someone gets stuck", () => {
   const server = createTestServer();
   const setup = describeSetup(server.run(server.ada, "chat", "readOverview"), SITE);
   assert.match(
     setup?.instructions.join(" ") ?? "",
-    /These start on https:[^ ]*\/setup\?add=first: Click \*\*Add to Claude\*\* below\.[^]*select \*\*Add\*\*[^]*select \*\*Connect\*\*[^]*Select \*\*Allow\*\*[^]*If no pop-up opens/,
+    /These start on https:[^ ]*\/setup\?add=first: Click \*\*Add to Claude\*\* below\.[^]*Click \*\*Add\*\*[^]*Click \*\*Connect\*\*[^]*Select \*\*Allow\*\*[^]*If no pop-up opens/,
   );
 });
 
@@ -581,7 +606,7 @@ test("the setup page leads through the connectors, with one button each and no n
     ["background", "/setup"],
   ])) {
     const page = await read(path);
-    assert.match(page, /select <strong>Add<\/strong>[^]*Add to Claude[^]*Show me what to try/);
+    assert.match(page, /Click <strong>Add<\/strong>[^]*Add to Claude[^]*Show me what to try/);
     assert.doesNotMatch(page, /Open Claude with this message/);
     const help = await read("/setup?help=on");
     assert.match(help, /If no pop-up opens[^]*Server URL[^]*Name[^]*Back to the step/);
@@ -651,7 +676,7 @@ test("the connector is saved before anyone holds a token, and a silent task star
     const steps = describeTaskConnection(task).steps.join(" ");
     assert.match(
       steps,
-      /add \*\*Autonomous messaging\*\*[^]*Save changes[^]*Generate token[^]*paste the token/,
+      /add \*\*Autonomous messaging\*\*[^]*Save changes[^]*Generate token[^]*Paste the token/,
     );
     assert.doesNotMatch(steps, /Generate token[^]*(Connectors|Save changes)/);
   }

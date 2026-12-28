@@ -18,7 +18,7 @@ If someone asked you to help them run their own server, guide them through this 
 
 The command is in [the README](../README.md#by-yourself). A few details:
 
-- On GitHub's form, **untick Allow wildcard matching** before you register the app. Then generate a client secret.
+- **Untick Allow wildcard matching** on GitHub's form, before you register the app. Then generate a client secret.
 - What you type goes straight to Cloudflare, and the client secret doesn't show on the screen.
 - Running `npm run setup` again never replaces a secret that is set.
 - It puts online only the newest commit on GitHub, without changes of your own, so people can check what runs.
@@ -76,7 +76,7 @@ Do this to change the code, or to have GitHub put each change online. You need t
    ```
 
 2. In `worker/src/repository.js`, set `REPOSITORY` to your fork's address, then commit and push it to `main`. Your server's pages link to its code there, and people check the server against it.
-3. Open your fork's **Actions** tab. If GitHub says that workflows aren't running, select the button that turns them on.
+3. Open the **Actions** tab of your fork. If GitHub says that workflows aren't running, select the button that turns them on.
 4. If you don't have a server yet, run `npm run setup`.
 5. Apply the GitHub settings below, then turn on deploys.
 

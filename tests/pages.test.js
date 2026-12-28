@@ -355,6 +355,15 @@ test("a link to Claude opens a new tab and says so, so the setup page stays open
   }
 });
 
+test("the new-tab icon is sized by the text beside it, and the underline ends with the text", async () => {
+  const { browse, ada } = createTestWebsite();
+  const page = await (await browse(ada, "/setup?show=connectors")).text();
+  const [link, icon] = page.match(/<a [^>]*>[^<]*(<svg\s+class="new-tab"[^>]*>)/) ?? [];
+  assert.match(link ?? "", />More details on how it works<svg/);
+  assert.doesNotMatch(icon ?? "", / (width|height)=/);
+  assert.match(page, /\.new-tab \{[^}]*width: [\d.]+em; height: [\d.]+em;/);
+});
+
 /** How bright a color such as #0a3069 looks, as WCAG 2 defines it. */
 const readLuminance = (/** @type {string} */ color) => {
   const [red, green, blue] = [1, 3, 5].map((start) => {

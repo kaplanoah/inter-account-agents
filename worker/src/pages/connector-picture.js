@@ -14,8 +14,10 @@ const WIDTH = 580;
 const BOX = { width: 184, top: 140, height: 234 };
 const FIRST = { box: 68, center: 160 };
 const SECOND = { box: 384, center: 476 };
-/** The line that everything is centered on, midway between the arrows of the two connectors. */
+/** What your chats and files are centered on, midway between the arrows of the two connectors. */
 const CENTER = (FIRST.center + SECOND.center) / 2;
+/** What the other layers' icons and names are centered on. */
+const MIDDLE = WIDTH / 2;
 /** The middle of the boxes, from top to bottom. */
 const HALFWAY = BOX.top + BOX.height / 2;
 /** The locks, halfway down and equally far from their boxes. */
@@ -146,9 +148,9 @@ export const CONNECTOR_PICTURE = html`<svg
   aria-label="${description}"
 >
   ${drawLayer(4, 48)}
-  <circle cx="${CENTER - 18}" cy="20" r="6.500" />
-  <path d="M${CENTER - 29.5} 41a11.500 11.500 0 0 1 23 0" />
-  <text class="strong" x="${CENTER + 5}" y="33.500">${you}</text>
+  <circle cx="${MIDDLE - 18}" cy="20" r="6.500" />
+  <path d="M${MIDDLE - 29.5} 41a11.500 11.500 0 0 1 23 0" />
+  <text class="strong" x="${MIDDLE + 5}" y="33.500">${you}</text>
 
   ${drawArrow(FIRST.center, 60)} ${writeLines(FIRST.center - 13, 97, [first.withYou], "end")}
   ${drawArrow(SECOND.center, 60, { up: true })}
@@ -172,12 +174,12 @@ export const CONNECTOR_PICTURE = html`<svg
   ${writeLines(FIRST.center - 13, END + 53, [first.withServer], "end")}
   ${drawArrow(SECOND.center, END + 16, { up: true })}
   ${writeLines(SECOND.center + 13, END + 53, [second.withServer])} ${drawLayer(END + 88, 48)}
-  <rect x="${CENTER - 52}" y="${END + 101}" width="26" height="10" rx="3" />
-  <rect x="${CENTER - 52}" y="${END + 113}" width="26" height="10" rx="3" />
-  <path d="M${CENTER - 46} ${END + 106}h0M${CENTER - 46} ${END + 118}h0" />
-  <text class="strong" x="${CENTER - 16}" y="${END + 117.5}">${server}</text>
+  <rect x="${MIDDLE - 52}" y="${END + 101}" width="26" height="10" rx="3" />
+  <rect x="${MIDDLE - 52}" y="${END + 113}" width="26" height="10" rx="3" />
+  <path d="M${MIDDLE - 46} ${END + 106}h0M${MIDDLE - 46} ${END + 118}h0" />
+  <text class="strong" x="${MIDDLE - 16}" y="${END + 117.5}">${server}</text>
 
-  ${drawArrow(CENTER, END + 144, { up: true })} ${drawLayer(END + 216, 48)}
-  ${drawClaude(CENTER - 99, END + 225, "filled")}
-  <text class="strong" x="${CENTER - 57}" y="${END + 245.5}">${theirClaude}</text>
+  ${drawArrow(MIDDLE, END + 144, { up: true })} ${drawLayer(END + 216, 48)}
+  ${drawClaude(MIDDLE - 99, END + 225, "filled")}
+  <text class="strong" x="${MIDDLE - 57}" y="${END + 245.5}">${theirClaude}</text>
 </svg>`;

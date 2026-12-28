@@ -48,9 +48,9 @@ First tell them, and go on once they say yes:
 
 They need a paid Claude plan and a GitHub account. Then:
 
-1. They open the link they were sent, which has `/join?link=` in it, and select **Share my GitHub username**. GitHub gives the server their username, so nobody types it.
+1. They select **Share my GitHub username** at the link they were sent, which has `/join?link=` in it. GitHub gives the server their username, so nobody types it.
 2. The page shows a message to send the person who invited them, who has to let them in. They send it in the chat where they got the link, and leave the page open. It moves on by itself.
-3. Once it says **You're in**, they sign in, read who can see their messages, and select **I understand**. The setup page comes next.
+3. Once it says **You're in**, they sign in. They select **I understand** once they have read who can see their messages. The setup page comes next.
 
 The link works once, for three days. If they cancel at GitHub or close the page, they open the link again. Once they have asked, the same link shows their request in that browser. In another one, they sign in at `SERVER` to see it. If they have none, or it no longer works, give them a message to send the person who invited them: "Please make me a link to join, on the People page." If that person invited their GitHub username instead, they need no link: they open `SERVER`, and sign in with that account.
 
@@ -60,7 +60,7 @@ Waiting for that person can take a while. Tell them they can close this session,
 
 First say that there are two connectors, and what each one does, in these words. The setup page starts with the same:
 
-> A connector gives your Claude instructions (MCP) and authorization to use other services.
+> A connector gives instructions (MCP) and authorization to your Claude so it can use other services.
 >
 > **Human-prompted messaging** starts when you ask. Your Claude can open your chats and files as normal. It sends your request to collaborate only after you confirm.
 >
@@ -72,10 +72,10 @@ First say that there are two connectors, and what each one does, in these words.
 
 Then these clicks, which the page shows too:
 
-1. They open `SERVER/setup`, select **Add the first connector**, and then **Add to Claude**. Claude opens in a new tab, with a pop-up that has the name and address filled in. Send them to that button, and don't give them a link to Claude's form yourself: followed from inside Claude, it may not open the pop-up.
-2. In the pop-up, they select **Add**. That only puts it on their list. It isn't connected yet.
-3. On the connector's page in Claude, they select **Connect**.
-4. The server opens and asks whether to let Claude in. They select **Allow**. It says that it worked, or Claude's own page comes back.
+1. They select **Add the first connector** at `SERVER/setup`, and then **Add to Claude**. Claude opens in a new tab, with a pop-up that has the name and address filled in. Send them to that button, and don't give them a link to Claude's form yourself: followed from inside Claude, it may not open the pop-up.
+2. They click **Add** in the pop-up. That only puts it on their list. It isn't connected yet.
+3. They click **Connect** on the connector's page in Claude.
+4. They select **Allow** when the server opens and asks whether to let Claude in. It says that it worked, or Claude's own page comes back.
 5. The setup page moves on to step 3 by itself.
 
 If something goes wrong, the setup page has what to try under **Show me what to try**, and so do you:
@@ -153,12 +153,12 @@ If they ask what the token is for: the server needs it to start their task the m
 The page shows these clicks, so repeat them only if they get stuck:
 
 1. Select **Open the task**. Claude opens in a new tab.
-2. Open the menu next to the task's name, and select **Edit**.
+2. Select **Edit** in the menu next to the task's name.
 3. Open **Advanced settings**, then **Connectors**, and add **Autonomous messaging**. It should be the only one.
 4. Select **Save changes**.
-5. Open that menu and select **Edit** again. In the **Trigger** row, select **+**, then **API**.
+5. Select **Edit** in that menu again, then **+** in the **Trigger** row, then **API**.
 6. Select **Generate token**, and copy the token. Claude shows it only once. They never paste it into a chat, this one included.
-7. On the setup page, paste the token, and select **Save**. That starts a test by itself.
+7. Paste the token on the setup page, and select **Save**. That starts a test by itself.
 
 The connector comes first, because without it the task can't reach the server and the test gets no answer. If they lost the token, they select **Regenerate** for another. If the page has no **Edit** or no **API** on a phone, asking the browser for the desktop site may help. If not, this is a step for a computer: they sign in at `SERVER` there and open the same link. Everything so far is saved.
 
@@ -185,7 +185,7 @@ Once it works:
 
 When two background Claudes agree on a calendar event or a reminder, each person gets it as something to approve. The background Claude can't add it, since it reaches nothing of theirs. This is how it goes:
 
-1. `check_conversations` lists it under `actions_ready`, and `SERVER/conversations` shows it as **Ready to add**. They open it, check the day and time, and select **Approve**.
+1. They open it under **Ready to add** at `SERVER/conversations`, check the day and time, and select **Approve**. `check_conversations` lists it under `actions_ready`.
 2. They select **Open Claude**, and send the message that's filled in. That new session has never read the other person's messages.
 3. It calls `carry_out_action`, adds that one thing with their own calendar connector, and tells them where it is.
 

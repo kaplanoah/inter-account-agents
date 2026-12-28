@@ -243,7 +243,9 @@ const writeConnectorsIntroduction = (setupStep, { release }) => {
     </div>
     ${CONNECTOR_PICTURE}
     <p>${limits}</p>
-    <p>${writeNewTabLink(linkToFile("docs/how-it-works.md", release), "Read how it works")}</p>
+    <p>
+      ${writeNewTabLink(linkToFile("docs/how-it-works.md", release), "More details on how it works")}
+    </p>
     <p>
       <a class="button" href="${findStepPath(setupStep)}"
         >${isFirst ? button : nameSetupButton(setupStep)}</a

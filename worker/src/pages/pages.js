@@ -17,6 +17,7 @@ import { FIRE_URL } from "../delivery.js";
 import { describeHostAccess } from "../host-access.js";
 import {
   CONNECTORS_INTRODUCTION,
+  CONNECTORS_PATH,
   CONTINUE_SETUP,
   SETUP_STEP_COUNT,
   TEST_TASK_AGAIN,
@@ -46,7 +47,7 @@ import { writeProfileLink } from "./profile-link.js";
  * @typedef {import("../setup-steps.js").Site} Site
  * @typedef {(time: number) => string} WriteTime
  *
- * How someone looks at the setup page. `isIntroducing` before the first step, `isWaiting` when the step ends somewhere else, and
+ * How someone looks at the setup page. `isIntroducing` when it explains both connectors, `isWaiting` when the step ends somewhere else, and
  * `isChecking` when the page then loads again by itself. The rest is what its address asks for.
  * @typedef {{ isIntroducing: boolean, isWaiting: boolean, isChecking: boolean, isByHand: boolean, isStuck: boolean, task: string | null }} SetupView
  */
@@ -218,13 +219,19 @@ const writeCheckingNote = ({ isChecking, stepPath }) =>
     >
   </p>`;
 
+/** For someone past the first step, who would otherwise not find it. */
+const CONNECTORS_LINK = html`<p>
+  <a href="${CONNECTORS_PATH}">${CONNECTORS_INTRODUCTION.link}</a>
+</p>`;
+
 /**
- * What the two connectors are for, before someone adds the first.
- * @param {string} nextPath
+ * What the two connectors are for: before someone adds the first, or again later.
+ * @param {import("../core/setup.js").SetupStep} setupStep
  * @param {Site} site
  */
-const writeConnectorsIntroduction = (nextPath, { release }) => {
+const writeConnectorsIntroduction = (setupStep, { release }) => {
   const { instructions, chat, background, limits, button } = CONNECTORS_INTRODUCTION;
+  const isFirst = setupStep === "connect_chat";
   return html`<section>
     ${writeParagraphs(instructions)}
     <div class="key">
@@ -237,7 +244,11 @@ const writeConnectorsIntroduction = (nextPath, { release }) => {
     ${CONNECTOR_PICTURE}
     <p>${limits}</p>
     <p>${writeNewTabLink(linkToFile("docs/how-it-works.md", release), "Read how it works")}</p>
-    <p><a class="button" href="${nextPath}">${button}</a></p>
+    <p>
+      <a class="button" href="${findStepPath(setupStep)}"
+        >${isFirst ? button : nameSetupButton(setupStep)}</a
+      >
+    </p>
   </section>`;
 };
 
@@ -385,12 +396,22 @@ function writeFirstConversation({ you, people }) {
 export function writeSetupPage(overview, { site, writeTime, ...view }) {
   const { setupStep, you } = overview;
   const guide = describeSetupStep(setupStep, site);
+  if (view.isIntroducing) {
+    const { title, titleLater } = CONNECTORS_INTRODUCTION;
+    return writePage(
+      setupStep === "connect_chat" ? title : titleLater,
+      writeConnectorsIntroduction(setupStep, site),
+      you,
+      { ...(guide !== null && { above: writeProgress(guide.number) }), current: "/setup" },
+    );
+  }
   if (guide === null) {
     return writePage(
       "You're set up",
       html`${writeHold(overview.hold, writeTime)}
         <section>
           <p>Everything is connected, and your background Claude has answered.</p>
+          ${CONNECTORS_LINK}
           ${
             overview.conversations.length > 0 &&
             html`<p><a class="button" href="/conversations">See your conversations</a></p>`
@@ -408,17 +429,12 @@ export function writeSetupPage(overview, { site, writeTime, ...view }) {
       { current: "/setup" },
     );
   }
-  const above = writeProgress(guide.number);
+  const above = html`${writeProgress(guide.number)} ${CONNECTORS_LINK}`;
   if (view.task !== null && needsTask(setupStep)) {
     const { title } = describeTaskConnection(view.task);
     return writePage(title, writeTaskConnection(view.task), you, { above, current: "/setup" });
   }
   const stepPath = findStepPath(setupStep);
-  if (view.isIntroducing) {
-    const { title } = CONNECTORS_INTRODUCTION;
-    const introduction = writeConnectorsIntroduction(stepPath, site);
-    return writePage(title, introduction, you, { above, current: "/setup" });
-  }
   const step = writeStep(guide, site, { ...view, stepPath });
   return writePage(guide.title, step, you, { above, current: "/setup" });
 }

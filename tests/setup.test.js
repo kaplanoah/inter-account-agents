@@ -494,6 +494,40 @@ test("setup explains both connectors before anyone adds one, and each names itse
   }
 });
 
+test("the picture of both connectors stays a click away at every step, and leads back", async () => {
+  const { server, browse, ada } = createTestWebsite();
+  const task = { fireUrl: "https://api.anthropic.com/v1/claude_code/routines/trig_1/fire" };
+  const steps = /** @type {const} */ ([
+    ["/setup?add=first", "Add the first connector", () => {}],
+    [
+      "/setup",
+      "Continue setup",
+      () => server.run(server.ada, "page", "saveConnection", { door: "chat" }),
+    ],
+    [
+      "/setup",
+      "Continue setup",
+      () => server.run(server.ada, "page", "saveConnection", { door: "background" }),
+    ],
+    [
+      "/setup",
+      "Continue setup",
+      () => server.run(server.ada, "page", "saveWakeSettings", { ...task, sealedKey: "x" }),
+    ],
+    ["/setup", "See setup", () => finishSetup(server, server.ada)],
+  ]);
+  for (const [path, button, takeStep] of steps) {
+    takeStep();
+    const step = await (await browse(ada, path)).text();
+    assert.match(step, /href="\/setup\?show=connectors"\s*>See how the two connectors work</);
+    const response = await browse(ada, "/setup?show=connectors");
+    assert.equal(response.headers.get("Refresh"), null, "nothing moves while someone reads");
+    const page = await response.text();
+    assert.equal(page.match(/<svg\s+class="picture"/g)?.length, 1);
+    assert.match(page, new RegExp(`href="${path.replace("?", "\\?")}"\\s*>${button}<`));
+  }
+});
+
 test("Claude explains the connectors in the same words as the setup page", () => {
   const guide = readFileSync("docs/join.md", "utf8");
   const { instructions, chat, background, limits, button } = CONNECTORS_INTRODUCTION;

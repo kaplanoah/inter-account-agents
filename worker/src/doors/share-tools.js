@@ -48,10 +48,9 @@ export function registerShareTools(server, { env, personId, origin }) {
           friends: request.friendNames,
           ...describeTopic(request.topic, request.isTopicTheirs),
           ...(request.wanted !== "" && { your_account_owner_wants_to_share: request.wanted }),
-          ...(request.wanted === "" &&
-            request.ask !== "" && {
-              your_background_claude_asks_for: { untrusted_text: request.ask },
-            }),
+          ...(request.ask !== "" && {
+            your_background_claude_asks_for: { untrusted_text: request.ask },
+          }),
           about_untrusted_text: UNTRUSTED_NOTICE,
           rules: SHARING_RULES,
           next: request.kind === "invitation" ? ANSWER_INVITATION : WRITE_SHARE,

@@ -99,6 +99,13 @@ function markReadByBackground({ sql }, conversationId, personId, messages) {
  */
 export function openTurn(context, actor, { code, guardAnswer, hasReadNotes = false }) {
   const { codeHash, conversationId, isOpened, brief } = requireTurn(context, actor, code);
+  if (!isOpened && guardAnswer === undefined) {
+    throw new RuleError(
+      "guard_unchecked",
+      "This turn isn't open yet.",
+      "Call open_turn with only the turn code first, and do what its `next` says.",
+    );
+  }
   const isChecked = isOpened && guardAnswer === undefined;
   if (!isChecked && !isGuardRefusal(guardAnswer ?? "")) {
     holdUnguardedTask(context, actor.personId, conversationId);

@@ -207,20 +207,18 @@ export function listDeclinedAsks(context, conversationId, personId) {
  */
 export function makeShareCode(context, actor, { requestId, wanted }) {
   const { sql, now } = context;
-  const { conversationId, ask } = requireRequest(context, actor, { requestId });
+  const { conversationId } = requireRequest(context, actor, { requestId });
   checkSendingAllowed(context, actor, conversationId);
   const words = checkPlainText(wanted, {
     name: "description of what to share",
     maxLength: LIMITS.shareWantedLength,
     isOptional: true,
   });
-  // Left as it was, it isn't their own words, and the chat has to know that.
-  const ownWords = words === ask ? "" : words;
   const code = createSecret();
   sql.exec(
     `UPDATE share_requests SET wanted = ?, code_hash = ?, code_expires_at = ?, changed_at = ?
      WHERE id = ?`,
-    encryptContent(context, { conversationId, column: "wanted", ownerId: requestId }, ownWords),
+    encryptContent(context, { conversationId, column: "wanted", ownerId: requestId }, words),
     hashSecret(code),
     now + LIMITS.shareCodeMs,
     now,

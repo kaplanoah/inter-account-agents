@@ -1,3 +1,4 @@
+import { describeHostAccess } from "../host-access.js";
 import { COPY_HINT, writeCopyText } from "./copy-text.js";
 import { writeFrontPage } from "./front-page.js";
 import { html, writeAction, writePage } from "./html.js";
@@ -22,7 +23,8 @@ export const writeAskToJoinPage = (front, token) => {
         in. Your username, account number, and when you asked are stored for up to 7 days, or until
         ${hostName} says no. If you join, they stay as long as you're here. No email address and no
         password.
-      </p>`,
+      </p>
+      <p class="muted">${describeHostAccess(hostName)}.</p>`,
   );
 };
 

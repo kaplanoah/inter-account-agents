@@ -234,6 +234,8 @@ test("a link opens the front page, with a way to ask in place of signing in", as
   assert.equal(readSections(linked), readSections(front));
   assert.equal(/<h1>.*<\/h1>/.exec(linked)?.[0], /<h1>.*<\/h1>/.exec(front)?.[0]);
   assert.match(linked, /Share my GitHub username/);
+  const start = linked.slice(0, linked.indexOf("<section>"));
+  assert.match(start, /can technically read everything on it/, "they know before they ask");
   assert.doesNotMatch(linked, />Sign in with GitHub</);
 
   const again = /class="refresh" href="([^"]+)"/.exec(linked)?.[1].replaceAll("&amp;", "&") ?? "";

@@ -32,6 +32,12 @@ function endOldBriefs(context) {
     )
     .toArray();
   for (const brief of ended) {
+    // Its Claude was stopped by the date, so the silence that follows says nothing about its task.
+    sql.exec(
+      "DELETE FROM turns WHERE person_id = ? AND conversation_id = ?",
+      brief.person_id,
+      brief.conversation_id,
+    );
     recordInLog(context, { personId: brief.person_id, via: "server" }, "end_brief", {
       conversationId: brief.conversation_id,
       briefId: brief.id,

@@ -63,6 +63,25 @@ test("a Claude that keeps stopping is tried less and less often", () => {
   tidyUp(server.context);
 });
 
+test("a brief that ends during a turn doesn't make its Claude look like it stopped", () => {
+  const server = createTestServer();
+  const { ada } = server;
+  const sam = server.invite("Sam", "github:2");
+  finishSetup(server, ada);
+  finishSetup(server, sam);
+  const conversationId = server.openConversation(ada, sam, { starterBrief: { days: 1 } });
+  server.passTime(DAY_MS - LIMITS.turnStartMs);
+  const [{ code }] = server.wake();
+  server.openTurn(ada, code);
+  server.passTime(LIMITS.turnStartMs);
+  tidyUp(server.context);
+  server.passTime(LIMITS.turnLengthMs);
+  tidyUp(server.context);
+  assert.equal(server.run(ada, "page", "readOverview").hold, null);
+  const { state } = server.run(ada, "page", "readConversation", { conversationId });
+  assert.equal(state, "brief_used_up");
+});
+
 test("messages that arrive while a Claude rests don't start it early", () => {
   const { server, ada, sam, conversationId } = createPair();
   const [wakeup] = claimWakeups(server.context);

@@ -108,6 +108,9 @@ export function suggestAfterRefusal({ code, next }) {
     return next;
   }
   if (TURN_ENDS.includes(code)) return "Stop here; nothing more is needed.";
+  if (code === "conversation_over") {
+    return "Nothing was sent, because the other side has finished. Call wait_for_message once, in case they wrote something you haven't seen. Then call finish_turn with outcome done, and report how it went.";
+  }
   return `Call finish_turn with outcome needs_owner. In question, ask in one line what they want to do. In the note, say why you stopped. In next_step, tell your account owner: ${next}`;
 }
 

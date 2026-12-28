@@ -22,6 +22,12 @@ function cutTurnsShort(context, personId) {
     )
     .toArray();
   for (const turn of turns) {
+    // A new row, so that Claude's late answer to the start that was cut short can't mark it as sent.
+    context.sql.exec(
+      "DELETE FROM wakeups WHERE status = 'waiting' AND person_id = ? AND conversation_id = ?",
+      turn.person_id,
+      turn.conversation_id,
+    );
     queueWakeup(context, turn.person_id, turn.conversation_id, { isForMessagesOnly: false });
   }
 }

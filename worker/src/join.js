@@ -57,17 +57,17 @@ export async function answerFront(request, env, { now, person }) {
     const writeVisitorPage = VISITOR_PAGES[await findVisitorStage(request, env)];
     return answerHtml(request, writeVisitorPage(front));
   }
-  return answerHtml(request, writeMemberFrontPage(front, person, await isSetUp(env, person)));
+  return answerHtml(request, writeMemberFrontPage(front, person, await readSetupStep(env, person)));
 }
 
 /**
  * @param {Env} env
  * @param {Person} person
  */
-async function isSetUp(env, person) {
-  if (person.status !== "active") return false;
+async function readSetupStep(env, person) {
+  if (person.status !== "active") return "connect_chat";
   const overview = await askStore(env, { personId: person.id, via: "page" }, "readOverview");
-  return overview.setupStep === "done";
+  return overview.setupStep;
 }
 
 /**

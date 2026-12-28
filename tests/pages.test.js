@@ -368,11 +368,32 @@ test("setup is titled by its step, shows how far along it is, and leads back fro
   assert.match(page, /<h1>Connect your Claude<\/h1>/);
   assert.match(page, /Setup, step 2 of 5/);
   assert.equal(page.match(/<span class="reached">/g)?.length, 2);
-  assert.ok(page.lastIndexOf("Add it to Claude") < page.indexOf("Stuck?"));
+  assert.ok(page.lastIndexOf("Add to Claude") < page.indexOf("Stuck?"));
 
   finishSetup(server, ada.personId);
   const [title] = await readTitles(await browse(ada, "/setup"));
   assert.equal(title, "You&#39;re set up");
+});
+
+test("a button to the setup page says Set up at first, and Continue setup after that", async () => {
+  const { server, browse, ada, inviteOnly } = createTestWebsite();
+  const readLabels = async (/** @type {typeof ada} */ browser, /** @type {string[]} */ paths) => {
+    const labels = [];
+    for (const path of paths) {
+      const page = await (await browse(browser, path)).text();
+      const buttons = page.matchAll(/class="button[^"]*" href="\/setup"\s*>([^<]*)</g);
+      labels.push(...[...buttons].map(([, label]) => label));
+    }
+    return labels;
+  };
+  const paths = ["/", "/conversations", "/settings"];
+  assert.deepEqual(await readLabels(inviteOnly("Sam", "github:2"), ["/"]), ["Set up"]);
+  assert.deepEqual(await readLabels(ada, paths), ["Set up", "Set up", "Set up"]);
+  server.run(ada.personId, "page", "saveConnection", { door: "chat" });
+  const later = await readLabels(ada, paths);
+  assert.deepEqual(later, ["Continue setup", "Continue setup", "Continue setup"]);
+  finishSetup(server, ada.personId);
+  assert.deepEqual(await readLabels(ada, paths), ["See setup"]);
 });
 
 test("what waits for someone comes first, and off switches come last", async () => {

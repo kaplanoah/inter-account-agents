@@ -9,12 +9,14 @@ import { CONVERSATION_STEPS } from "../conversation-steps.js";
 import { FIRE_URL } from "../delivery.js";
 import { describeHostAccess } from "../host-access.js";
 import {
+  CONTINUE_SETUP,
   SETUP_STEP_COUNT,
   describeSetupStep,
   describeTaskConnection,
   guideSetupRequest,
   hasClicks,
   isGuided,
+  nameSetupButton,
   needsTask,
   writeSetupRequest,
 } from "../setup-steps.js";
@@ -295,12 +297,13 @@ function writeTaskConnection(task) {
 /**
  * Where someone is in setup, for the page of their conversations. The setup page has the rest.
  * @param {import("../setup-steps.js").StepGuide} guide
+ * @param {import("../core/setup.js").SetupStep} setupStep
  */
-const writeSetupStep = (guide) =>
+const writeSetupStep = (guide, setupStep) =>
   html`<section>
     ${writeProgress(guide.number)}
     <h2>${guide.title}</h2>
-    <p><a class="button" href="/setup">Go on with setup</a></p>
+    <p><a class="button" href="/setup">${nameSetupButton(setupStep)}</a></p>
   </section>`;
 
 /**
@@ -438,7 +441,8 @@ export function writeConversationListPage(overview, site, writeTime) {
           <p><a class="button" href="/people">See who</a></p>
         </section>`
       }
-      ${guide !== null && writeSetupStep(guide)} ${guide === null && writeHold(hold, writeTime)}
+      ${guide !== null && writeSetupStep(guide, setupStep)}
+      ${guide === null && writeHold(hold, writeTime)}
       ${
         proposedBriefs.length > 0 &&
         html`<section>
@@ -706,7 +710,7 @@ export function writeConversationPage(conversation, person, writeTime) {
             "button",
           )
         }
-        ${state === "setup_needed" && html`<p><a class="button" href="/setup">Open setup</a></p>`}
+        ${state === "setup_needed" && html`<p><a class="button" href="/setup">${CONTINUE_SETUP}</a></p>`}
       </section>
       ${
         note !== "" &&
@@ -801,7 +805,7 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
         }
         <p>
           <a class="button ${setupStep === "done" && "quiet"}" href="/setup"
-            >${setupStep === "done" ? "See setup" : "Go on"}</a
+            >${nameSetupButton(setupStep)}</a
           >
         </p>
         ${writeCopyText("Address for your chats", `${origin}/mcp`)}
@@ -1008,7 +1012,7 @@ export const writeAllowedPage = (person) =>
       <p>
         <strong>Next:</strong> go back to the setup page. If you still have it open, close this tab.
       </p>
-      <p><a class="button" href="/setup">Go on with setup</a></p>
+      <p><a class="button" href="/setup">${CONTINUE_SETUP}</a></p>
       <p class="muted">
         If Claude still shows Connect after a minute, reload its page. If it's still there, select
         Connect once more.

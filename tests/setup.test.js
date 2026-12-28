@@ -328,7 +328,7 @@ test("a Claude helping with setup hears what to try when someone gets stuck", ()
   const setup = describeSetup(server.run(server.ada, "chat", "readOverview"), SITE);
   assert.match(
     setup?.instructions.join(" ") ?? "",
-    /select \*\*Add\*\*[^]*select \*\*Connect\*\*[^]*Select \*\*Allow\*\*[^]*If no pop-up opens/,
+    /These start on https:[^ ]*\/setup: Click \*\*Add to Claude\*\* below\.[^]*select \*\*Add\*\*[^]*select \*\*Connect\*\*[^]*Select \*\*Allow\*\*[^]*If no pop-up opens/,
   );
 });
 
@@ -482,7 +482,7 @@ test("the setup page leads through the connectors, with one button each and no n
   const read = async (path = "/setup") => (await browse(ada, path)).text();
   for (const door of /** @type {const} */ (["chat", "background"])) {
     const page = await read();
-    assert.match(page, /select <strong>Add<\/strong>[^]*Add it to Claude[^]*Show me what to try/);
+    assert.match(page, /select <strong>Add<\/strong>[^]*Add to Claude[^]*Show me what to try/);
     assert.doesNotMatch(page, /Open Claude with this message/);
     const help = await read("/setup?help=on");
     assert.match(
@@ -578,7 +578,7 @@ test("someone adding a connector by hand hears the exact name to put over Claude
     assert.equal(setup?.setup_page, `${ORIGIN}/setup`);
     const page = await (await browse(ada, "/setup")).text();
     const [, href] =
-      /href="(https:\/\/claude\.ai\/customize[^"]+)"[^>]*>Add it to Claude/.exec(page) ?? [];
+      /href="(https:\/\/claude\.ai\/customize[^"]+)"[^>]*>Add to Claude/.exec(page) ?? [];
     const { searchParams } = new URL(href.replaceAll("&amp;", "&"));
     assert.equal(searchParams.get("connectorName"), name);
     assert.equal(searchParams.get("connectorUrl"), ORIGIN + path);

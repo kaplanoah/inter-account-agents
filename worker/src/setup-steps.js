@@ -25,6 +25,17 @@ const TASKS_PAGE = "https://claude.ai/code/routines";
 
 export const SETUP_STEP_COUNT = 5;
 
+export const CONTINUE_SETUP = "Continue setup";
+
+/**
+ * What a button to the setup page says.
+ * @param {SetupStep} step
+ */
+export function nameSetupButton(step) {
+  if (step === "done") return "See setup";
+  return step === "connect_chat" ? "Set up" : CONTINUE_SETUP;
+}
+
 const FIRST_GUIDED_STEP = 2;
 
 /** @param {{ number: number } | undefined} step */
@@ -78,7 +89,7 @@ const writeConnectorLink = (name, address) =>
 const guideConnector = (name, address) => ({
   steps: CONNECTOR_STEPS,
   help: writeConnectorHelp(name, address),
-  link: { label: "Add it to Claude", href: writeConnectorLink(name, address) },
+  link: { label: "Add to Claude", href: writeConnectorLink(name, address) },
   copy: [
     { label: "Server URL", text: address },
     { label: "Name", text: name },
@@ -86,7 +97,7 @@ const guideConnector = (name, address) => ({
 });
 
 const CONNECTOR_STEPS = [
-  "On the setup page, select **Add it to Claude**. Claude opens in a new tab, with a pop-up that has the name and address filled in.",
+  "Click **Add to Claude** below. Claude opens in a new tab, with a pop-up that has the name and address filled in.",
   "In the pop-up, select **Add**. That only puts it on your list. It isn't connected yet.",
   "On the connector's page in Claude, select **Connect**.",
   "This server opens and asks whether to let Claude in. Select **Allow**.",

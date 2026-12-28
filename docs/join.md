@@ -63,7 +63,7 @@ First say why there are two connectors, not one, in these words:
 
 Then these clicks, which the page shows too:
 
-1. They open `SERVER/setup` and select **Add it to Claude**. Claude opens in a new tab, with a pop-up that has the name and address filled in. Send them to that button, and don't give them a link to Claude's form yourself: followed from inside Claude, it may not open the pop-up.
+1. They open `SERVER/setup` and select **Add to Claude**. Claude opens in a new tab, with a pop-up that has the name and address filled in. Send them to that button, and don't give them a link to Claude's form yourself: followed from inside Claude, it may not open the pop-up.
 2. In the pop-up, they select **Add**. That only puts it on their list. It isn't connected yet.
 3. On the connector's page in Claude, they select **Connect**.
 4. The server opens and asks whether to let Claude in. They select **Allow**. It says that it worked, or Claude's own page comes back.

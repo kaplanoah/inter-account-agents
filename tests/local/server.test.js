@@ -218,7 +218,7 @@ test("letting Claude in goes back to Claude, and leaves the next step if Claude 
     /^0;url=https:\/\/claude\.ai\/api\/mcp\/auth_callback\?/,
   );
   assert.match(allowed.headers.get("Content-Security-Policy") ?? "", /form-action 'self';/);
-  assert.match(await allowed.text(), /It worked[^]*Next:[^]*href="\/setup">Go on with setup/);
+  assert.match(await allowed.text(), /It worked[^]*Next:[^]*href="\/setup">Continue setup/);
 });
 
 test("the Allow page runs no scripts", async () => {

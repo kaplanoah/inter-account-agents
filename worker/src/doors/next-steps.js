@@ -33,7 +33,8 @@ export function describeSetup({ setupStep }, site) {
  * @param {string} origin
  */
 function listPersonsPart({ clicks, byHand, afterClaude }, origin) {
-  if (clicks !== undefined) return [...clicks.steps, ...clicks.help];
+  if (clicks !== undefined)
+    return [`These start on ${origin}/setup:`, ...clicks.steps, ...clicks.help];
   if (afterClaude === undefined) return byHand?.steps ?? [];
   return [
     `Once you have made the task, give your account owner this link, with the task's own id: ${origin}/setup?task=TASK_ID. That page has the rest of their steps.`,

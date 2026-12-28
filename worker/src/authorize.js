@@ -4,6 +4,7 @@ import { SCOPE, findDoorName, openOAuth } from "./doors/oauth.js";
 import { askStore, openStore } from "./env.js";
 import { writeAllowedPage, writeConsentPage, writeProblemPage } from "./pages/pages.js";
 import { answerHtml } from "./responses.js";
+import { CONTINUE_SETUP } from "./setup-steps.js";
 
 /**
  * Where Claude's own websites ask for access to be sent. Claude Code runs on the person's computer
@@ -14,7 +15,7 @@ const CLAUDE_ORIGINS = ["https://claude.ai", "https://claude.com"];
 
 const START_AGAIN =
   "Open setup, which shows whether Claude is connected. If it isn't, open the connector in Claude and select Connect again.";
-const TO_SETUP = { label: "Go to setup", href: "/setup" };
+const TO_SETUP = { label: CONTINUE_SETUP, href: "/setup" };
 
 /** @typedef {import("./env.js").Env} Env */
 

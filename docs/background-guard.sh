@@ -1,10 +1,15 @@
 #!/bin/bash
 # The setup script of the background Claude's environment. It lets Claude there use only this
-# server's background tools and the phone notification. If the guard breaks, every tool is refused.
+# server's background tools, the phone notification, and the search that loads them. Once this has
+# run, a guard that breaks refuses every tool. If this fails, the server's own check notices.
 # The server knows the current version by the words of the refusal, in worker/src/core/guard.js.
 #
 # It locks the machine it runs on. To try it, give it an empty folder to write into instead.
 set -euo pipefail
+if [ $# -gt 0 ] && [ ! -d "$1" ]; then
+  echo "The folder to try this in doesn't exist, so nothing was done." >&2
+  exit 1
+fi
 root=${1:-}
 folder=/etc/claude-code
 mkdir -p "$root$folder" "$root$HOME/.claude"

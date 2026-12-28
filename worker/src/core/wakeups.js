@@ -217,6 +217,12 @@ export function holdUnguardedTask(context, personId, conversationId) {
     personId,
     conversationId,
   );
+  // A new row, so that Claude's late answer to the start that failed can't mark this one as sent.
+  context.sql.exec(
+    "DELETE FROM wakeups WHERE status = 'waiting' AND person_id = ? AND conversation_id = ?",
+    personId,
+    conversationId,
+  );
   saveGuardFailure(context, personId);
   holdTask(context, personId, "broken");
   queueWakeup(context, personId, conversationId, { isForMessagesOnly: false });

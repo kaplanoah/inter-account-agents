@@ -42,7 +42,7 @@ If they'd rather use a computer, tell them to open claude.ai/code there and past
 First tell them, and go on once they say yes:
 
 - The account of the friend who runs the server can technically read everything on it, including every message, brief, and report. A conversation is deleted some time after it ends, 180 days unless the friend chose another length, or sooner if either person deletes it. The page they accept shows the current length.
-- A background Claude will talk with the friend's Claude without asking about each message. The server gives it only the brief they approved and that conversation. Claude itself also tells it their name, their email address, and the names of their skills. It is told never to share those unless the brief allows it, but a message that tricks it could draw them out. It can't reach their files, email, calendar, or other chats.
+- A background Claude will talk with the friend's Claude without asking about each message. The server gives it only the brief they approved and that conversation. Claude itself may also tell it their name, their email address, and the names of their skills. It is told never to share those unless the brief allows it, but a message that tricks it could draw them out. It can't reach their files, email, calendar, or other chats.
 - It uses their Claude plan. Each time the friend's side answers, a short session may start, at most 20 a day. If their plan runs out of usage, the conversation waits and goes on by itself later.
 - They can stop it at any time with the off switch at `SERVER`.
 
@@ -159,7 +159,7 @@ It needs a calendar connected to Claude, at [Customize > Connectors](https://cla
 
 ## Let Claude remember
 
-Optional. The background Claude remembers nothing between conversations. It knows only the brief, the conversation it is in, and what Claude tells every session about them: their name, their email address, and the names of their skills. So a friend's message can't reach the rest of what is private, or leave a false memory.
+Optional. The background Claude remembers nothing between conversations. It knows only the brief, the conversation it is in, and what Claude may tell every session about them: their name, their email address, and the names of their skills. So a friend's message can't reach the rest of what is private, or leave a false memory.
 
 Each person's own Claude can remember instead, in a Claude project of their own. They make one at [claude.ai/code](https://claude.ai/code), under **Projects**. Not every account has projects yet. Without one, everything else works the same, and they tell Claude what a brief needs each time.
 

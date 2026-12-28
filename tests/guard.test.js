@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
 import { findNextDueTime, tidyUp } from "../worker/src/core/housekeeping.js";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
+import { claimWakeups, finishWakeup } from "../worker/src/core/wakeups.js";
 import { describeSetupStep } from "../worker/src/setup-steps.js";
 import { createTestServer, finishSetup } from "./test-server.js";
 
@@ -68,6 +69,30 @@ test("the guard allows only this server's four tools, the notification, and the 
     assert.equal(status, 2, tool);
     assert.equal(stderr.trim(), GUARD_REFUSAL, "the server knows the guard by these words");
   }
+});
+
+test("the setup script does nothing when the folder to try it in is missing", () => {
+  for (const folder of ["", join(tmpdir(), "guard-that-is-not-there")]) {
+    const tried = spawnSync("bash", ["docs/background-guard.sh", folder], {
+      encoding: "utf8",
+      env: { ...process.env, HOME: join(tmpdir(), "guard-home-not-there") },
+    });
+    assert.equal(tried.status, 1, "it would lock the machine that tries it");
+    assert.match(tried.stderr, /nothing was done/);
+  }
+});
+
+test("a start that is confirmed late doesn't lose the turn that failed its check", () => {
+  const server = createTestServer();
+  const { ada } = server;
+  const sam = server.invite("Sam", "github:2");
+  finishSetup(server, ada);
+  server.openConversation(ada, sam);
+  const [{ id, turnCode: code }] = claimWakeups(server.context);
+  server.run(ada, "background", "openTurn", { code, guardAnswer: "[]" });
+  finishWakeup(server.context, id);
+  finishSetup(server, ada);
+  assert.equal(server.wake().length, 1);
 });
 
 test("a guard that can't read what it was asked refuses", (context) => {

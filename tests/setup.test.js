@@ -5,11 +5,13 @@ import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
 import { createTables } from "../worker/src/core/schema.js";
 import { tidyUp } from "../worker/src/core/housekeeping.js";
 import { LIMITS } from "../worker/src/core/limits.js";
+import { isFireUrl } from "../worker/src/delivery.js";
 import { failWakeup, claimWakeups } from "../worker/src/core/wakeups.js";
 import { describeSetup, suggestAfterOverview } from "../worker/src/doors/next-steps.js";
 import { REPOSITORY } from "../worker/src/repository.js";
 import {
   describeSetupStep,
+  guideSetupRequest,
   isGuided,
   isWaitingElsewhere,
   writeSetupRequest,
@@ -304,7 +306,12 @@ test("every setup step says what to do, and links only to Claude, this server, o
   ])) {
     const guide = describeSetupStep(step, SITE);
     assert.ok(guide !== null && guide.instructions.length > 0, step);
-    const links = [...(guide.byHand?.links ?? []), guide.claude?.link, guide.here?.link];
+    const links = [
+      guide.clicks?.link,
+      ...(guide.byHand?.links ?? []),
+      guide.claude?.link,
+      guide.afterClaude?.link,
+    ];
     const hasWayOn = guide.here !== undefined || isGuided(guide) || isWaitingElsewhere(step);
     assert.ok(hasWayOn, `${step} has no way on`);
     for (const link of links.filter((link) => link !== undefined)) {
@@ -312,7 +319,7 @@ test("every setup step says what to do, and links only to Claude, this server, o
       assert.ok([ORIGIN, "https://claude.ai", "https://github.com"].includes(origin), step);
     }
   }
-  const link = new URL(describeSetupStep("connect_background", SITE)?.byHand?.links[0].href ?? "");
+  const link = new URL(describeSetupStep("connect_background", SITE)?.clicks?.link.href ?? "");
   assert.equal(link.searchParams.get("connectorUrl"), `${ORIGIN}/background/mcp`);
 });
 
@@ -342,7 +349,7 @@ test("every problem page says what to do next, and has a button that goes there"
     assert.ok(response.status >= 400);
     const page = await response.text();
     assert.match(page, /<strong>Next:<\/strong> \w/);
-    assert.match(page, /<a class="button" href="\/[\w-]*">/);
+    assert.match(page, /<a class="button" href="\/[\w-]*(\?task=ready)?">/);
   }
 });
 
@@ -404,17 +411,25 @@ test("what an earlier version kept for alerts is deleted, and that version can s
 
 test("only the first message to Claude asks to be set up, and later ones ask to continue", () => {
   assert.match(writeSetupRequest(SITE), /^Set me up on Inter-Account Agents\./);
-  const read = (/** @type {Parameters<typeof describeSetupStep>[0]} */ step) =>
-    describeSetupStep(step, SITE)?.claude?.text ?? "";
-  assert.match(read("connect_chat"), /^Set me up on Inter-Account Agents\./);
   for (const step of /** @type {const} */ ([
+    "connect_chat",
     "connect_background",
     "save_task",
+    "test_task",
     "fix_token",
     "fix_task",
     "fix_guard",
   ])) {
-    assert.match(read(step), /^Continue setting me up on Inter-Account Agents\./, step);
+    const guide = describeSetupStep(step, SITE);
+    assert.ok(guide !== null);
+    const { text } = guide.claude ?? guideSetupRequest(SITE, guide, []);
+    assert.match(
+      text,
+      step === "connect_chat"
+        ? /^Set me up on Inter-Account Agents\./
+        : /^Continue setting me up on Inter-Account Agents\./,
+      step,
+    );
   }
 });
 
@@ -437,11 +452,12 @@ test("setup says why there are two connectors, at both of them", () => {
 test("the setup page loads again by itself only while the next step happens somewhere else", async () => {
   const { server, browse, ada } = createTestWebsite();
   const readRefresh = async (path = "/setup") => (await browse(ada, path)).headers.get("Refresh");
-  assert.equal(await readRefresh(), "20");
+  assert.equal(await readRefresh(), "10");
   assert.equal(await readRefresh("/setup?check=off"), null);
+  assert.equal(await readRefresh("/setup?help=on"), null, "nothing moves while someone reads");
   assert.equal(await readRefresh("/"), null);
   server.run(server.ada, "page", "saveConnection", { door: "chat" });
-  assert.equal(await readRefresh(), "20");
+  assert.equal(await readRefresh(), "10");
   server.run(server.ada, "page", "saveConnection", { door: "background" });
   assert.equal(await readRefresh(), null, "a form here would lose what someone has typed");
 });
@@ -461,38 +477,74 @@ test("making the task starts with a session that has the message filled in", asy
   assert.doesNotMatch(writeSetupRequest(SITE), /I've joined/, "a friend who is invited hasn't");
 });
 
-test("setup leads with Claude, and shows the clicks only to someone who asks for them", async () => {
+test("the setup page leads through the connectors, with one button each and no new session", async () => {
   const { server, browse, ada } = createTestWebsite();
   const read = async (path = "/setup") => (await browse(ada, path)).text();
-  const [guided, byHand] = [await read(), await read("/setup?by=hand")];
-  assert.match(
-    guided,
-    /Open Claude with this message[^]*href="\/setup\?by=hand"\s*>Do it manually/,
-  );
-  assert.doesNotMatch(guided, /Add it to Claude/);
-  assert.match(
-    byHand,
-    /select <strong>Add<\/strong>[^]*Add it to Claude[^]*Let Claude guide you instead/,
-  );
-  assert.match(
-    byHand,
-    /href="\/setup\?by=hand">I've done it/,
-    "the next step shows its clicks too",
-  );
-  assert.match(byHand, /href="\/setup\?by=hand&amp;check=off"\s*>Stop checking/);
-  const stopped = await browse(ada, "/setup?by=hand&check=off");
-  assert.equal(stopped.headers.get("Refresh"), null);
-  assert.match(await stopped.text(), /href="\/setup\?by=hand"\s*>Check again/);
+  for (const door of /** @type {const} */ (["chat", "background"])) {
+    const page = await read();
+    assert.match(page, /select <strong>Add<\/strong>[^]*Add it to Claude[^]*Show me what to try/);
+    assert.doesNotMatch(page, /Open Claude with this message/);
+    const help = await read("/setup?help=on");
+    assert.match(
+      help,
+      /If no pop-up opens[^]*Server URL[^]*Name[^]*href="\/setup">Back to the step/,
+    );
+    assert.match(help, /Open Claude with this message/, "Claude can still help");
+    server.run(server.ada, "page", "saveConnection", { door });
+  }
+});
+
+test("Claude makes the task, and by hand is there for someone who'd rather not", async () => {
+  const { server, browse, ada } = createTestWebsite();
   for (const door of /** @type {const} */ (["chat", "background"])) {
     server.run(server.ada, "page", "saveConnection", { door });
   }
-  for (const path of ["/setup", "/setup?by=hand"]) {
-    assert.match(
-      await read(path),
-      /When the task is ready, connect it here[^]*name="fireUrl"/,
-      path,
-    );
+  const read = async (path = "/setup") => (await browse(ada, path)).text();
+  const page = await read();
+  assert.match(
+    page,
+    /Open Claude with this message[^]*href="\/setup\?task=ready"\s*>Connect the task[^]*href="\/setup\?by=hand"\s*>Do it manually/,
+  );
+  assert.doesNotMatch(page, /name="key"/, "the token comes later, on a page of its own");
+  assert.match(await read("/setup?by=hand"), /name="fireUrl"[^]*name="key"[^]*Let Claude do it/);
+});
+
+test("the link Claude gives leads to its task, and leaves only the token to copy", async () => {
+  const { submit, browse, ada } = createWebsiteWithClaude();
+  const read = async (/** @type {string} */ task) =>
+    (await browse(ada, `/setup?task=${encodeURIComponent(task)}`)).text();
+  const page = await read("trig_01-a_B");
+  assert.match(page, /<h1>Connect the background task<\/h1>/);
+  assert.match(page, /href="https:\/\/claude\.ai\/code\/routines\/trig_01-a_B"[^>]*>Open the task/);
+  const [, fireUrl] = /type="hidden" name="fireUrl" value="([^"]*)"/.exec(page) ?? [];
+  assert.equal(fireUrl, "https://api.anthropic.com/v1/claude_code/routines/trig_01-a_B/fire");
+  assert.ok(isFireUrl(fireUrl));
+  assert.doesNotMatch(page, /Copy the <strong>Fire URL/);
+
+  for (const odd of [
+    "ready",
+    "",
+    "trig_",
+    "trig_1/../../x",
+    'trig_"><b>',
+    `trig_${"a".repeat(96)}`,
+  ]) {
+    const page = await read(odd);
+    assert.match(page, /name="fireUrl"\s+type="url"/, odd);
+    assert.match(page, /href="https:\/\/claude\.ai\/code\/routines"/, odd);
+    assert.ok(odd.length < 6 || !page.includes(odd), odd);
   }
+
+  await submit(ada, "/do/save-wake-settings", { fireUrl, key: TASK.key });
+  assert.match(await read("trig_1"), /Testing the background task/, "an old link does no harm");
+});
+
+test("a Claude that made the task hears which link to give", () => {
+  const server = createTestServer();
+  connectBoth(server, server.ada);
+  const setup = describeSetup(server.run(server.ada, "chat", "readOverview"), SITE);
+  assert.ok(setup?.instructions.join(" ").includes(`${ORIGIN}/setup?task=TASK_ID`));
+  assert.ok(readFileSync("docs/join.md", "utf8").includes("`SERVER/setup?task=TASK_ID`"));
 });
 
 test("the guide has Claude find out where someone is before it asks", () => {
@@ -516,7 +568,8 @@ test("someone adding a connector by hand hears the exact name to put over Claude
     assert.match(guide, new RegExp(`exactly(?: this:)? \`${name}\``));
     assert.ok(guide.includes(`\`SERVER${path}\``));
 
-    const page = await (await browse(ada, setup?.setup_page.slice(ORIGIN.length) ?? "")).text();
+    assert.equal(setup?.setup_page, `${ORIGIN}/setup`);
+    const page = await (await browse(ada, "/setup")).text();
     const [, href] =
       /href="(https:\/\/claude\.ai\/customize[^"]+)"[^>]*>Add it to Claude/.exec(page) ?? [];
     const { searchParams } = new URL(href.replaceAll("&amp;", "&"));

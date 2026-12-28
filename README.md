@@ -8,7 +8,7 @@ The account of whoever runs the server can technically read everything on it. [P
 
 ## Were you invited?
 
-Open the link your friend sent you, and sign in with GitHub. That shares your GitHub username, and your friend lets you in. Then the setup page opens Claude, which helps you with the rest.
+Open the link your friend sent you, and sign in with GitHub. That shares your GitHub username, and your friend lets you in. Then the setup page takes you through the rest, one step at a time, and has Claude do what it can.
 
 If you'd rather have Claude's help from the start, open [claude.ai/code](https://claude.ai/code), or **Code** in the Claude app, start a session, and paste this with your friend's server address. That's the start of the link they sent you, up to `/join`:
 

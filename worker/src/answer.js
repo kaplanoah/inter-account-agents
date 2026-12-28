@@ -22,7 +22,7 @@ import { logProblem } from "./problem-log.js";
 import { readBody } from "./request-body.js";
 import { answerPublicFile, answerHtml, answerText, isReading, redirectTo } from "./responses.js";
 import { answerHealth, readServerFacts } from "./server-facts.js";
-import { isWaitingElsewhere } from "./setup-steps.js";
+import { CONNECT_TASK_PATH, isWaitingElsewhere } from "./setup-steps.js";
 import {
   beginSignIn,
   findSignedInPerson,
@@ -88,16 +88,13 @@ async function answerApp(request, env, executionContext) {
 const WAYS_ON = {
   sign_in_failed: { label: "Sign in again", href: "/sign-in" },
   not_invited: { label: "Sign in again", href: "/sign-in" },
+  bad_fire_url: { label: "Connect the task", href: CONNECT_TASK_PATH },
+  bad_key: { label: "Connect the task", href: CONNECT_TASK_PATH },
   ...Object.fromEntries(
-    [
-      "bad_fire_url",
-      "bad_key",
-      "no_task",
-      "daily_limit",
-      "bad_authorization",
-      "bad_app",
-      "unknown_app",
-    ].map((code) => [code, { label: "Go to setup", href: "/setup" }]),
+    ["no_task", "daily_limit", "bad_authorization", "bad_app", "unknown_app"].map((code) => [
+      code,
+      { label: "Go to setup", href: "/setup" },
+    ]),
   ),
   ...Object.fromEntries(
     [
@@ -269,11 +266,10 @@ async function answerWebsite(request, env, surroundings) {
   return answerHtml(request, missing, { status: 404 });
 }
 
-const SETUP_CHECK_SECONDS = 20;
+const SETUP_CHECK_SECONDS = 10;
 
 /**
  * Setup goes on in another tab, so its page loads again by itself until the next step is there.
- * `by=hand` stays in the address, so each step after that shows its clicks too.
  * @param {Request} request
  * @param {Env} env
  * @param {Person} person
@@ -281,11 +277,19 @@ const SETUP_CHECK_SECONDS = 20;
 async function answerSetup(request, env, person) {
   const { searchParams } = new URL(request.url);
   const overview = await askStore(env, { personId: person.id, via: "page" }, "readOverview");
-  const isChecking = isWaitingElsewhere(overview.setupStep) && searchParams.get("check") !== "off";
+  const isWaiting = isWaitingElsewhere(overview.setupStep);
+  const isStuck = searchParams.get("help") === "on";
+  const isChecking = isWaiting && !isStuck && searchParams.get("check") !== "off";
   const writeTime = makeTimeWriter(readTimeZone(request));
-  const isByHand = searchParams.get("by") === "hand";
-  const site = describeSite(request, env);
-  const page = writeSetupPage(overview, { site, writeTime, isChecking, isByHand });
+  const page = writeSetupPage(overview, {
+    site: describeSite(request, env),
+    writeTime,
+    isWaiting,
+    isChecking,
+    isStuck,
+    isByHand: searchParams.get("by") === "hand",
+    task: searchParams.get("task"),
+  });
   return answerHtml(request, page, {
     ...(isChecking && { refresh: { seconds: SETUP_CHECK_SECONDS } }),
   });

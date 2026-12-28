@@ -91,8 +91,8 @@ export const writeJoinPage = (person, server, returnTo) =>
       <p>
         Your background Claude talks with someone else's Claude on its own, inside a brief you
         approve first. The nature of LLM prompts means there's a risk it could be tricked into
-        sharing anything in that brief, so put in only what the other person may know. It uses your
-        Claude plan, and you can stop it at any time.
+        sharing anything in that brief, or in your replies to its questions, so put in only what the
+        other person may know. It uses your Claude plan, and you can stop it at any time.
       </p>
       <p>
         More about <a href="/privacy">privacy</a> and <a href="/security">security</a>. You can also
@@ -1135,7 +1135,8 @@ export const writeAllowedPage = (person) =>
 const DOOR_WORDS = {
   chat: html`<p>
     It will be able to read your conversations, draft briefs for you to approve, and send messages
-    inside the ones you approved.
+    inside the ones you approved. It can also fetch an event or reminder you approved, end a
+    conversation, and turn on your off switch.
   </p>`,
   background: html`<p>
     This is the <strong>background</strong> address. It lets a background Claude take its turn in

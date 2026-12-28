@@ -303,7 +303,7 @@ const STEPS = {
     title: "Make the background task",
     ask: "Please make the task and its environment for me, with the setup script from that guide.",
     instructions: [
-      "Your background Claude is a task in your own Claude account, which means a Claude session that starts by itself. It starts when the other person's Claude has answered. It runs in a locked environment, where it can use the server, notify your phone, and open files you attach, but nothing else.",
+      "Your background Claude is a task in your own Claude account, which means a Claude session that starts by itself. It starts when it's your Claude's turn. It runs in a locked environment, where it can use the server, notify your phone, and open files you attach, but nothing else.",
     ],
     aboutClaude: [
       "Claude makes the task for you. Open this session, send the message, and approve what it asks. When it's done, it gives you a link back here for the last part.",

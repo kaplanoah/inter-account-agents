@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
 import { createTestServer } from "./test-server.js";
 
@@ -20,6 +20,29 @@ test("every file the documents link to exists", () => {
     assert.ok(links.length > 0);
     for (const [, path] of links) assert.ok(existsSync(join(folder, path)), path);
   }
+});
+
+/** The anchors GitHub gives a document's headings. @param {string} text */
+const listAnchors = (text) =>
+  [...text.matchAll(/^#+ (.*)$/gm)].map(([, heading]) =>
+    heading
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N} _-]/gu, "")
+      .replaceAll(" ", "-"),
+  );
+
+test("every heading the documents link to exists", () => {
+  const paths = ["README.md", ...readdirSync("docs").map((name) => join("docs", name))];
+  let count = 0;
+  for (const path of paths.filter((name) => name.endsWith(".md"))) {
+    const text = readFileSync(path, "utf8");
+    for (const [, file, anchor] of text.matchAll(/\]\((?!https:)([^)#]*\.md)?#([^)]+)\)/g)) {
+      const target = file === undefined ? text : readFileSync(join(dirname(path), file), "utf8");
+      assert.ok(listAnchors(target).includes(anchor), `${path}: ${file ?? ""}#${anchor}`);
+      count++;
+    }
+  }
+  assert.ok(count > 0);
 });
 
 test("the documents give the limits the code keeps", () => {

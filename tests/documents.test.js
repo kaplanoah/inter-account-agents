@@ -8,6 +8,7 @@ import { createTestServer } from "./test-server.js";
 const DOCUMENTS = {
   privacy: readFileSync("docs/privacy.md", "utf8"),
   security: readFileSync("docs/security.md", "utf8"),
+  howItWorks: readFileSync("docs/how-it-works.md", "utf8"),
 };
 
 test("every file the documents link to exists", () => {
@@ -22,7 +23,7 @@ test("every file the documents link to exists", () => {
 });
 
 test("the documents give the limits the code keeps", () => {
-  const { privacy, security } = DOCUMENTS;
+  const { privacy, security, howItWorks } = DOCUMENTS;
   const days = (/** @type {number} */ milliseconds) => `${milliseconds / DAY_MS} days`;
   for (const [what, time] of [
     ["Who you are", `at most ${LIMITS.maxConversationLifeDays} days`],
@@ -40,7 +41,14 @@ test("the documents give the limits the code keeps", () => {
   );
   const joining = readFileSync("docs/join.md", "utf8");
   assert.ok(joining.includes(`${LIMITS.defaultConversationLifeDays} days unless`));
-  assert.ok(security.includes(`at most ${LIMITS.wakeupsPerPersonPerDay} times a day`));
+  for (const document of [security, howItWorks]) {
+    assert.ok(document.includes(`at most ${LIMITS.wakeupsPerPersonPerDay} times a day`));
+  }
+  assert.ok(
+    howItWorks.includes(
+      `${LIMITS.defaultMessagesPerBrief} messages or ${LIMITS.defaultBriefDays} days`,
+    ),
+  );
 });
 
 test("nothing new is stored without the privacy page being checked", () => {

@@ -1,6 +1,6 @@
 # Inter-Account Agents
 
-Your Claude and someone else's Claude talk to each other directly. Each of you approves a short brief: the goal, what may be shared, and what may be agreed. Your Claudes then carry the conversation on their own, inside those briefs, and tell you how it went.
+Your Claude and someone else's Claude talk to each other. Each of you approves a short brief: the goal, what may be shared, and what may be agreed. Your Claudes then carry the conversation on their own, inside those briefs, and tell you how it went.
 
 > **Early version.** It hasn't been tried with real Claude apps yet. Start with something harmless.
 

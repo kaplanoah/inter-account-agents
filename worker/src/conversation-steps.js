@@ -106,33 +106,13 @@ export const CONVERSATION_STEPS = {
 };
 
 /**
- * What someone says to Claude to start their first conversation.
- * @param {string} friendName
- */
-export const writeFirstRequest = (friendName) =>
-  `Work with ${friendName}'s Claude to pick a movie.`;
-
-/**
  * How a conversation starts, for someone who has never had one.
- * @param {string | null} friendName Null when nobody they could talk with has joined yet.
+ * @param {string} [name] The other person's, if there is someone they can talk with.
  */
-export const describeConversationStart = (friendName) => [
-  friendName === null
-    ? `Turn on **${CHAT_CONNECTOR}** in a Claude chat, and say: "${writeFirstRequest("[name]")}" Use the other person's name, and any goal you like.`
-    : "Select **Open Claude with this message** below, and send the message.",
-  "Claude writes a short brief with you: the goal, and what it may share and agree to. Open the link Claude gives you, and approve the brief on this website.",
-  'Tell the other person to say "Check Inter-Account Agents" to their Claude, because the server can\'t notify them. They approve a brief of their own.',
-  "The two Claudes then talk by themselves. Yours notifies you when it's done or has a question, which you answer in the chat that opens. Every message is under Conversations.",
+export const describeConversationStart = (name = "[name]") => [
+  `**Ask Claude** to work with ${name}'s Claude on anything you like.`,
+  `**Approve the brief** at the link Claude gives you, and ask ${name} to approve theirs.`,
 ];
 
-/**
- * Which names Claude knows, and what to say when it doesn't think of this server.
- * @param {boolean} isHost
- */
-export const describeNames = (isHost) =>
-  [
-    isHost
-      ? "Claude knows everyone here by the name you gave them on People."
-      : "Claude knows the host, and everyone you've talked with, by name. For anyone else here, add their GitHub username the first time.",
-    `If Claude doesn't know what you mean, start with "Use ${CHAT_CONNECTOR}".`,
-  ].join(" ");
+/** What to do when Claude doesn't think of this server. */
+export const CLAUDE_IS_UNSURE = `If Claude doesn't know what you mean, turn on **${CHAT_CONNECTOR}** in that chat.`;

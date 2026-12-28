@@ -9,9 +9,8 @@ import { BACKGROUND_CONNECTOR, CHAT_CONNECTOR } from "../connector-names.js";
 import { LIMITS } from "../core/limits.js";
 import {
   CONVERSATION_STEPS,
+  CLAUDE_IS_UNSURE,
   describeConversationStart,
-  describeNames,
-  writeFirstRequest,
 } from "../conversation-steps.js";
 import { FIRE_URL } from "../delivery.js";
 import { describeHostAccess } from "../host-access.js";
@@ -214,9 +213,11 @@ const writeCheckingNote = ({ isChecking, stepPath }) =>
         ? "This page checks every few seconds, and moves on by itself."
         : "This page has stopped checking whether you've done it."
     }
-    <a href="${isChecking ? "/setup?check=off" : stepPath}"
-      >${isChecking ? "Stop checking" : "Check again"}</a
-    >
+    ${
+      isChecking
+        ? html`<a href="${stepPath}">Check now</a> <a href="/setup?check=off">Stop checking</a>`
+        : html`<a href="${stepPath}">Check again</a>`
+    }
   </p>`;
 
 /** For someone past the first step, who would otherwise not find it. */
@@ -378,16 +379,14 @@ function writeFirstConversation({ you, people }) {
       }
       <section>
         <h2>Then start a conversation</h2>
-        ${writeSteps(describeConversationStart(null))}
-        <p class="muted">${describeNames(you.isHost)}</p>
+        ${writeSteps(describeConversationStart())}
+        <p class="muted">${writeMarkedText(CLAUDE_IS_UNSURE)}</p>
       </section>`;
   }
   return html`<section>
     <h2>Start a conversation</h2>
-    <p>Begin with something harmless, like picking a movie.</p>
     ${writeSteps(describeConversationStart(friend.name))}
-    ${writeClaudeRequest(makeSessionRequest(writeFirstRequest(friend.name)), "button")}
-    <p class="muted">${describeNames(you.isHost)}</p>
+    <p class="muted">${writeMarkedText(CLAUDE_IS_UNSURE)}</p>
   </section>`;
 }
 
@@ -419,14 +418,7 @@ export function writeSetupPage(overview, { site, writeTime, ...view }) {
             html`<p><a class="button" href="/conversations">See your conversations</a></p>`
           }
         </section>
-        ${overview.conversations.length === 0 && writeFirstConversation(overview)}
-        <section>
-          <h2>Hear from it on your phone</h2>
-          <p>
-            Install the Claude app, sign in with the same Claude account, and allow notifications.
-            To see what is waiting at any time, tell Claude: Check Inter-Account Agents.
-          </p>
-        </section>`,
+        ${overview.conversations.length === 0 && writeFirstConversation(overview)}`,
       you,
       { current: "/setup" },
     );

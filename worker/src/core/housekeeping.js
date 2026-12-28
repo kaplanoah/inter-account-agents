@@ -130,6 +130,10 @@ function deleteOldData({ sql, now }) {
     "DELETE FROM conversations WHERE status = 'draft' AND created_at <= ?",
     now - LIMITS.proposalLifeMs,
   );
+  sql.exec(
+    "DELETE FROM chat_passes WHERE status = 'waiting' AND created_at <= ?",
+    now - LIMITS.chatRequestMs,
+  );
   // Someone removed stays only while a conversation still shows what they wrote.
   sql.exec(
     `DELETE FROM people WHERE status = 'removed' AND NOT EXISTS (

@@ -88,6 +88,31 @@ const ACTIONS = {
     await askStore(env, actor, "sendMessage", { conversationId, text: readField("text") });
     return `/conversations/${conversationId}`;
   },
+  "approve-chat": async ({ env, actor, readField }) => {
+    const { conversationId } = await askStore(env, actor, "approveChat", {
+      requestId: readField("requestId"),
+    });
+    return `/conversations/${conversationId}`;
+  },
+  "decline-chat": async ({ env, actor, readField }) => {
+    const { conversationId } = await askStore(env, actor, "declineChat", {
+      requestId: readField("requestId"),
+    });
+    return `/conversations/${conversationId}`;
+  },
+  "stop-chats": async ({ env, actor, readField }) => {
+    const conversationId = readField("conversationId");
+    await askStore(env, actor, "stopChats", { conversationId });
+    return `/conversations/${conversationId}`;
+  },
+  "turn-on-chat-approval": async ({ env, actor }) => {
+    await askStore(env, actor, "setChatApproval", { isOn: true });
+    return "/settings";
+  },
+  "turn-off-chat-approval": async ({ env, actor }) => {
+    await askStore(env, actor, "setChatApproval", { isOn: false });
+    return "/settings";
+  },
   "stop-conversation": async ({ env, actor, readField }) => {
     const conversationId = readField("conversationId");
     await askStore(env, actor, "stopConversation", { conversationId });

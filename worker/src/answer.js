@@ -10,6 +10,7 @@ import { makeTimeWriter } from "./pages/html.js";
 import {
   writeActionPage,
   writeBriefPage,
+  writeChatRequestPage,
   writeConversationPage,
   writeConversationListPage,
   writeJoinPage,
@@ -324,12 +325,20 @@ async function writeMemberPage(request, env, person) {
     if (section === "actions") {
       return writeActionPage(await askStore(env, actor, "readAction", { actionId: id }), person);
     }
+    if (section === "chats") {
+      return writeChatRequestPage(
+        await askStore(env, actor, "readChatRequest", { requestId: id }),
+        person,
+        writeTime,
+      );
+    }
     if (section === "conversations") {
       const conversation = await askStore(env, actor, "readConversation", {
         conversationId: id,
         pagesBack: readPagesBack(searchParams.get("back")),
       });
-      return writeConversationPage(conversation, person, writeTime);
+      const chats = await askStore(env, actor, "readChats", { conversationId: id });
+      return writeConversationPage({ ...conversation, chats }, person, writeTime);
     }
     return null;
   }

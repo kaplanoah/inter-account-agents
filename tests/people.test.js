@@ -120,7 +120,7 @@ test("removing someone cuts them off at once and ends their conversations", () =
   server.connectBackground(sam);
   const conversationId = server.openConversation(server.ada, sam);
   const session = startWebSession(server.context, sam);
-  server.run(server.ada, "chat", "sendMessage", { conversationId, text: "Hello" });
+  server.run(server.ada, "page", "sendMessage", { conversationId, text: "Hello" });
   const [{ code }] = server.wake();
 
   server.run(server.ada, "page", "removePerson", { personId: sam });
@@ -134,7 +134,7 @@ test("removing someone cuts them off at once and ends their conversations", () =
   assert.deepEqual(server.sql.exec("SELECT * FROM wake_settings").toArray(), []);
   assert.deepEqual(server.run(server.ada, "chat", "readOverview").people, []);
   assert.equal(
-    server.refuse(server.ada, "chat", "sendMessage", { conversationId, text: "Still there?" }),
+    server.refuse(server.ada, "page", "sendMessage", { conversationId, text: "Still there?" }),
     "conversation_over",
   );
 });
@@ -215,10 +215,10 @@ test("the host's off switch stops sending and wake-ups for everyone, and lets go
   server.run(server.ada, "page", "setServerPaused", { isPaused: true });
   assert.deepEqual(server.wake(), []);
   const message = { conversationId, text: "Hello" };
-  assert.equal(server.refuse(sam, "chat", "sendMessage", message), "server_paused");
+  assert.equal(server.refuse(sam, "page", "sendMessage", message), "server_paused");
   server.run(server.ada, "page", "setServerPaused", { isPaused: false });
   assert.equal(server.wake().length, 1);
-  server.run(sam, "chat", "sendMessage", message);
+  server.run(sam, "page", "sendMessage", message);
 });
 
 test("a person's own off switch works from a chat, but only a page turns it back", () => {
@@ -233,9 +233,9 @@ test("a person's own off switch works from a chat, but only a page turns it back
     "paused",
   );
   const message = { conversationId, text: "Hello" };
-  assert.equal(server.refuse(sam, "chat", "sendMessage", message), "paused");
+  assert.equal(server.refuse(sam, "page", "sendMessage", message), "paused");
   assert.equal(server.refuse(sam, "chat", "unpause"), "not_allowed");
-  server.run(server.ada, "chat", "sendMessage", { conversationId, text: "Hi Sam" });
+  server.run(server.ada, "page", "sendMessage", { conversationId, text: "Hi Sam" });
   assert.deepEqual(server.wake(), []);
   server.run(sam, "page", "unpause");
   assert.equal(server.wake().length, 1);

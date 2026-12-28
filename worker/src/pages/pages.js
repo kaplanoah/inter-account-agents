@@ -692,11 +692,75 @@ export const writeActionPage = (action, person) =>
     person,
   );
 
+/**
+ * @param {ReturnType<import("../operations.js").Operations["readChatRequest"]["run"]>} request
+ * @param {Person} person
+ * @param {WriteTime} writeTime
+ */
+export const writeChatRequestPage = (
+  { id, conversationId, topic, friendNames, text, askedAt },
+  person,
+  writeTime,
+) =>
+  writePage(
+    "Let this chat send messages?",
+    html`<section>
+        <p>One of your Claude chats wants to send this message:</p>
+        <p class="words">${text}</p>
+        <dl>
+          <dt>To</dt>
+          <dd>${friendNames.join(", ")}</dd>
+          <dt>Conversation</dt>
+          <dd>${topic}</dd>
+          <dt>Asked</dt>
+          <dd>${writeTime(askedAt)}</dd>
+        </dl>
+        <p>
+          If you approve, this message is sent. That chat can then send more here without asking,
+          until the conversation ends. Your other chats still have to ask.
+        </p>
+        <p>If you don't recognize this message, select Don't approve.</p>
+        <div class="actions">
+          ${writeAction("approve-chat", { requestId: id }, "Approve chat and send message")}
+          ${writeAction("decline-chat", { requestId: id }, "Don't approve", "quiet")}
+        </div>
+      </section>
+      <p><a href="/conversations/${conversationId}">See the conversation</a></p>`,
+    person,
+  );
+
+/**
+ * Which of someone's chats can send here, or want to. Most conversations have none.
+ * @param {string} conversationId
+ * @param {ReturnType<import("../operations.js").Operations["readChats"]["run"]>} chats
+ */
+function writeChats(conversationId, { requestIds, approvedCount }) {
+  if (requestIds.length === 0 && approvedCount === 0) return null;
+  return html`<section>
+    <h2>Your chats</h2>
+    ${requestIds.map(
+      (requestId) =>
+        html`<p>
+          A chat wants to send a message here.
+          <a href="/chats/${requestId}">See the message</a>
+        </p>`,
+    )}
+    ${
+      approvedCount > 0 &&
+      html`<p>
+          ${approvedCount === 1 ? "1 chat" : `${approvedCount} chats`} can send messages here
+          without asking you again.
+        </p>
+        ${writeAction("stop-chats", { conversationId }, "Stop these chats", "quiet")}`
+    }
+  </section>`;
+}
+
 /** @type {Record<string, string>} */
 const WRITER_WORDS = { chat: "in a chat", page: "on this website", background: "on its own" };
 
 /**
- * @param {ReturnType<import("../operations.js").Operations["readConversation"]["run"]>} conversation
+ * @param {ReturnType<import("../operations.js").Operations["readConversation"]["run"]> & { chats: ReturnType<import("../operations.js").Operations["readChats"]["run"]> }} conversation
  * @param {Person} person
  * @param {WriteTime} writeTime
  */
@@ -717,6 +781,7 @@ export function writeConversationPage(conversation, person, writeTime) {
     pagesBack,
     hasEarlierMessages,
     lifeDays,
+    chats,
   } = conversation;
   const isOver = status === "ended" || yourStatus === "done";
   return writePage(
@@ -799,6 +864,7 @@ export function writeConversationPage(conversation, person, writeTime) {
           </form>`
         }
       </section>
+      ${writeChats(id, chats)}
       ${
         brief !== null &&
         html`<section>
@@ -822,7 +888,10 @@ export function writeConversationPage(conversation, person, writeTime) {
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
  * @param {string} origin
  */
-export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupStep }, origin) {
+export function writeSettingsPage(
+  { you, hostName, hasBackgroundClaude, setupStep, isChatApprovalOn },
+  origin,
+) {
   return writePage(
     "Settings",
     html`<section>
@@ -859,6 +928,24 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
             ${writeAction("forget-wake-settings", {}, "Remove background Claude", "danger")}
           </section>`
       }
+      <section>
+        <h2>Approve chats before they send</h2>
+        ${
+          isChatApprovalOn
+            ? html`<p>
+                  This is on. Before a Claude chat first sends a message into a conversation, you
+                  approve that chat on this website. Your background Claude keeps to its brief and
+                  doesn't ask.
+                </p>
+                <p>If you turn this off, any of your chats can send without asking here.</p>
+                ${writeAction("turn-off-chat-approval", {}, "Turn off chat approval", "quiet")}`
+            : html`<p>
+                  This is off. Any of your Claude chats can send messages into your open
+                  conversations without asking here.
+                </p>
+                ${writeAction("turn-on-chat-approval", {}, "Turn on chat approval")}`
+        }
+      </section>
       <section>
         <h2>Hear from your Claude on your phone</h2>
         <p>

@@ -244,11 +244,13 @@ export function removePerson(context, actor, { personId }) {
     "task_status",
     "guard_failures",
     "task_holds",
+    "chat_approval_off",
   ]) {
     sql.exec(`DELETE FROM ${table} WHERE person_id = ?`, personId);
   }
   const theirs = `(SELECT conversation_id FROM participants WHERE person_id = ?)`;
   sql.exec(`DELETE FROM turns WHERE conversation_id IN ${theirs}`, personId);
+  sql.exec(`DELETE FROM chat_passes WHERE conversation_id IN ${theirs}`, personId);
   sql.exec(
     `DELETE FROM wakeups WHERE status = 'waiting' AND conversation_id IN ${theirs}`,
     personId,

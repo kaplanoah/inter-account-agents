@@ -1,4 +1,5 @@
 import { findApprovedBrief } from "./brief-lookup.js";
+import { deletePasses } from "./chat-passes.js";
 import { encryptContent, readContent } from "./content.js";
 import { findConversationState, findOpenAction, findResumeTime } from "./conversation-state.js";
 import { LIMITS } from "./limits.js";
@@ -70,6 +71,7 @@ export function finishSide(context, actor, conversationId, { note, nextStep }) {
     conversationId,
     actor.personId,
   );
+  deletePasses(context, { personId: actor.personId, conversationId });
   sql.exec(
     "DELETE FROM turns WHERE conversation_id = ? AND person_id = ?",
     conversationId,
@@ -111,7 +113,8 @@ export function finishSide(context, actor, conversationId, { note, nextStep }) {
  * @param {Context} context
  * @param {string} conversationId
  */
-export function endConversation({ sql, now }, conversationId) {
+export function endConversation(context, conversationId) {
+  const { sql, now } = context;
   sql.exec(
     "UPDATE conversations SET status = 'ended', ended_at = ? WHERE id = ? AND status <> 'ended'",
     now,
@@ -122,6 +125,7 @@ export function endConversation({ sql, now }, conversationId) {
      WHERE conversation_id = ? AND status IN ('approved', 'proposed')`,
     conversationId,
   );
+  deletePasses(context, { conversationId });
   sql.exec("DELETE FROM turns WHERE conversation_id = ?", conversationId);
   sql.exec("DELETE FROM wakeups WHERE conversation_id = ? AND status = 'waiting'", conversationId);
 }

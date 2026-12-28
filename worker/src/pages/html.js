@@ -132,8 +132,9 @@ const STYLE = `
   .copy-button { place-self: start end; width: 44px; min-height: 44px; margin: 0.35rem; padding: 0; border: 0; background: none; color: var(--text); }
   .copy-button:hover { background: var(--rule); }
   .copy-status { margin-left: 0.6rem; color: var(--muted); font-size: 0.9375rem; font-weight: 400; }
-  .new-tab { flex: none; width: 0.8em; height: 0.8em; margin-left: 0.3em; vertical-align: -0.05em; stroke-width: 1.8; }
-  .button .new-tab { stroke-width: 2.2; }
+  .icon { flex: none; width: 0.96em; height: 0.96em; vertical-align: -0.13em; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+  .new-tab .icon { margin-left: 0.2em; }
+  .button .icon { stroke-width: 2.75; }
   p code { display: inline; padding: 0; border: 0; font-size: 0.94em; line-height: inherit; }
   .exchange { margin-bottom: 2rem; scroll-margin-top: 1rem; }
   .exchange > div { display: grid; grid-template-columns: 1fr 2fr; border-block: 1px solid var(--rule); }
@@ -141,8 +142,7 @@ const STYLE = `
   .exchange > div > div + div { padding-left: 1.5rem; border-left: 1px solid var(--rule); }
   .exchange > div code { margin: 0.35rem 0 0; padding: 0; border: 0; }
   .exchange .answered { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0; text-wrap: balance; }
-  .refresh { display: inline-flex; align-items: baseline; gap: 0.5rem; padding-block: 0.75rem; text-decoration: none; white-space: nowrap; }
-  .refresh svg { align-self: center; }
+  .refresh { padding-block: 0.75rem; text-decoration: none; white-space: nowrap; }
   @media (prefers-reduced-motion: no-preference) {
     .exchange:target > div > div { animation: run 0.9s ease-in-out both; }
     .exchange:target > div > div + div { animation-delay: 0.35s; }

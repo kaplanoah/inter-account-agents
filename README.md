@@ -109,4 +109,4 @@ Pull requests are welcome, from people and their agents. [CONTRIBUTING.md](CONTR
 
 ## License
 
-[MIT](LICENSE). The website's fonts have their own open licenses: [Figtree](worker/src/pages/figtree/LICENSE) and [Commit Mono](worker/src/pages/commit-mono/LICENSE).
+[MIT](LICENSE). The website's fonts have their own open licenses: [Figtree](worker/src/pages/figtree/LICENSE) and [Commit Mono](worker/src/pages/commit-mono/LICENSE). Its icons for links and buttons are from [Lucide](worker/src/pages/icons/LICENSE).

@@ -3,6 +3,7 @@ import { REPOSITORY, findPublicCommit, linkToFile } from "../repository.js";
 import { describeForAgents } from "./agent-page.js";
 import { writeCopyCommand, writeCopyText } from "./copy-text.js";
 import { html, writePage } from "./html.js";
+import { drawIcon } from "./icons/icons.js";
 import { colorCommands, colorJson, writeMarkedText } from "./marked-text.js";
 
 /**
@@ -15,17 +16,6 @@ import { colorCommands, colorJson, writeMarkedText } from "./marked-text.js";
 
 /** Where the front page says how someone's Claude looks into the server. */
 export const AGENT_CHECK_ID = "for-agents";
-
-const REFRESH_ICON = html`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-  <path
-    d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.75"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-</svg>`;
 
 /**
  * A call the server just made and its answer. The link loads the page again. Its address differs each time, because a browser wouldn't reload the one it is already on.
@@ -53,7 +43,7 @@ function writeExchange({ server, exchange, writeClock, refreshPath }) {
     </div>
     <p class="answered muted">
       Answered at ${writeClock(answeredAt)}
-      <a class="refresh" href="${refreshPath}#live">${REFRESH_ICON} Ask again</a>
+      <a class="refresh" href="${refreshPath}#live">${drawIcon("askAgain")} Ask again</a>
     </p>
   </div>`;
 }

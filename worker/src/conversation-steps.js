@@ -15,7 +15,7 @@ export const CONVERSATION_STEPS = {
     person:
       "Your Claude needs an answer. Write to the other person yourself below, or ask Claude for a new brief that settles it. Nothing more is sent for you until then.",
     claude:
-      "Ask your account owner the question in the note. Then either send_message with their answer, or propose_brief with this conversation_id so your background Claude can go on.",
+      "Ask your account owner the question in the note. Then either send_message with their answer, once they say yes to its exact text, or propose_brief with this conversation_id so your background Claude can go on.",
   },
   draft: {
     person: "Approve the brief to send the invitation. It's under Conversations.",

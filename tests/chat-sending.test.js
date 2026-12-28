@@ -153,6 +153,14 @@ test("an approved chat stops with the conversation, by hand, and when Claude is 
   assert.deepEqual(server.sql.exec("SELECT * FROM chat_passes").toArray(), []);
 });
 
+test("removing someone deletes the passes and waiting messages on both sides", () => {
+  const { server, ada, sam, conversationId } = createPair();
+  ask(server, ada, conversationId);
+  ask(server, sam, conversationId);
+  server.run(ada, "page", "removePerson", { personId: sam });
+  assert.deepEqual(server.sql.exec("SELECT * FROM chat_passes").toArray(), []);
+});
+
 test("nobody is asked for a yes that couldn't send anything", () => {
   const { server, ada, conversationId } = createPair();
   const { requestId, pass } = ask(server, ada, conversationId);
@@ -172,12 +180,16 @@ test("nobody is asked for a yes that couldn't send anything", () => {
 
 test("each person can turn chat approval off, for their own chats only", () => {
   const { server, ada, sam, conversationId } = createPair();
+  const { requestId, pass } = ask(server, ada, conversationId);
+  server.run(ada, "page", "approveChat", { requestId });
   server.run(ada, "page", "setChatApproval", { isOn: false });
   const sent = server.run(ada, "chat", "sendFromChat", { conversationId, text: "Hello" });
   assert.equal(sent.isSent, true);
   ask(server, sam, conversationId);
   server.run(ada, "page", "setChatApproval", { isOn: true });
   ask(server, ada, conversationId);
+  const old = { conversationId, text: "Me again", pass };
+  assert.equal(server.refuse(ada, "chat", "sendFromChat", old), "bad_pass");
 });
 
 test("the website shows what a chat wants to send, without scripts, and has the setting", async () => {

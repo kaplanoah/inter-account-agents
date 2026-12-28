@@ -33,7 +33,8 @@ export const isChatApprovalOn = ({ sql }, personId) =>
   sql.exec("SELECT 1 FROM chat_approval_off WHERE person_id = ?", personId).toArray().length === 0;
 
 /**
- * One person's own setting. It changes nothing for anyone else.
+ * One person's own setting. It changes nothing for anyone else. Turning it on starts afresh: every
+ * chat has to ask, even one approved before it was turned off.
  * @param {Context} context
  * @param {Actor} actor
  * @param {{ isOn: boolean }} input
@@ -45,6 +46,7 @@ export function setChatApproval(context, actor, { isOn }) {
       : "INSERT OR IGNORE INTO chat_approval_off (person_id) VALUES (?)",
     actor.personId,
   );
+  if (isOn) deletePasses(context, { personId: actor.personId });
   recordInLog(context, actor, isOn ? "turn_on_chat_approval" : "turn_off_chat_approval");
 }
 

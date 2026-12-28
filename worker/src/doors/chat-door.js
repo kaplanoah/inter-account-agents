@@ -272,10 +272,12 @@ function createChatServer(door) {
     },
     ({ conversation_id: conversationId }) =>
       answerRefusals(async () => {
-        await askStore(env, actor, "stopConversation", { conversationId });
+        const { isDeleted } = await askStore(env, actor, "stopConversation", { conversationId });
         return answerTool({
           stopped: true,
-          next: "Tell your account owner it has ended. They can start a new one at any time.",
+          next: isDeleted
+            ? "Tell your account owner the draft is deleted, and nobody else saw it. They can start a new one at any time."
+            : "Tell your account owner it has ended. They can start a new one at any time.",
         });
       }),
   );

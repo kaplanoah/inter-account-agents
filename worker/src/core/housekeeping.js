@@ -137,6 +137,13 @@ function deleteOldData({ sql, now }) {
     "DELETE FROM conversations WHERE status = 'draft' AND created_at <= ?",
     now - LIMITS.proposalLifeMs,
   );
+  // An earlier version ended drafts, which showed them to the other person. Only approving a brief
+  // changes its writer's own status, so that tells such a draft from a conversation.
+  sql.exec(
+    `DELETE FROM conversations WHERE status = 'ended' AND EXISTS (
+       SELECT 1 FROM participants WHERE conversation_id = conversations.id
+         AND person_id = created_by AND status = 'invited')`,
+  );
   // Someone removed stays only while a conversation still shows what they wrote.
   sql.exec(
     `DELETE FROM people WHERE status = 'removed' AND NOT EXISTS (

@@ -157,6 +157,15 @@ test("a message is shown as text, never as HTML or a link", async () => {
   assert.doesNotMatch(page, /<img|href="https:\/\/evil/);
 });
 
+test("ending a draft leads back to the conversations, since the draft is gone", async () => {
+  const { server, submit, browse, ada, join } = createTestWebsite();
+  const sam = join("Sam", "github:2");
+  const { conversationId } = server.propose(ada.personId, sam.personId);
+  const ended = await submit(ada, "/do/stop-conversation", { conversationId });
+  assert.equal(ended.headers.get("Location"), "/conversations");
+  assert.equal((await browse(ada, `/conversations/${conversationId}`)).status, 404);
+});
+
 test("the off switch works from the page of conversations", async () => {
   const { server, submit, ada } = createTestWebsite();
   await submit(ada, "/do/pause", {});

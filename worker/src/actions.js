@@ -90,8 +90,8 @@ const ACTIONS = {
   },
   "stop-conversation": async ({ env, actor, readField }) => {
     const conversationId = readField("conversationId");
-    await askStore(env, actor, "stopConversation", { conversationId });
-    return `/conversations/${conversationId}`;
+    const { isDeleted } = await askStore(env, actor, "stopConversation", { conversationId });
+    return isDeleted ? "/conversations" : `/conversations/${conversationId}`;
   },
   "delete-conversation": async ({ env, actor, readField }) => {
     const conversationId = readField("conversationId");

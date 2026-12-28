@@ -129,6 +129,8 @@ export async function findGitHubAccount(env, username, fetcher) {
   const response = await fetcher(`https://api.github.com/users/${username}`, {
     headers: { ...HEADERS, Authorization: `Basic ${app}` },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  }).catch(() => {
+    throw makeGitHubError();
   });
   if (response.status === 404) {
     throw new RuleError(

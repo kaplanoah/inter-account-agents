@@ -16,10 +16,10 @@ The repository is public, and what it deploys is on the open internet.
 - Workflow logs, issues, and comments are public. Mask private values, and never print the live Worker's address.
 - Build pages with `html` in `worker/src/pages/html.js`, which escapes every value. Lint refuses the browser's ways of turning text into HTML.
 - [docs/security.md](docs/security.md) says what the server promises, and [docs/privacy.md](docs/privacy.md) what it stores, for how long, and who can see it. Change them with the code, and never weaken a promise in passing. They are the only copy: the website links to them, so keep each complete on its own, easy to scan, and in plain words. In docs/security.md, what most readers need comes first, and how it works after.
-- Builds stay identical for the same commit, and every deploy names its commit, so friends can check the live server. Nothing may put a time, a path, or a random value in the bundle.
-- Friends can read the live logs, so log nothing about a person.
+- Builds stay identical for the same commit, and every deploy names its commit, so people can check the live server. Nothing may put a time, a path, or a random value in the bundle.
+- People who check the server can read the live logs, so log nothing about a person.
 - What each way of asking may do is the table in `worker/src/operations.js`. Nothing that approves, widens, or switches back on may allow `chat` or `background`.
-- Text a friend or their Claude wrote reaches a Claude only as `untrusted_text`, with the notice beside it, and never appears in a wake-up, a notification, or a log line.
+- Text someone else or their Claude wrote reaches a Claude only as `untrusted_text`, with the notice beside it, and never appears in a wake-up, a notification, or a log line.
 - Build answers with `worker/src/responses.js`, which adds the safe headers.
 - Workflows start with `permissions: contents: read`, pin each action to a full commit SHA with its version in a comment, pass outside values through `env`, and never use `pull_request_target` or `workflow_run`. CI's `security` job checks most of this. An action from a new publisher also goes in `allowedActions` in `settings/github.js`.
 - Add a runtime dependency only when writing it ourselves would be worse. Pin it exactly.

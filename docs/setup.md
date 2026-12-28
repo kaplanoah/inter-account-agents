@@ -33,7 +33,7 @@ To change a secret later, use `npx wrangler secret put NAME --config worker/wran
 
 ### Let people check the server
 
-People can [compare your live server with the open source code](check-server.md). Make a new token for each person and each check, so none lasts longer than it's needed:
+People can [compare your live server with the open source code](check-server.md). Make a new token for each person and each check, so none lasts longer than it's needed. Give one only to someone you invited and trust:
 
 1. In the [Cloudflare dashboard](https://dash.cloudflare.com), go to Manage account > Settings > Access management > Account API tokens, and select Create token:
    - Name: the person's name, then `check` and the date

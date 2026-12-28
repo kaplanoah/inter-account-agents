@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { findNextDueTime, tidyUp } from "./core/housekeeping.js";
+import { claimInvitationNotices, recordNoticeResult } from "./core/invitation-notices.js";
 import { askToJoin, readJoinLink, readJoinStatus } from "./core/join-requests.js";
 import {
   acceptPrivacy,
@@ -174,13 +175,16 @@ export class ServerStore extends DurableObject {
   }
 
   async #runAlarm() {
-    const claimedWakeups = this.ctx.storage.transactionSync(() => {
+    const { wakeups, notices } = this.ctx.storage.transactionSync(() => {
       const context = this.#open();
       tidyUp(context);
-      return claimWakeups(context);
+      return { wakeups: claimWakeups(context), notices: claimInvitationNotices(context) };
     });
     await this.#deleteUnusedKeys();
-    await Promise.all(claimedWakeups.map((wakeup) => this.#deliverWakeup(wakeup)));
+    await Promise.all([
+      ...wakeups.map((wakeup) => this.#deliverWakeup(wakeup)),
+      ...notices.map((notice) => this.#deliverNotice(notice)),
+    ]);
     await this.#scheduleAlarm();
   }
 
@@ -194,6 +198,12 @@ export class ServerStore extends DurableObject {
       else if (result !== "unclear") postponeWakeup(context, wakeup.id, result.retryAfterMs);
       // An unclear result is tried again when the claim runs out.
     });
+  }
+
+  /** @param {import("./core/invitation-notices.js").ClaimedNotice} notice */
+  async #deliverNotice(notice) {
+    const result = await sendWakeup(notice, this.env.SERVER_SECRET, fetch);
+    this.ctx.storage.transactionSync(() => recordNoticeResult(this.#open(), notice, result));
   }
 
   /** @param {string} signInId */

@@ -1,6 +1,7 @@
 import { listOpenActions } from "./agreed-actions.js";
 import { findApprovedBrief } from "./brief-lookup.js";
 import { findHeldTurn } from "./holds.js";
+import { isInvitationAnnounced } from "./invitation-notices.js";
 import { listOtherParticipants } from "./membership.js";
 import { findPerson, isServerPaused } from "./people.js";
 import { findSetupStep } from "./setup.js";
@@ -8,7 +9,7 @@ import { findSetupStep } from "./setup.js";
 /**
  * Where a conversation stands for one person, down to what is holding it up. Every state has words
  * for what to do about it in `conversation-steps.js`.
- * @typedef {"over" | "question" | "draft" | "invitation" | "waiting_for_approval" | "friend_finished" | "question_closed" | "brief_used_up" | "friends_brief_used_up" | "paused" | "server_paused" | "setup_needed" | "resting" | "daily_limit" | "friend_resting" | "action_waiting" | "going"} ConversationState
+ * @typedef {"over" | "question" | "draft" | "invitation" | "waiting_for_approval" | "friend_to_tell" | "friend_finished" | "question_closed" | "brief_used_up" | "friends_brief_used_up" | "paused" | "server_paused" | "setup_needed" | "resting" | "daily_limit" | "friend_resting" | "action_waiting" | "going"} ConversationState
  * @typedef {import("./log.js").Context} Context
  */
 
@@ -60,7 +61,11 @@ export function findConversationState(context, personId, { id, status, participa
   }
   if (status === "draft") return "draft";
   if (status === "invited") {
-    return participant.status === "invited" ? "invitation" : "waiting_for_approval";
+    if (participant.status === "invited") return "invitation";
+    const isEveryoneTold = listOtherParticipants(context, id, personId).every((friend) =>
+      isInvitationAnnounced(context, { conversationId: id, personId: friend.id }),
+    );
+    return isEveryoneTold ? "waiting_for_approval" : "friend_to_tell";
   }
   if (status === "closing") {
     // Their Claude stopped at its question, so it is not started again to write a report.

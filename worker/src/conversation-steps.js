@@ -30,9 +30,15 @@ export const CONVERSATION_STEPS = {
   },
   waiting_for_approval: {
     person:
-      "Let the other person know, because the server can't notify them. They ask their Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
+      "The server has the other person's Claude notify them. It starts once they approve their own brief. If nothing happens within a day, let them know yourself.",
     claude:
-      "Tell your account owner to let the other person know, because the server can't notify them. The other person asks their own Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
+      "Nothing for your account owner to do. The server has the other person's Claude notify them, and it starts once they approve their own brief. If nothing happens within a day, your account owner can let them know.",
+  },
+  friend_to_tell: {
+    person:
+      "Let the other person know, because their Claude can't notify them yet. They ask their Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
+    claude:
+      "Tell your account owner to let the other person know, because that person's Claude can't notify them yet. They ask their own Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
   },
   friend_finished: {
     person:
@@ -121,8 +127,7 @@ export const describeConversationStart = (friendName) => [
     ? `Turn on **${CHAT_CONNECTOR}** in a Claude chat, and say: "${writeFirstRequest("[name]")}" Use the other person's name, and any goal you like.`
     : "Select **Open Claude with this message** below, and send the message.",
   "Claude writes a short brief with you: the goal, and what it may share and agree to. Open the link Claude gives you, and approve the brief on this website.",
-  'Tell the other person to say "Check Inter-Account Agents" to their Claude, because the server can\'t notify them. They approve a brief of their own.',
-  "The two Claudes then talk by themselves. Yours notifies you when it's done or has a question, which you answer in the chat that opens. Every message is under Conversations.",
+  "Once the other person approves a brief of their own, the two Claudes talk by themselves. Yours notifies you when it's done or has a question, which you answer in the chat that opens. Every message is under Conversations.",
 ];
 
 /**

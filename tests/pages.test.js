@@ -118,7 +118,7 @@ test("the form for a Fire URL checks it as the server does, so a mistake keeps t
   }
 });
 
-test("an invitation has a message that opens Claude, and the one who sent it is told to say so", async () => {
+test("an invitation has a message that opens Claude, and the one who sent it hears whether to say so", async () => {
   const { server, browse, ada, join } = createTestWebsite();
   const sam = join("Sam", "github:2");
   const draft = { friendId: sam.personId, topic: "Dinner", goal: "Agree on a time." };
@@ -132,8 +132,12 @@ test("an invitation has a message that opens Claude, and the one who sent it is 
   assert.doesNotMatch(message, /Dinner/, "no words from the friend go in the link");
   assert.match(
     await read(ada),
-    /Let the other person know, because the server can&#39;t notify them/,
+    /Let the other person know, because their Claude can&#39;t notify them yet/,
   );
+  finishSetup(server, sam.personId);
+  const page = await read(ada);
+  assert.match(page, /The server has the other person&#39;s Claude notify them/);
+  assert.doesNotMatch(page, /Let the other person know/);
 });
 
 /** What a reader sees of some HTML, with the colors and line breaks of its code blocks taken out. */

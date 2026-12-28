@@ -34,6 +34,10 @@ export const LIMITS = {
   maxJoinLinks: 10,
   // Each one uses the person's Claude plan, so this starts low: one full conversation, and a little room.
   wakeupsPerPersonPerDay: 20,
+  // Enough for a few invitations, and too few to fill someone's phone.
+  invitationNoticesPerPersonPerDay: 3,
+  maxNoticeAttempts: 3,
+  noticeRetryMs: HOUR_MS,
   maxWakeupAttempts: 5,
   // A wake-up attempt that never reported back is tried again after this long.
   deliveryLeaseMs: 2 * MINUTE_MS,

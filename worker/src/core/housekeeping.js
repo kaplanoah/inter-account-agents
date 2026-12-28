@@ -1,5 +1,6 @@
 import { endConversation } from "./conversations.js";
 import { holdTask } from "./holds.js";
+import { findNextNoticeTime } from "./invitation-notices.js";
 import { DAY_MS, LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { deleteOldConversations } from "./retention.js";
@@ -151,7 +152,8 @@ function deleteOldData({ sql, now }) {
  * When the server next has something to do on its own. At least daily, so old data always goes.
  * @param {Context} context
  */
-export function findNextDueTime({ sql, now }) {
+export function findNextDueTime(context) {
+  const { sql, now } = context;
   const [{ due }] = sql
     .exec(
       `SELECT MIN(due) AS due FROM (
@@ -166,5 +168,5 @@ export function findNextDueTime({ sql, now }) {
       LIMITS.closingMs,
     )
     .toArray();
-  return Math.min(due ?? Infinity, now + DAY_MS);
+  return Math.min(due ?? Infinity, findNextNoticeTime(context) ?? Infinity, now + DAY_MS);
 }

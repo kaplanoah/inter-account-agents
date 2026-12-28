@@ -58,8 +58,10 @@ const STYLE = `
   @media (prefers-color-scheme: dark) { :root { --background: #121212; --text: #f2f2f2; --muted: #ababab; --rule: #333333; --border: #8a8a8a; --accent: #f2f2f2; --on-accent: #121212; --tint: #1e1e1e; --danger: #ff9f9c; --name: #7ee787; --command: #dd7f8b; --string: #a5d6ff; --literal: #79c0ff; } }
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; padding: 1rem clamp(1.25rem, 5vw, 2.5rem) 3rem; font: 1.0625rem/1.55 ${FONT}; color: var(--text); background: var(--background); overflow-wrap: anywhere; }
-  main, nav { max-width: 40rem; margin-inline: auto; }
+  main, nav, footer { max-width: 40rem; margin-inline: auto; }
   main { padding-top: clamp(1.5rem, 6vw, 3.5rem); }
+  footer { margin-top: 2.25rem; padding-top: 0.75rem; border-top: 1px solid var(--rule); font-size: 0.9375rem; }
+  footer a { display: inline-flex; align-items: center; min-height: 44px; }
   nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; font-size: 1rem; }
   nav a, nav button { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
   nav [aria-current] { font-weight: 600; text-decoration: underline; text-underline-offset: 0.4em; }
@@ -206,6 +208,7 @@ export function writePage(title, body, person = null, look = {}) {
           <h1>${title}</h1>
           ${body}
         </main>
+        ${person !== null && !isFront && html`<footer><a href="/about">About this server</a></footer>`}
       </body>
     </html>`.text;
 }

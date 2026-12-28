@@ -6,6 +6,7 @@ import {
   writeJoinLinkProblemPage,
   writeJoinStatusPage,
 } from "./pages/join-pages.js";
+import { describeFront } from "./server-facts.js";
 
 const STATUS_CHECK_SECONDS = 30;
 
@@ -14,15 +15,17 @@ const STATUS_CHECK_SECONDS = 30;
  * Opening a link uses nothing up, since a chat app may open it to show a preview.
  * @param {Request} request
  * @param {import("./env.js").Env} env
+ * @param {number} now
  */
-export async function answerJoin(request, env) {
+export async function answerJoin(request, env, now) {
   const { origin, searchParams } = new URL(request.url);
   const store = openStore(env);
   const token = searchParams.get("link");
   if (token !== null) {
     const state = await store.readJoinLink(token);
     if (state !== "live") return answerJoinLinkProblem(env, state);
-    return answerHtml(writeAskToJoinPage(await store.readHostName(), token));
+    const page = writeAskToJoinPage(await describeFront(request, env, now), token);
+    return answerHtml(page, { isAddressSecret: true });
   }
   const statusToken = readCookie(request, JOIN_COOKIE);
   if (statusToken === null) return redirectTo("/");

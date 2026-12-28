@@ -20,6 +20,32 @@ test("the front page says what this is before anything else, and who can invite"
   ]);
 });
 
+test("everyone can read the front page's explanation, wherever they are in joining", async () => {
+  const { server, browse, submit, ada, inviteOnly } = createTestWebsite();
+  const sam = inviteOnly("Sam", "github:2");
+  const readSections = async (/** @type {typeof ada | null} */ browser, path = "/about") => {
+    const page = await (await browse(browser, path)).text();
+    return page.slice(page.indexOf("<section>")).replace(/class="refresh" href="[^"]*"/, "");
+  };
+  const front = await readSections(null, "/");
+  for (const browser of [null, sam, ada]) assert.equal(await readSections(browser), front);
+  for (const path of ["/", "/setup", "/settings"]) {
+    for (const browser of [sam, ada]) {
+      assert.match(await (await browse(browser, path)).text(), /<a href="\/about">/, path);
+    }
+  }
+  assert.match(await (await browse(ada, "/about")).text(), /href="\/">Go to your conversations</);
+  assert.match(await (await browse(sam, "/about")).text(), /href="\/">Go on with joining</);
+  assert.equal(server.refuse(sam.personId, "page", "readOverview"), "not_a_member");
+
+  for (const path of ["/", "/about"]) {
+    assert.match(await (await browse(sam, path)).text(), /action="\/do\/sign-out"/, path);
+  }
+  const left = await submit(sam, "/do/sign-out", {});
+  assert.equal(left.headers.get("Location"), "/");
+  assert.match(await (await browse(sam, "/")).text(), />Sign in with GitHub</);
+});
+
 /** What a reader sees of some HTML, with the colors and line breaks of its code blocks taken out. */
 const readWords = (/** @type {string} */ page) =>
   page

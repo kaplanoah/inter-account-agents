@@ -17,6 +17,9 @@ const SAFE_HEADERS = {
   "X-Content-Type-Options": "nosniff",
 };
 
+/** @param {Request} request */
+export const isReading = ({ method }) => method === "GET" || method === "HEAD";
+
 /**
  * @param {string} text
  * @param {number} [status]
@@ -79,11 +82,13 @@ export function answerPublicFile(path, bytes) {
  * A page of the website. It runs no scripts unless `script` names one, and its forms can go
  * only to this server.
  * @param {string} html
- * @param {{ status?: number, cookies?: string[], refresh?: { seconds: number, address?: string }, script?: string }} [options]
+ * @param {{ status?: number, cookies?: string[], refresh?: { seconds: number, address?: string }, script?: string, isAddressSecret?: boolean }} [options]
  *   `refresh` loads the page again after a while, or goes on to another address. `script` is the
- *   whole address of the one script that the page may run.
+ *   whole address of the one script that the page may run. `isAddressSecret` keeps the page's address
+ *   from this server's own logs too, when someone follows a link. Such a page can have no forms.
  */
-export function answerHtml(html, { status = 200, cookies = [], refresh, script } = {}) {
+export function answerHtml(html, options = {}) {
+  const { status = 200, cookies = [], refresh, script, isAddressSecret = false } = options;
   const headers = new Headers({
     ...SAFE_HEADERS,
     "Content-Type": "text/html; charset=utf-8",
@@ -99,6 +104,7 @@ export function answerHtml(html, { status = 200, cookies = [], refresh, script }
       "base-uri 'none'",
     ].join("; "),
   });
+  if (isAddressSecret) headers.set("Referrer-Policy", "no-referrer");
   if (refresh !== undefined) headers.set("Refresh", writeRefresh(refresh));
   for (const cookie of cookies) headers.append("Set-Cookie", cookie);
   return new Response(html, { status, headers });

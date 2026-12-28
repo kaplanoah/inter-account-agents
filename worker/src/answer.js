@@ -2,11 +2,12 @@ import { runAction } from "./actions.js";
 import { finishConsent, showConsent } from "./authorize.js";
 import { RuleError } from "./core/rule-error.js";
 import { DOORS, answerDoor, answerOAuth } from "./doors/oauth.js";
-import { askStore, openStore } from "./env.js";
+import { askStore } from "./env.js";
 import { answerJoin } from "./join.js";
 import { linkToFile } from "./repository.js";
 import { writeAgentPage } from "./pages/agent-page.js";
-import { COPY_SCRIPT_PATH, makeClockWriter, makeTimeWriter } from "./pages/html.js";
+import { writeAboutPage, writeWelcomePage } from "./pages/front-page.js";
+import { COPY_SCRIPT_PATH, makeTimeWriter } from "./pages/html.js";
 import {
   writeActionPage,
   writeBriefPage,
@@ -17,11 +18,11 @@ import {
   writeProblemPage,
   writeSettingsPage,
   writeSetupPage,
-  writeWelcomePage,
 } from "./pages/pages.js";
 import { logProblem } from "./problem-log.js";
 import { readBody } from "./request-body.js";
-import { answerPublicFile, answerHtml, answerJson, answerText, redirectTo } from "./responses.js";
+import { answerPublicFile, answerHtml, answerText, isReading, redirectTo } from "./responses.js";
+import { answerHealth, describeFront, readServerFacts } from "./server-facts.js";
 import { isWaitingElsewhere } from "./setup-steps.js";
 import {
   beginSignIn,
@@ -30,6 +31,7 @@ import {
   redirectToSignIn,
   signOut,
 } from "./sign-in.js";
+import { readTimeZone } from "./time-zone.js";
 
 const MAX_FORM_BYTES = 64 * 1024;
 const TOO_LARGE = "Send at most 64 KB.";
@@ -132,9 +134,6 @@ function answerProblem(error) {
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** @param {Request} request */
-const isReading = ({ method }) => method === "GET" || method === "HEAD";
-
 /**
  * Answers a request sent over plain HTTP, whose contents anyone on the way could have read, or
  * gives null for one that came safely. Local development has no HTTPS.
@@ -151,47 +150,6 @@ function refusePlainHttp(request) {
     Location: url.href,
   });
 }
-
-/**
- * @param {Request} request
- * @param {Env} env
- */
-function answerHealth(request, env) {
-  if (!isReading(request)) {
-    return answerText("This address only answers GET requests.", 405, { Allow: "GET, HEAD" });
-  }
-  return answerJson(describeHealth(env));
-}
-
-/**
- * What `/health` answers, which the front page shows too.
- * @param {Env} env
- */
-const describeHealth = (env) => ({ ok: true, release: env.VERSION.tag });
-
-/**
- * Asks `/health` as a visitor would, for the front page to show.
- * @param {string} origin
- * @param {Env} env
- * @param {number} now
- * @returns {Promise<import("./pages/pages.js").Exchange>}
- */
-async function askHealth(origin, env, now) {
-  const address = `${origin}/health`;
-  const response = answerHealth(new Request(address), env);
-  return {
-    address,
-    body: await response.text(),
-    answeredAt: now,
-  };
-}
-
-/**
- * The time zone Cloudflare thinks a visitor is in.
- * @param {Request} request
- */
-const readTimeZone = (request) =>
-  /** @type {{ cf?: { timezone?: string } }} */ (request).cf?.timezone ?? "UTC";
 
 /**
  * Gives an app its token. Anyone can call this, and the sign-in library reads a body of any size.
@@ -242,17 +200,6 @@ const describeSite = (request, env) => ({
 /**
  * @param {Request} request
  * @param {Env} env
- */
-const readServerFacts = async (request, env) => ({
-  origin: new URL(request.url).origin,
-  hostName: await openStore(env).readHostName(),
-  lifeDays: await openStore(env).readLifeDays(),
-  health: describeHealth(env),
-});
-
-/**
- * @param {Request} request
- * @param {Env} env
  * @param {Surroundings} surroundings
  */
 async function answerWebsite(request, env, surroundings) {
@@ -276,14 +223,13 @@ async function answerWebsite(request, env, surroundings) {
   if (url.pathname === "/sign-in/callback") {
     return finishSignIn(request, env, surroundings.now, surroundings.fetcher);
   }
-  if (url.pathname === "/join") return answerJoin(request, env);
+  if (url.pathname === "/join") return answerJoin(request, env, surroundings.now);
   const person = await findSignedInPerson(request, env);
-  if (person === null) {
-    if (url.pathname !== "/") return redirectToSignIn(url);
-    const exchange = await askHealth(url.origin, env, surroundings.now);
-    const writeClock = makeClockWriter(readTimeZone(request));
-    return answerHtml(writeWelcomePage(await readServerFacts(request, env), exchange, writeClock));
+  if (url.pathname === "/about" || (url.pathname === "/" && person === null)) {
+    const front = await describeFront(request, env, surroundings.now);
+    return answerHtml(person === null ? writeWelcomePage(front) : writeAboutPage(front, person));
   }
+  if (person === null) return redirectToSignIn(url);
   if (person.status !== "active") {
     const facts = await readServerFacts(request, env);
     return answerHtml(writeJoinPage(person.name, facts, url.pathname + url.search));

@@ -1,38 +1,30 @@
-import { describeHostAccess } from "../host-access.js";
 import { COPY_HINT, writeCopyText } from "./copy-text.js";
+import { writeFrontPage } from "./front-page.js";
 import { html, writeAction, writePage } from "./html.js";
 import { writeProfileLink } from "./profile-link.js";
 
 /**
- * What someone sees behind the link a host sent them.
- * @param {string} hostName
+ * What someone sees behind the link a host sent them: the front page, with a way to ask.
+ * @param {import("./front-page.js").Front} front
  * @param {string} token
  */
-export const writeAskToJoinPage = (hostName, token) =>
-  writePage(
-    `Ask to join ${hostName}'s server`,
-    html`<p class="lead">Your Claude and ${hostName}'s Claude can talk to each other here.</p>
-      <section>
-        <p>
-          Sign in with GitHub to share your username with ${hostName}, who then lets you in. You
-          don't type it, so it can't be misspelled.
-        </p>
-        <p>
-          <a class="button" href="/sign-in?${new URLSearchParams({ link: token })}"
-            >Share my GitHub username</a
-          >
-        </p>
-        <p class="muted">
-          Your GitHub username, account number, and when you asked are stored for up to 7 days, or
-          until ${hostName} says no. If you join, they stay as long as you're here. No email address
-          and no password.
-        </p>
-        <p class="muted">
-          ${describeHostAccess(hostName)}. More about <a href="/privacy">privacy</a> and
-          <a href="/security">security</a>.
-        </p>
-      </section>`,
+export const writeAskToJoinPage = (front, token) => {
+  const { hostName } = front.server;
+  return writeFrontPage(
+    front,
+    html`<p>
+        <a class="button" href="/sign-in?${new URLSearchParams({ link: token })}"
+          >Share my GitHub username</a
+        >
+      </p>
+      <p class="muted">
+        You sign in with GitHub, which tells ${hostName} your username. ${hostName} then lets you
+        in. Your username, account number, and when you asked are stored for up to 7 days, or until
+        ${hostName} says no. If you join, they stay as long as you're here. No email address and no
+        password.
+      </p>`,
   );
+};
 
 /**
  * What became of someone's request, for the browser that made it.

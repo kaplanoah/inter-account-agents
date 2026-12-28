@@ -271,7 +271,7 @@ test("each door offers only its own tools, and tells Claude who can read message
   }
   assert.match(
     chat.instructions,
-    /"Work with \[name\]'s Claude to pick a movie", they mean this server/,
+    /"Work with \[name\]'s Claude to pick a book we'd both like", they mean this server/,
   );
   assert.match(
     chat.instructions,

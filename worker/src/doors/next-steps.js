@@ -103,7 +103,7 @@ export function suggestAfterOverview(overview, origin) {
       : "Ask your account owner for the other person's GitHub username, and draft a first conversation with propose_brief.";
   }
   if (conversations.length === 0) {
-    return "Everything works. Suggest a first conversation about something harmless, like picking a movie, and draft it with propose_brief.";
+    return "Everything works. Ask your account owner what they'd like for a first conversation, suggest that it's something harmless, and draft it with propose_brief.";
   }
   return "Nothing is waiting for your account owner. They can start another conversation whenever they like.";
 }

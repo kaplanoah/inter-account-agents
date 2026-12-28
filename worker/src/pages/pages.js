@@ -9,9 +9,8 @@ import { BACKGROUND_CONNECTOR, CHAT_CONNECTOR } from "../connector-names.js";
 import { LIMITS } from "../core/limits.js";
 import {
   CONVERSATION_STEPS,
-  describeConversationStart,
-  describeNames,
-  writeFirstRequest,
+  CONVERSATION_START_HELP,
+  CONVERSATION_START_STEPS,
 } from "../conversation-steps.js";
 import { FIRE_URL } from "../delivery.js";
 import { describeHostAccess } from "../host-access.js";
@@ -214,9 +213,11 @@ const writeCheckingNote = ({ isChecking, stepPath }) =>
         ? "This page checks every few seconds, and moves on by itself."
         : "This page has stopped checking whether you've done it."
     }
-    <a href="${isChecking ? "/setup?check=off" : stepPath}"
-      >${isChecking ? "Stop checking" : "Check again"}</a
-    >
+    ${
+      isChecking
+        ? html`<a href="${stepPath}">Check now</a> <a href="/setup?check=off">Stop checking</a>`
+        : html`<a href="${stepPath}">Check again</a>`
+    }
   </p>`;
 
 /** For someone past the first step, who would otherwise not find it. */
@@ -357,39 +358,9 @@ const writeSetupStep = (guide, setupStep) =>
     <p><a class="button" href="/setup">${nameSetupButton(setupStep)}</a></p>
   </section>`;
 
-/**
- * How to start a conversation, for someone whose setup is done and who hasn't had one yet. A host
- * who is alone here sees what comes after the invitation, too.
- * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
- */
-function writeFirstConversation({ you, people }) {
-  const [friend] = people;
-  if (friend === undefined) {
-    return html`${
-        you.isHost &&
-        html`<section>
-          <h2>Invite someone</h2>
-          <p>
-            You can start a conversation once someone has joined, and you have let them in on
-            People.
-          </p>
-          <p><a class="button" href="/people">Invite someone</a></p>
-        </section>`
-      }
-      <section>
-        <h2>Then start a conversation</h2>
-        ${writeSteps(describeConversationStart(null))}
-        <p class="muted">${describeNames(you.isHost)}</p>
-      </section>`;
-  }
-  return html`<section>
-    <h2>Start a conversation</h2>
-    <p>Begin with something harmless, like picking a movie.</p>
-    ${writeSteps(describeConversationStart(friend.name))}
-    ${writeClaudeRequest(makeSessionRequest(writeFirstRequest(friend.name)), "button")}
-    <p class="muted">${describeNames(you.isHost)}</p>
-  </section>`;
-}
+/** How to start a conversation, the same for everyone. */
+const CONVERSATION_START = html`${writeSteps(CONVERSATION_START_STEPS)}
+  <p class="muted">${CONVERSATION_START_HELP}</p>`;
 
 /**
  * @param {ReturnType<import("../operations.js").Operations["readOverview"]["run"]>} overview
@@ -412,20 +383,11 @@ export function writeSetupPage(overview, { site, writeTime, ...view }) {
       "You're set up",
       html`${writeHold(overview.hold, writeTime)}
         <section>
-          <p>Everything is connected, and your background Claude has answered.</p>
-          ${CONNECTORS_LINK}
+          ${CONVERSATION_START} ${CONNECTORS_LINK}
           ${
             overview.conversations.length > 0 &&
-            html`<p><a class="button" href="/conversations">See your conversations</a></p>`
+            html`<p><a class="button quiet" href="/conversations">See your conversations</a></p>`
           }
-        </section>
-        ${overview.conversations.length === 0 && writeFirstConversation(overview)}
-        <section>
-          <h2>Hear from it on your phone</h2>
-          <p>
-            Install the Claude app, sign in with the same Claude account, and allow notifications.
-            To see what is waiting at any time, tell Claude: Check Inter-Account Agents.
-          </p>
         </section>`,
       you,
       { current: "/setup" },
@@ -561,7 +523,10 @@ export function writeConversationListPage(overview, site, writeTime) {
       }
       ${
         conversations.length === 0 && guide === null
-          ? writeFirstConversation(overview)
+          ? html`<section>
+              <h2>Start a conversation</h2>
+              ${CONVERSATION_START}
+            </section>`
           : html`<section>
               <h2>All conversations</h2>
               ${

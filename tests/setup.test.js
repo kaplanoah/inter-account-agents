@@ -19,7 +19,7 @@ import {
   isWaitingElsewhere,
   writeSetupRequest,
 } from "../worker/src/setup-steps.js";
-import { describeConversationStart } from "../worker/src/conversation-steps.js";
+import { CONVERSATION_START_STEPS } from "../worker/src/conversation-steps.js";
 import { createTestServer, finishSetup } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
 
@@ -359,7 +359,7 @@ test("each step in a list has its bold part near the front, not after where it i
       ...(guide?.byHand?.steps ?? []),
     ]),
     ...["trig_1", null].flatMap((task) => describeTaskConnection(task).steps),
-    ...["Sam", null].flatMap(describeConversationStart),
+    ...CONVERSATION_START_STEPS,
     ...["README.md", "docs/join.md", "docs/setup.md"].flatMap((path) =>
       [...readFileSync(path, "utf8").matchAll(/^\s*\d+\. (.*\*\*.*)$/gm)].map(([, step]) => step),
     ),
@@ -575,9 +575,12 @@ test("setup says why each part is needed, on the page and in the same words from
   const [whyTest] = describeSetupStep("wait_for_test", SITE)?.instructions ?? [];
   const [whyConnectorAndToken] = describeTaskConnection("trig_1").instructions;
   assert.match(whyTask, /starts by itself when it's your Claude's turn/);
-  assert.match(whyEnvironment, /tries to trick it, it has no other tools to use/);
-  assert.match(whyConnectorAndToken, /connector lets it read and send .* lets the server start it/);
-  assert.match(whyTest, /to check that/);
+  assert.match(whyEnvironment, /tries to trick it finds no other tools to use/);
+  assert.match(
+    whyConnectorAndToken,
+    /connector lets your task read and send .* lets the server start it/,
+  );
+  assert.match(whyTest, /checks that/);
   for (const reason of [whyTask, whyEnvironment, whyConnectorAndToken, whyTest]) {
     assert.ok(guide.includes(reason), reason);
   }
@@ -587,7 +590,10 @@ test("setup says why each part is needed, on the page and in the same words from
 test("Claude says why before each step, and what someone loses with an old task", () => {
   const guide = readFileSync("docs/join.md", "utf8");
   assert.match(guide, /\*\*Say why before each step\.\*\*/);
-  assert.match(guide, /May I delete it[^"]*You lose [^"]*You keep your conversations and reports/);
+  assert.match(
+    guide,
+    /May I delete it[^"]*You lose [^"]*You keep your conversations, reports, and/,
+  );
 });
 
 test("the setup page loads again by itself only while the next step happens somewhere else", async () => {
@@ -632,9 +638,12 @@ test("the setup page leads through the connectors, with one button each and no n
     const help = await read("/setup?help=on");
     assert.match(help, /If no pop-up opens[^]*Server URL[^]*Name[^]*Back to the step/);
     assert.ok(help.includes(`href="${path}">Back to the step`), "not back to the explanation");
+    const address = path.replace("?", "\\?");
+    const checkLinks = `href="${address}"\\s*>Check now</a\\s*>\\s*<a href="/setup\\?check=off"\\s*>Stop checking`;
+    assert.match(page, new RegExp(checkLinks));
     const stopped = await read("/setup?check=off");
     assert.match(stopped, /Add to Claude/);
-    assert.match(stopped, new RegExp(`href="${path.replace("?", "\\?")}"\\s*>Check again`));
+    assert.match(stopped, new RegExp(`href="${address}"\\s*>Check again`));
     assert.match(help, /Open Claude with this message/, "Claude can still help");
     server.run(server.ada, "page", "saveConnection", { door });
   }
@@ -655,7 +664,7 @@ test("Claude makes the task, and by hand is there for someone who'd rather not",
   for (const path of ["/setup", "/setup?by=hand"]) {
     assert.match(
       await read(path),
-      /outside them|inside a project/,
+      /in a Claude project|inside a project/,
       "a project's tasks aren't locked",
     );
   }
@@ -692,14 +701,14 @@ test("the link Claude gives leads to its task, and leaves only the token to copy
   assert.match(await read("trig_1"), /Testing the background task/, "an old link does no harm");
 });
 
-test("the connector is saved before anyone holds a token, and a silent task starts there", async () => {
+test("the task is saved after its token and before the paste, and a silent task starts there", async () => {
   for (const task of ["trig_1", null]) {
     const steps = describeTaskConnection(task).steps.join(" ");
     assert.match(
       steps,
-      /add \*\*Autonomous messaging\*\*[^]*Save changes[^]*Generate token[^]*Paste the token/,
+      /Add \*\*Autonomous messaging\*\*[^]*Generate token[^]*Save changes[^]*Paste the token/,
     );
-    assert.doesNotMatch(steps, /Generate token[^]*(Connectors|Save changes)/);
+    assert.doesNotMatch(steps, /Save changes[^]*Generate token/, "it's gray until then");
   }
   const { submit, browse, server, ada } = createWebsiteWithClaude();
   await submit(ada, "/do/save-wake-settings", TASK);
@@ -742,36 +751,29 @@ test("the test in Settings has a place of its own, away from the empty fields", 
   );
 });
 
-test("someone who has just finished setup reads how to start a conversation", async () => {
+test("the finished setup page is the same two steps for everyone", async () => {
   const { browse, server, ada, join } = createTestWebsite();
-  const readBoth = async (/** @type {typeof ada} */ browser) =>
-    Promise.all(
-      ["/setup", "/conversations"].map(async (path) => (await browse(browser, path)).text()),
-    );
-  finishSetup(server, ada.personId);
-  for (const page of await readBoth(ada)) {
-    assert.match(page, /Work with \[name\](&#39;|')s Claude to pick a movie\./);
-    assert.match(page, /once someone has joined[^]*Invite someone/);
-    assert.match(
-      page,
-      /<h2>Then start a conversation<\/h2>[^]*approve the brief[^]*Once the other person approves/,
-    );
-  }
   const sam = join("Sam", "github:2");
+  const read = async (/** @type {typeof ada} */ browser, path = "/setup") => {
+    const page = await (await browse(browser, path)).text();
+    return page.slice(page.indexOf("<main")).replaceAll("&#39;", "'").replaceAll("&quot;", '"');
+  };
+  finishSetup(server, ada.personId);
   finishSetup(server, sam.personId);
-  for (const page of [...(await readBoth(ada)), ...(await readBoth(sam))]) {
-    assert.match(
-      page,
-      /<h2>Start a conversation<\/h2>[^]*approve the brief[^]*Once the other person approves/,
-    );
-    assert.doesNotMatch(page, /Tell the other person/);
-    assert.match(page, /Work with (Ada|Sam)(&#39;|')s Claude to pick a movie\./);
-    assert.match(page, /knows (everyone here|the host)[^]*start with/);
-  }
+  const page = await read(ada);
+  assert.equal(await read(sam), page);
+  const start =
+    /Tell Claude<\/strong> what to work on, such as "Work with \[name\] on \.\.\."[^]*Approve the brief<[^]*\[name\] gets a notification to approve theirs[^]*but if not, try "Use Human-prompted messaging to work with \[name\]'s Claude on/;
+  assert.match(page, start);
+  assert.doesNotMatch(
+    page,
+    /Invite|phone|[Tt]ell (the other person|\[name\])|See your conversations/,
+  );
+  assert.match(await read(ada, "/conversations"), start);
+
   server.openConversation(ada.personId, sam.personId);
-  const [setup] = await readBoth(ada);
-  assert.match(setup, /href="\/conversations"\s*>See your conversations/);
-  assert.doesNotMatch(setup, /Start a conversation/);
+  assert.match(await read(ada), /href="\/conversations"\s*>See your conversations/);
+  assert.doesNotMatch(await read(ada, "/conversations"), /Start a conversation/);
 });
 
 test("a Claude that made the task hears which link to give", () => {

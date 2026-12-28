@@ -46,8 +46,7 @@ export const TEST_TASK_AGAIN = `${TEST_TASK} again`;
  */
 export const nameTestButton = (step) => (step === "test_task" ? TEST_TASK : TEST_TASK_AGAIN);
 
-const TEST_REASON =
-  "The test starts your task once, to check that the server can start it, that it can answer, and that its lock works. Nothing is sent to anyone else.";
+const TEST_REASON = "The test checks that the server can start your task, and that its lock works.";
 
 const FIRST_GUIDED_STEP = 2;
 
@@ -134,8 +133,7 @@ const TASKS_LINK = { label: "Open my scheduled tasks", href: TASKS_PAGE };
 
 const ADD_CONNECTOR_STEPS = [
   "Select **Edit** in the menu next to the task's name.",
-  `Open **Advanced settings**, then **Connectors**, and add **${BACKGROUND_CONNECTOR}**. It should be the only one.`,
-  "Select **Save changes**.",
+  `Add **${BACKGROUND_CONNECTOR}** under **Advanced settings**, then **Connectors**. It should be the only one.`,
 ];
 
 /** What the setup page's address has for a task whose id isn't known. */
@@ -149,8 +147,8 @@ const writeFireUrl = (taskId) => `https://api.anthropic.com/v1/claude_code/routi
 
 /**
  * How someone connects the task that Claude made to this server: one visit to the task's page in
- * Claude, and one paste. The connector comes first, with its own Save changes, because someone who
- * has just copied a token goes straight to paste it. The token itself takes effect at once.
+ * Claude, and one paste. Claude keeps Save changes gray on a new task until it has a token. So that
+ * comes after the token, and before the paste, because someone who has pasted it doesn't go back.
  *
  * Claude gives them a link here with the task's id. The Fire URL is made from it, so the token is all
  * they copy. An id that isn't the token's own task only makes the test fail.
@@ -162,16 +160,17 @@ export function describeTaskConnection(task) {
   return {
     title: "Connect the background task",
     instructions: [
-      `The task needs two last things, which only you can add. The ${BACKGROUND_CONNECTOR} connector lets it read and send messages. A token, which is a kind of key, lets the server start it when it's your Claude's turn. The token can start this one task and do nothing else.`,
+      "The connector lets your task read and send messages. The token lets the server start it, and does nothing else.",
     ],
     steps: [
       taskId === null
         ? "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**."
         : "Select **Open the task**. Claude opens in a new tab.",
       ...ADD_CONNECTOR_STEPS,
-      "Select **Edit** in that menu again, then **+** in the **Trigger** row, then **API**.",
+      "Select **+** in the **Trigger** row, then **API**.",
       ...(taskId === null ? ["Copy the **Fire URL** into the form on the setup page."] : []),
       "Select **Generate token**, and copy the token. Claude shows it only once. Never paste it into a chat.",
+      "Select **Save changes** in Claude. It stays gray until you've generated the token.",
       "Paste the token on the setup page, and select **Save**. That starts a test by itself.",
     ],
     link:
@@ -185,8 +184,9 @@ const NEW_TOKEN_STEPS = [
   "Select **Edit** in the menu next to its name.",
   "Select **API** in the **Trigger** row. If it isn't there, select **+** first.",
   "Copy the **Fire URL** into the form on the setup page.",
-  "Select **Regenerate**, or **Generate token** if there is none. Copy the token into the same form, never into a chat.",
-  "Select **Save** on the setup page.",
+  "Select **Regenerate**, or **Generate token** if there is none. Copy the token, and never paste it into a chat.",
+  "Select **Save changes** in Claude. If it's gray, there is nothing to save.",
+  "Paste the token into the same form, and select **Save** there.",
 ];
 
 const ENVIRONMENT_STEPS = [
@@ -313,12 +313,12 @@ const STEPS = {
     title: "Make the background task",
     ask: "Please make the task and its environment for me, with the setup script from that guide.",
     instructions: [
-      "Your background Claude is a task in your own Claude account: a Claude session that starts by itself when it's your Claude's turn.",
-      "It runs in its own environment, which is a cloud computer with a lock on it. The lock lets it only use the server, notify your phone, and open files you attach in its chat. So if someone else's message tries to trick it, it has no other tools to use. Your other Claude sessions aren't locked.",
+      "Your background Claude is a task in your Claude account that starts by itself when it's your Claude's turn.",
+      "It runs in its own environment, a locked cloud computer, so a message that tries to trick it finds no other tools to use.",
     ],
     aboutClaude: [
-      "Claude makes the task for you. Open this session, send the message, and approve what it asks. When it's done, it gives you a link back here for the last part.",
-      "If you use projects in Claude, send it outside them. A task in a project can use everything else you connected.",
+      "Claude makes both. Send it this message, approve what it asks, and open the link it gives you.",
+      "Don't send it in a Claude project, because a task there can use everything else you connected.",
     ],
     afterClaude: {
       title: "Has Claude made the task?",
@@ -352,7 +352,7 @@ const STEPS = {
     title: "Testing the background task",
     instructions: [
       TEST_REASON,
-      "Claude is starting your task. This usually takes a minute or two. The setup page shows the result by itself. After five minutes without an answer, it says what to look at.",
+      "This usually takes a minute or two. The setup page shows the result by itself.",
     ],
     here: {
       title: "Fixed something?",
@@ -396,6 +396,7 @@ const STEPS = {
       steps: [
         "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**.",
         ...ADD_CONNECTOR_STEPS,
+        "Select **Save changes**.",
         `Select **${TEST_TASK_AGAIN}** on the setup page.`,
       ],
       link: TASKS_LINK,

@@ -3,9 +3,10 @@
  * each box of that text, and copies the text when someone clicks it. It sends nothing anywhere.
  */
 
+/** Drawings from Lucide: copy and check. Its license is in ../icons/LICENSE. */
 const ICONS = {
-  copy: "M9 9h11v11H9zM5 15H4V4h11v1",
-  copied: "M5 12.5l4.5 4.5L19 7.5",
+  copy: "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2zM4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
+  copied: "M20 6 9 17l-5-5",
 };
 const COPIED_SHOWN_MS = 3000;
 
@@ -13,17 +14,11 @@ const COPIED_SHOWN_MS = 3000;
 function drawIcon(name) {
   const namespace = "http://www.w3.org/2000/svg";
   const icon = document.createElementNS(namespace, "svg");
+  icon.setAttribute("class", "icon");
   icon.setAttribute("viewBox", "0 0 24 24");
-  icon.setAttribute("width", "20");
-  icon.setAttribute("height", "20");
   icon.setAttribute("aria-hidden", "true");
   const line = document.createElementNS(namespace, "path");
   line.setAttribute("d", ICONS[name]);
-  line.setAttribute("fill", "none");
-  line.setAttribute("stroke", "currentColor");
-  line.setAttribute("stroke-width", "1.75");
-  line.setAttribute("stroke-linecap", "round");
-  line.setAttribute("stroke-linejoin", "round");
   icon.append(line);
   return icon;
 }

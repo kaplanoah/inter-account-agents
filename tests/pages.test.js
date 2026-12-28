@@ -355,13 +355,15 @@ test("a link to Claude opens a new tab and says so, so the setup page stays open
   }
 });
 
-test("the new-tab icon is sized by the text beside it, and the underline ends with the text", async () => {
+test("icons are sized by the text beside them, and a link's underline ends with its text", async () => {
   const { browse, ada } = createTestWebsite();
-  const page = await (await browse(ada, "/setup?show=connectors")).text();
-  const [link, icon] = page.match(/<a [^>]*>[^<]*(<svg\s+class="new-tab"[^>]*>)/) ?? [];
-  assert.match(link ?? "", />More details on how it works<svg/);
-  assert.doesNotMatch(icon ?? "", / (width|height)=/);
-  assert.match(page, /\.new-tab \{[^}]*width: [\d.]+em; height: [\d.]+em;/);
+  const setup = await (await browse(ada, "/setup?show=connectors")).text();
+  const front = await (await browse(null, "/")).text();
+  const icons = [setup, front].flatMap((page) => page.match(/<svg\s+class="icon"[^>]*>/g) ?? []);
+  assert.equal(icons.length, 2);
+  for (const icon of icons) assert.doesNotMatch(icon, / (width|height)=/);
+  assert.match(setup, /\.icon \{[^}]*width: [\d.]+em; height: [\d.]+em;/);
+  assert.match(setup, />More details on how it works<svg/);
 });
 
 /** How bright a color such as #0a3069 looks, as WCAG 2 defines it. */

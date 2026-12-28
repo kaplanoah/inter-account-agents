@@ -10,8 +10,8 @@ import { failWakeup, claimWakeups } from "../worker/src/core/wakeups.js";
 import { describeSetup, suggestAfterOverview } from "../worker/src/doors/next-steps.js";
 import { REPOSITORY } from "../worker/src/repository.js";
 import {
-  CONNECTORS_EXAMPLE,
   CONNECTORS_INTRODUCTION,
+  CONNECTORS_PICTURE,
   describeSetupStep,
   describeTaskConnection,
   guideSetupRequest,
@@ -457,19 +457,14 @@ test("setup explains both connectors before anyone adds one, and each names itse
   for (const words of [...instructions, limits]) {
     assert.ok(introduction.includes(words), words);
   }
-  for (const { facts } of [chat, background]) {
-    assert.deepEqual(
-      facts.map(({ label }) => label),
-      ["Starts when", "Claude can", "Claude sees"],
-    );
-    for (const { label, text } of facts) {
-      assert.ok(introduction.includes(`<strong>${label}</strong> ${text}</p>`), text);
-    }
+  for (const { name, text } of [chat, background]) {
+    assert.ok(introduction.includes(`<strong>${name}</strong> ${text}</p>`), name);
   }
-  assert.match(introduction, new RegExp(`<h2>${chat.name}</h2>[^]*<h2>${background.name}</h2>`));
+  assert.ok(introduction.indexOf(chat.text) < introduction.indexOf(background.text));
   assert.equal(introduction.match(/<svg class="picture"/g)?.length, 1);
-  for (const line of [...CONNECTORS_EXAMPLE.request, ...CONNECTORS_EXAMPLE.question]) {
-    assert.ok(introduction.replaceAll('"', "").includes(`>${line}</text>`), line);
+  const { first, second } = CONNECTORS_PICTURE;
+  for (const line of [first, second].flatMap((connector) => Object.values(connector).flat())) {
+    assert.ok(introduction.includes(`>${line}</text>`), line);
   }
   assert.doesNotMatch(introduction, /Add to Claude/, "one thing at a time");
   assert.match(introduction, new RegExp(`href="/setup\\?add=first" ?>${button}<`));
@@ -490,11 +485,8 @@ test("Claude explains the connectors in the same words as the setup page", () =>
   const [second] = describeSetupStep("connect_background", SITE)?.instructions ?? [];
   for (const words of [
     ...instructions,
-    ...[chat, background].flatMap(({ name, facts }) => [
-      `**${name}**`,
-      ...facts.map(({ label, text }) => `- **${label}** ${text}`),
-    ]),
-    `For example, tell Claude "${CONNECTORS_EXAMPLE.request.join(" ")}".`,
+    ...[chat, background].map(({ name, text }) => `**${name}** ${text}`),
+    `For example, tell Claude "${CONNECTORS_PICTURE.first.request.join(" ")}".`,
     limits,
     second,
   ]) {

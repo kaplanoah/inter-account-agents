@@ -85,24 +85,26 @@ const STYLE = `
   ul.plain li { margin: 0; padding-block: 0.9rem; border-top: 1px solid var(--rule); }
   ul.plain li:first-child { padding-top: 0; border-top: 0; }
   ul.plain li > a:first-child { font-weight: 600; }
-  .connectors { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 2rem; align-items: start; margin-block: 2rem; }
-  .connectors ol { margin: 0; padding: 0; list-style: none; counter-reset: connector; }
-  .connectors li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); column-gap: 0.85rem; margin: 0; counter-increment: connector; }
-  .connectors li + li { margin-top: 1.75rem; }
-  .connectors li::before { content: counter(connector); height: 2rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 1.125rem; font-weight: 600; line-height: 2rem; text-align: center; }
-  .connectors h2 { margin: 0 0 0.35rem; padding-top: 0.15rem; font-size: 1.0625rem; }
-  .connectors p { grid-column: 2; margin: 0; }
-  .connectors p + p { margin-top: 0.5rem; }
-  .connectors strong { font-weight: 600; }
-  .picture { display: block; width: 100%; max-width: 17rem; margin-inline: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .picture text { fill: currentColor; stroke: none; font-size: 13.5px; font-weight: 500; }
-  .picture .name { font-size: 15px; font-weight: 600; }
-  .picture .number { fill: var(--on-accent); font-size: 17px; font-weight: 600; text-anchor: middle; }
-  .picture .words { fill: var(--tint); stroke: none; }
+  .picture { display: block; width: 100%; max-width: 33.75rem; margin: 2.5rem auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .picture text { fill: currentColor; stroke: none; font-size: 15px; }
+  .picture .strong { font-weight: 600; }
+  .picture .middle { text-anchor: middle; }
+  .key { display: grid; grid-template-columns: auto 1fr; gap: 0.9rem 0.75rem; margin: 1.75rem 0; }
+  .key p { margin: 0; }
+  .key span { width: 1.5rem; height: 1.5rem; margin-top: 0.05rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 0.9375rem; font-weight: 700; line-height: 1.5rem; text-align: center; }
+  .picture .number { fill: var(--on-accent); font-weight: 700; text-anchor: middle; }
   .picture .solid { fill: currentColor; }
-  .picture .filled { fill: currentColor; stroke: var(--background); }
+  .picture .tint { fill: var(--tint); stroke: none; }
   .picture .outlined { fill: var(--background); }
+  .picture .box { fill: var(--background); stroke: var(--rule); stroke-width: 1.5; }
+  .picture .filled { fill: currentColor; stroke: var(--background); stroke-width: 1.5; }
   .picture .filled + .lines { stroke: var(--background); }
+  .picture .shaft { stroke-width: 4; stroke-linecap: butt; }
+  .picture .bar { stroke: var(--border); stroke-width: 3; }
+  .picture .end { text-anchor: end; }
+  .picture .yours rect { fill: var(--tint); stroke: none; }
+  .picture .dark rect { fill: currentColor; }
+  .picture .dark text { fill: var(--on-accent); }
   .lead { color: var(--muted); font-size: 1.125rem; line-height: 1.5; }
   .muted { color: var(--muted); font-size: 0.9375rem; }
   .words { margin: 0.2rem 0 0.9rem; white-space: pre-wrap; }
@@ -171,7 +173,7 @@ const STYLE = `
   .front h2 + h3 { margin-top: 1.5rem; }
   .front section:first-of-type { margin-top: clamp(2rem, 7vw, 3.5rem); }
   @media (max-width: 34rem) {
-    .connectors { grid-template-columns: minmax(0, 1fr); }
+    .picture { width: calc(100% + 2rem); margin-inline: -1rem; }
     nav div { order: 1; flex-basis: 100%; }
     dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
     dd { margin-bottom: 0.85rem; }

@@ -225,18 +225,14 @@ const writeConnectorsIntroduction = (nextPath) => {
   const { instructions, chat, background, limits, button } = CONNECTORS_INTRODUCTION;
   return html`<section>
     ${writeParagraphs(instructions)}
-    <div class="connectors">
-      ${CONNECTOR_PICTURE}
-      <ol>
-        ${[chat, background].map(
-          ({ name, facts }) =>
-            html`<li>
-              <h2>${name}</h2>
-              ${facts.map(({ label, text }) => html`<p><strong>${label}</strong> ${text}</p>`)}
-            </li>`,
-        )}
-      </ol>
+    <div class="key">
+      ${[chat, background].map(
+        ({ name, text }, index) =>
+          html`<span>${index + 1}</span>
+            <p><strong>${name}</strong> ${text}</p>`,
+      )}
     </div>
+    ${CONNECTOR_PICTURE}
     <p>${limits}</p>
     <p><a class="button" href="${nextPath}">${button}</a></p>
   </section>`;

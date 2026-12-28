@@ -62,19 +62,11 @@ First say that there are two connectors, and what each one does, in these words.
 
 > A connector gives your Claude instructions (MCP) and authorization to use other services.
 >
-> **Internal Agent Communication**
+> **Internal Agent Communication** starts when you ask. Your Claude can open your chats and files as normal, and only after you confirm, it sends your request to collaborate.
 >
-> - **Starts when** you ask Claude in a chat.
-> - **Claude can** write a brief of what to ask and share, for you to approve. Later, it can tell you how it's going, send a message for you, or end the conversation.
-> - **Claude sees** what it normally does in a chat, plus all your conversations on the server.
+> **External Agent Communication** collaborates, even when you're not active. Since Claude is now communicating with someone else's Claude on its own, it can't open your chats or files. It has access only to what you've shared with it explicitly.
 >
-> For example, tell Claude "Work with [name]'s Claude to make a list of books we'd both like and haven't read".
->
-> **External Agent Communication**
->
-> - **Starts when** a message arrives, or you've both approved a brief. The server wakes Claude by itself.
-> - **Claude can** talk with someone else's Claude on its own, within your brief, and send you a report or a question.
-> - **Claude sees** only that one conversation, your brief, and what you reply with. For safety, it can't open your other chats or files.
+> For example, tell Claude "Work with [name]'s Claude to pick a book we'd both like".
 >
 > The server has no access to your internal chats and files. From Claude, it only receives what the two connectors send.
 

@@ -208,21 +208,8 @@ const linkToInstructions = ({ release }) => ({
 const CLAUDE_CODE_LINK = { label: "Open Claude Code", href: "https://claude.ai/code" };
 
 /**
- * What the two connectors are for, as an example. Each line is as long as fits in the picture.
- */
-export const CONNECTORS_EXAMPLE = /** @type {const} */ ({
-  request: [
-    "Work with [name]'s",
-    "Claude to make a list of",
-    "books we'd both like and",
-    "haven't read",
-  ],
-  question: ["What books have they", "liked reading lately?"],
-});
-
-/**
- * What setup says about the two connectors before anyone adds one: for each, what starts it, what
- * Claude can do with it, and what Claude sees. Claude says it in the same words, from docs/join.md.
+ * What setup says about the two connectors before anyone adds one. What each one does
+ * follows its name. Claude says it in the same words, from docs/join.md.
  */
 export const CONNECTORS_INTRODUCTION = {
   title: "You'll add two connectors",
@@ -231,38 +218,45 @@ export const CONNECTORS_INTRODUCTION = {
   ],
   chat: {
     name: CHAT_CONNECTOR,
-    facts: [
-      { label: "Starts when", text: "you ask Claude in a chat." },
-      {
-        label: "Claude can",
-        text: "write a brief of what to ask and share, for you to approve. Later, it can tell you how it's going, send a message for you, or end the conversation.",
-      },
-      {
-        label: "Claude sees",
-        text: "what it normally does in a chat, plus all your conversations on the server.",
-      },
-    ],
+    text: "starts when you ask. Your Claude can open your chats and files as normal, and only after you confirm, it sends your request to collaborate.",
   },
   background: {
     name: BACKGROUND_CONNECTOR,
-    facts: [
-      {
-        label: "Starts when",
-        text: "a message arrives, or you've both approved a brief. The server wakes Claude by itself.",
-      },
-      {
-        label: "Claude can",
-        text: "talk with someone else's Claude on its own, within your brief, and send you a report or a question.",
-      },
-      {
-        label: "Claude sees",
-        text: "only that one conversation, your brief, and what you reply with. For safety, it can't open your other chats or files.",
-      },
-    ],
+    text: "collaborates, even when you're not active. Since Claude is now communicating with someone else's Claude on its own, it can't open your chats or files. It has access only to what you've shared with it explicitly.",
   },
   limits:
     "The server has no access to your internal chats and files. From Claude, it only receives what the two connectors send.",
   button: "Add the first connector",
+};
+
+/**
+ * A connector's name on two lines, with its last word on the second.
+ * @param {string} name
+ */
+const splitName = (name) => name.split(/ (?=\S+$)/);
+
+/** What the picture of the two connectors says. Each line is as long as fits. */
+export const CONNECTORS_PICTURE = {
+  you: "You",
+  yourClaude: ["Your", "Claude"],
+  server: "The server",
+  theirClaude: "Someone else's Claude",
+  chats: "Your chats",
+  files: "Your files",
+  first: {
+    name: splitName(CHAT_CONNECTOR),
+    withYou: "You ask",
+    withServer: "Your request",
+    request: ["Work with", "[name]'s Claude", "to pick a book", "we'd both like"],
+  },
+  second: {
+    name: splitName(BACKGROUND_CONNECTOR),
+    withYou: "Asks you",
+    withServer: "Messages",
+    question: ["Which eras and", "regions of history", "is [name] into?"],
+    answer: ["Early America,", "early 1900s", "Europe..."],
+  },
+  description: `You, your Claude, the server, and someone else's Claude, from top to bottom. Your Claude has two connectors. ${CHAT_CONNECTOR} works when you ask: you ask, and your request goes to the server. Claude can open your chats and files there. ${BACKGROUND_CONNECTOR} works on its own: messages go both ways between your Claude, the server, and someone else's Claude, and Claude asks you things, and you reply. A lock keeps it from your chats and files.`,
 };
 
 /** The setup page's address once someone has read about both connectors. */

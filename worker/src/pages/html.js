@@ -85,13 +85,15 @@ const STYLE = `
   ul.plain li { margin: 0; padding-block: 0.9rem; border-top: 1px solid var(--rule); }
   ul.plain li:first-child { padding-top: 0; border-top: 0; }
   ul.plain li > a:first-child { font-weight: 600; }
-  .connectors { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 2rem; align-items: center; margin-block: 2rem; }
+  .connectors { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 2rem; align-items: start; margin-block: 2rem; }
   .connectors ol { margin: 0; padding: 0; list-style: none; counter-reset: connector; }
   .connectors li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); column-gap: 0.85rem; margin: 0; counter-increment: connector; }
   .connectors li + li { margin-top: 1.75rem; }
   .connectors li::before { content: counter(connector); height: 2rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 1.125rem; font-weight: 600; line-height: 2rem; text-align: center; }
   .connectors h2 { margin: 0 0 0.35rem; padding-top: 0.15rem; font-size: 1.0625rem; }
   .connectors p { grid-column: 2; margin: 0; }
+  .connectors p + p { margin-top: 0.5rem; }
+  .connectors strong { font-weight: 600; }
   .picture { display: block; width: 100%; max-width: 17rem; margin-inline: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .picture text { fill: currentColor; stroke: none; font-size: 13.5px; font-weight: 500; }
   .picture .name { font-size: 15px; font-weight: 600; }

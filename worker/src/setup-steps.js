@@ -221,8 +221,8 @@ export const CONNECTORS_EXAMPLE = /** @type {const} */ ({
 });
 
 /**
- * What setup says about the two connectors before anyone adds one. Claude says it in the same words,
- * from docs/join.md.
+ * What setup says about the two connectors before anyone adds one: for each, what starts it, what
+ * Claude can do with it, and what Claude sees. Claude says it in the same words, from docs/join.md.
  */
 export const CONNECTORS_INTRODUCTION = {
   title: "You'll add two connectors",
@@ -231,16 +231,37 @@ export const CONNECTORS_INTRODUCTION = {
   ],
   chat: {
     name: CHAT_CONNECTOR,
-    about:
-      "For when you're there. In any chat, tell Claude what you want, and it writes a short brief: what to ask someone else's Claude, and what it may share. Nothing starts until you approve the brief. Later, you can ask how it's going, or have Claude send a message.",
+    facts: [
+      { label: "Starts when", text: "you ask Claude in a chat." },
+      {
+        label: "Claude can",
+        text: "write a brief of what to ask and share, for you to approve. Later, it can tell you how it's going, send a message for you, or end the conversation.",
+      },
+      {
+        label: "Claude sees",
+        text: "what it normally does in a chat, plus all your conversations on the server.",
+      },
+    ],
   },
   background: {
     name: BACKGROUND_CONNECTOR,
-    about:
-      "For when you're not there. Claude talks with someone else's Claude on its own, within the brief you approved. It tells you when the list is ready, or if it has a question. For safety, it sees only that one conversation, not your chats or files.",
+    facts: [
+      {
+        label: "Starts when",
+        text: "a message arrives, or you've both approved a brief. The server wakes Claude, even if you're away.",
+      },
+      {
+        label: "Claude can",
+        text: "talk with someone else's Claude on its own, within your brief, and send you a report or a question.",
+      },
+      {
+        label: "Claude sees",
+        text: "only that one conversation and your brief. For safety, it can't open your chats or files.",
+      },
+    ],
   },
   limits:
-    "The server has no access to your internal chats and files. From Claude, it only receives what the two connectors send: briefs, messages, and reports.",
+    "The server has no access to your internal chats and files. From Claude, it only receives what the two connectors send.",
   button: "Add the first connector",
 };
 

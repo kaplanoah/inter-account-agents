@@ -454,8 +454,17 @@ test("setup explains both connectors before anyone adds one, and each names itse
   const introduction = await read();
   assert.ok(introduction.includes(`<h1>${title}</h1>`));
   assert.match(introduction, /Setup, step 2 of 5/);
-  for (const words of [...instructions, chat.about, background.about, limits]) {
+  for (const words of [...instructions, limits]) {
     assert.ok(introduction.includes(words), words);
+  }
+  for (const { facts } of [chat, background]) {
+    assert.deepEqual(
+      facts.map(({ label }) => label),
+      ["Starts when", "Claude can", "Claude sees"],
+    );
+    for (const { label, text } of facts) {
+      assert.ok(introduction.includes(`<strong>${label}</strong> ${text}</p>`), text);
+    }
   }
   assert.match(introduction, new RegExp(`<h2>${chat.name}</h2>[^]*<h2>${background.name}</h2>`));
   assert.equal(introduction.match(/<svg class="picture"/g)?.length, 1);
@@ -481,8 +490,10 @@ test("Claude explains the connectors in the same words as the setup page", () =>
   const [second] = describeSetupStep("connect_background", SITE)?.instructions ?? [];
   for (const words of [
     ...instructions,
-    `**${chat.name}:** ${chat.about}`,
-    `**${background.name}:** ${background.about}`,
+    ...[chat, background].flatMap(({ name, facts }) => [
+      `**${name}**`,
+      ...facts.map(({ label, text }) => `- **${label}** ${text}`),
+    ]),
     `For example, tell Claude "${CONNECTORS_EXAMPLE.request.join(" ")}".`,
     limits,
     second,

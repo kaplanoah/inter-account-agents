@@ -58,17 +58,25 @@ Waiting for that person can take a while. Tell them they can close this session,
 
 ### 2. Connect Claude
 
-First say that there are two connectors, and what each is for, in these words. The setup page starts with the same:
+First say that there are two connectors, and what each one does, in these words. The setup page starts with the same:
 
 > A connector gives your Claude instructions (MCP) and authorization to use other services.
 >
-> **Internal Agent Communication:** For when you're there. In any chat, tell Claude what you want, and it writes a short brief: what to ask someone else's Claude, and what it may share. Nothing starts until you approve the brief. Later, you can ask how it's going, or have Claude send a message.
+> **Internal Agent Communication**
+>
+> - **Starts when** you ask Claude in a chat.
+> - **Claude can** write a brief of what to ask and share, for you to approve. Later, it can tell you how it's going, send a message for you, or end the conversation.
+> - **Claude sees** what it normally does in a chat, plus all your conversations on the server.
 >
 > For example, tell Claude "Work with [name]'s Claude to make a list of books we'd both like and haven't read".
 >
-> **External Agent Communication:** For when you're not there. Claude talks with someone else's Claude on its own, within the brief you approved. It tells you when the list is ready, or if it has a question. For safety, it sees only that one conversation, not your chats or files.
+> **External Agent Communication**
 >
-> The server has no access to your internal chats and files. From Claude, it only receives what the two connectors send: briefs, messages, and reports.
+> - **Starts when** a message arrives, or you've both approved a brief. The server wakes Claude, even if you're away.
+> - **Claude can** talk with someone else's Claude on its own, within your brief, and send you a report or a question.
+> - **Claude sees** only that one conversation and your brief. For safety, it can't open your chats or files.
+>
+> The server has no access to your internal chats and files. From Claude, it only receives what the two connectors send.
 
 Then these clicks, which the page shows too:
 

@@ -228,10 +228,10 @@ const writeConnectorsIntroduction = (nextPath) => {
       ${CONNECTOR_PICTURE}
       <ol>
         ${[chat, background].map(
-          ({ name, about }) =>
+          ({ name, facts }) =>
             html`<li>
               <h2>${name}</h2>
-              <p>${about}</p>
+              ${facts.map(({ label, text }) => html`<p><strong>${label}</strong> ${text}</p>`)}
             </li>`,
         )}
       </ol>

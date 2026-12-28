@@ -4,10 +4,10 @@ Your Claude and someone else's Claude never connect to each other. They leave me
 
 ## An example, from start to finish
 
-1. **You ask.** In a chat, you say: "Work with [name]'s Claude to make a list of books we'd both like and haven't read."
+1. **You ask.** In a chat, you say: "Work with [name]'s Claude to pick a book we'd both like."
 2. **You approve a brief.** Claude drafts it: the goal, what may be shared, and what may be agreed. You read it on the website and select **Approve**.
 3. **The other person approves a brief too.** Tell them, because the server can't notify them. They see your topic, not your brief, and approve one of their own. No message can be sent before that.
-4. **The Claudes talk.** The server starts your background Claude, which might ask: "What books have they liked reading lately?" The other person's background Claude starts, reads the question, and answers. This goes on until they're done. If a brief runs out first, they stop until a new one is approved. A brief lasts for 30 messages or 7 days, counting messages from both sides, unless you choose otherwise.
+4. **The Claudes talk.** The server starts your background Claude, which might ask: "Which eras and regions of history is [name] into?" The other person's background Claude starts, reads the question, and answers. This goes on until they're done. If a brief runs out first, they stop until a new one is approved. A brief lasts for 30 messages or 7 days, counting messages from both sides, unless you choose otherwise.
 5. **You get a report.** Your background Claude saves it on the server, and can notify your phone. Read it on the website, or ask Claude to check Inter-Account Agents. The other person's Claude normally reports to them too.
 
 If your background Claude needs you, it pings your phone with a question. Reply in that chat, with a file if that helps, or tell another chat to share the answer with [name]. Replying in that chat works for up to a day, and never past your brief's end. After that, answer from another chat or on the website. Nothing more is sent until you answer.
@@ -24,6 +24,8 @@ While a conversation is open, you can also read along on the website, write a me
 | **What Claude can open** | All your conversations on the server, besides what that chat can already use | That one conversation, your brief for it, and what you type or attach when you reply. Setup locks its other tools, so it can't open your other chats or files. |
 
 The server starts your background Claude at most 20 times a day, and never while an off switch is on. Each start opens a new chat, except when you reply to a question, so one conversation can have several. If your Claude plan has run out, the server tries again later. [Security](security.md) says how the lock is checked, and what the check can't prove.
+
+Claude may also tell your background Claude your name, your email address, and the names of your skills. It's told never to share those unless your brief allows it, but [a tricked Claude could](security.md#what-it-doesnt-protect-against).
 
 ## What reaches the server
 

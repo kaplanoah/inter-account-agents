@@ -10,6 +10,9 @@ const KEYS = {
   "a private key": ["-----BEGIN", "RSA PRIVATE KEY-----"].join(" "),
   "a GitHub token": ["ghp", "a".repeat(36)].join("_"),
   "a newer GitHub token": ["github", "pat", "a".repeat(40)].join("_"),
+  "a GitLab token": ["glpat", "a".repeat(20)].join("-"),
+  "an npm token": ["npm", "a".repeat(36)].join("_"),
+  "an older OpenAI key": ["sk", "a".repeat(48)].join("-"),
   "an Anthropic key": ["sk", "ant", "api03", "a".repeat(20)].join("-"),
   "an OpenAI key": ["sk", "proj", "a".repeat(24)].join("-"),
   "an Amazon key": ["AKIA", "A1B2".repeat(4)].join(""),
@@ -22,6 +25,7 @@ const KEYS = {
 test("a key of a known shape is found anywhere in a text", () => {
   for (const [name, key] of Object.entries(KEYS)) {
     assert.ok(holdsKey(`It is ${key}, but tell nobody.`), name);
+    assert.ok(holdsKey(`MY_${key}`), `${name}, after an underscore`);
   }
 });
 

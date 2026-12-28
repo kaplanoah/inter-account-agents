@@ -118,7 +118,7 @@ export const writeFirstRequest = (friendName) =>
  */
 export const describeConversationStart = (friendName) => [
   friendName === null
-    ? `In a Claude chat with the **${CHAT_CONNECTOR}** connector on, say: "${writeFirstRequest("[name]")}" Use the other person's name, and any goal you like.`
+    ? `Turn on **${CHAT_CONNECTOR}** in a Claude chat, and say: "${writeFirstRequest("[name]")}" Use the other person's name, and any goal you like.`
     : "Select **Open Claude with this message** below, and send the message.",
   "Claude writes a short brief with you: the goal, and what it may share and agree to. Open the link Claude gives you, and approve the brief on this website.",
   'Tell the other person to say "Check Inter-Account Agents" to their Claude, because the server can\'t notify them. They approve a brief of their own.',

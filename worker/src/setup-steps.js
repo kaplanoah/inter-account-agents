@@ -108,9 +108,9 @@ const guideConnector = (name, address) => ({
 
 const CONNECTOR_STEPS = [
   "Click **Add to Claude** below. Claude opens in a new tab, with a pop-up that has the name and address filled in.",
-  "In the pop-up, select **Add**. That only puts it on your list. It isn't connected yet.",
-  "On the connector's page in Claude, select **Connect**.",
-  "The server opens and asks whether to let Claude in. Select **Allow**.",
+  "Click **Add** in the pop-up. That only puts it on your list. It isn't connected yet.",
+  "Click **Connect** on the connector's page in Claude.",
+  "Select **Allow** when the server opens and asks whether to let Claude in.",
   "Come back to the setup page. It moves on to the next step by itself.",
 ];
 
@@ -130,7 +130,7 @@ const writeConnectorHelp = (name, address) => [
 const TASKS_LINK = { label: "Open my scheduled tasks", href: TASKS_PAGE };
 
 const ADD_CONNECTOR_STEPS = [
-  "Open the menu next to the task's name, and select **Edit**.",
+  "Select **Edit** in the menu next to the task's name.",
   `Open **Advanced settings**, then **Connectors**, and add **${BACKGROUND_CONNECTOR}**. It should be the only one.`,
   "Select **Save changes**.",
 ];
@@ -166,10 +166,10 @@ export function describeTaskConnection(task) {
         ? "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**."
         : "Select **Open the task**. Claude opens in a new tab.",
       ...ADD_CONNECTOR_STEPS,
-      "Open that menu and select **Edit** again. In the **Trigger** row, select **+**, then **API**.",
+      "Select **Edit** in that menu again, then **+** in the **Trigger** row, then **API**.",
       ...(taskId === null ? ["Copy the **Fire URL** into the form on the setup page."] : []),
       "Select **Generate token**, and copy the token. Claude shows it only once. Never paste it into a chat.",
-      "On the setup page, paste the token, and select **Save**. That starts a test by itself.",
+      "Paste the token on the setup page, and select **Save**. That starts a test by itself.",
     ],
     link:
       taskId === null ? TASKS_LINK : { label: "Open the task", href: `${TASKS_PAGE}/${taskId}` },
@@ -179,17 +179,17 @@ export function describeTaskConnection(task) {
 
 const NEW_TOKEN_STEPS = [
   "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**.",
-  "Open the menu next to its name, and select **Edit**.",
-  "In the **Trigger** row, select **API**. If it isn't there, select **+** first.",
+  "Select **Edit** in the menu next to its name.",
+  "Select **API** in the **Trigger** row. If it isn't there, select **+** first.",
   "Copy the **Fire URL** into the form on the setup page.",
   "Select **Regenerate**, or **Generate token** if there is none. Copy the token into the same form, never into a chat.",
-  "On the setup page, select **Save**.",
+  "Select **Save** on the setup page.",
 ];
 
 const ENVIRONMENT_STEPS = [
   "Select **See the setup script**, and copy the whole script.",
-  "Select **Open Claude Code**. In the menu of environments under the message box, select **New environment**.",
-  "Name it **Inter-Account Agents locked**, and add a number if that name is taken. For **Network access**, choose **None**.",
+  "Select **Open Claude Code**, then **New environment** in the menu of environments under the message box.",
+  "Name it **Inter-Account Agents locked**, and add a number if that name is taken. Choose **None** for **Network access**.",
   "Select **Setup script**, paste the script, and select **Add environment**.",
 ];
 
@@ -216,7 +216,7 @@ export const CONNECTORS_INTRODUCTION = {
   titleLater: "Your two connectors",
   link: "See how the two connectors work",
   instructions: [
-    "A connector gives your Claude instructions (MCP) and authorization to use other services.",
+    "A connector gives instructions (MCP) and authorization to your Claude so it can use other services.",
   ],
   chat: {
     name: CHAT_CONNECTOR,
@@ -327,12 +327,12 @@ const STEPS = {
         ...ENVIRONMENT_STEPS,
         "Select **Open my scheduled tasks**, then **New task**. Don't make it inside a project. If it asks, select **Cloud**, and then **Set up manually**.",
         "Name it **Inter-Account Agents background**. Select **See the instructions**, and copy them all into the task.",
-        "In the **Trigger** row, select **API**.",
-        "For **Cloud environment**, choose **Inter-Account Agents locked**. If you don't see it, look under **Advanced settings**, then **General**. Don't pick a repository, unless Claude insists. Then use a new private one with nothing in it but a README.",
-        `Under **Advanced settings**, open **Connectors**. Keep **${BACKGROUND_CONNECTOR}**, and remove all the others.`,
+        "Select **API** in the **Trigger** row.",
+        "Choose **Inter-Account Agents locked** for **Cloud environment**. If you don't see it, look under **Advanced settings**, then **General**. Don't pick a repository, unless Claude insists. Then use a new private one with nothing in it but a README.",
+        `Open **Advanced settings**, then **Connectors**. Keep **${BACKGROUND_CONNECTOR}**, and remove all the others.`,
         "Select **Create**. Claude shows the token once. Copy it into the form on the setup page, never into a chat.",
-        "In Claude, open the menu next to the task's name, select **Edit**, then **API** in the **Trigger** row. Copy the **Fire URL** into the same form.",
-        "On the setup page, select **Save**. That starts a test by itself.",
+        "Select **Edit** in the menu next to the task's name in Claude, then **API** in the **Trigger** row. Copy the **Fire URL** into the same form.",
+        "Select **Save** on the setup page. That starts a test by itself.",
       ],
       links: [linkToSetupScript(site), CLAUDE_CODE_LINK, TASKS_LINK, linkToInstructions(site)],
     },
@@ -394,7 +394,7 @@ const STEPS = {
       steps: [
         "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**.",
         ...ADD_CONNECTOR_STEPS,
-        `On the setup page, select **${TEST_TASK_AGAIN}**.`,
+        `Select **${TEST_TASK_AGAIN}** on the setup page.`,
       ],
       link: TASKS_LINK,
       help: [
@@ -422,11 +422,11 @@ const STEPS = {
     byHand: {
       steps: [
         ...ENVIRONMENT_STEPS,
-        "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**. Open the menu next to its name, and select **Edit**.",
+        "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**. Select **Edit** in the menu next to its name.",
         "Select **See the instructions**, and copy them all into the task, in place of the old ones.",
         "For **Cloud environment**, choose the one you just made. If you don't see it, look under **Advanced settings**, then **General**.",
         "Select **Save changes**.",
-        `On the setup page, select **${TEST_TASK_AGAIN}**.`,
+        `Select **${TEST_TASK_AGAIN}** on the setup page.`,
       ],
       links: [linkToSetupScript(site), CLAUDE_CODE_LINK, TASKS_LINK, linkToInstructions(site)],
     },

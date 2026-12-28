@@ -54,16 +54,7 @@ function listPersonsPart({ clicks, byHand, afterClaude }, origin, stepPage) {
  * @param {string} origin
  */
 export function suggestAfterOverview(overview, origin) {
-  const {
-    you,
-    isServerPaused,
-    setupStep,
-    openActions,
-    proposedBriefs,
-    conversations,
-    people,
-    joinRequests,
-  } = overview;
+  const { you, isServerPaused, setupStep } = overview;
   if (setupStep !== "done") {
     return "Setup isn't finished. Help your account owner with the step under `setup` now, one line at a time, as its `guide` says. Then check again.";
   }
@@ -73,6 +64,19 @@ export function suggestAfterOverview(overview, origin) {
   if (isServerPaused) {
     return "The host has switched everything off for now. Tell your account owner, and check again later.";
   }
+  return `${START_WHAT_WAS_ASKED} Otherwise: ${suggestWaiting(overview, origin)}`;
+}
+
+/** What waits must not push aside what the person just asked for. */
+const START_WHAT_WAS_ASKED =
+  "If your account owner, in their own message in this chat, just asked you to start something with someone, or to ask them something, do only that now. If that person is under `friends`, draft it with propose_brief. If not, ask one short question: what is their GitHub username, or did your account owner mean someone elsewhere?";
+
+/**
+ * @param {Overview} overview
+ * @param {string} origin
+ */
+function suggestWaiting(overview, origin) {
+  const { you, openActions, proposedBriefs, conversations, people, joinRequests } = overview;
   const waiting = conversations.find((conversation) => conversation.state === "question");
   if (waiting !== undefined) {
     return "Your background Claude has a question, under `open_question`. If your account owner came to answer it, help them do that. Otherwise tell them who it's about and what it asks. If there are several, name each.";

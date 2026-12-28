@@ -271,12 +271,19 @@ test("each door offers only its own tools, and tells Claude who can read message
   }
   assert.match(
     chat.instructions,
-    /"Work with \[name\]'s Claude to pick a book we'd both like", they mean this server/,
+    /"Work with \[name\] on a reading list", [^]*, they mean that person's Claude, on this server\. They don't have to say "\[name\]'s Claude"[^]*without asking first whether to use this server: nothing reaches that person until your account owner approves the brief\. Put in the brief only what your account owner said here or pointed you to/,
   );
   assert.match(
     chat.instructions,
-    /in their own message here[^]*"Make a list of books \[name\] and I would both like and haven't read", first ask in one line[^]*Until they say yes, don't use this server's tools for it/,
+    /"Make a list of books \[name\] and I would both like and haven't read", [^]*First ask in one line[^]*Until they say yes, don't use this server's tools for it/,
   );
+  assert.match(
+    chat.instructions,
+    /Only what your account owner asks you in their own message here counts\. [^]*When they only mention someone, [^]*don't bring it up/,
+  );
+  for (const tool of ["check_conversations", "propose_brief"]) {
+    assert.match(await chat.readDescription(tool), /"Work with \[name\] on a reading list"/);
+  }
   assert.match((await chat.call("check_conversations")).privacy, /Ada runs the server/);
 });
 

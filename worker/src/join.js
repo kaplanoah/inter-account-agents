@@ -123,5 +123,6 @@ function answerJoinSignedIn(request, person, token) {
 export async function answerJoinLinkProblem(request, env, state) {
   const hostName = state === "gone" ? null : await openStore(env).readHostName();
   const page = writeJoinLinkProblemPage(hostName);
-  return answerHtml(request, page, { status: state === "gone" ? 404 : 503 });
+  const status = state === "gone" ? 404 : 503;
+  return answerHtml(request, page, { status, isAddressSecret: true });
 }

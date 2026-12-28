@@ -254,6 +254,16 @@ test("a link's token is nowhere on its page, so no link, script, or picture of i
   assert.doesNotMatch(page, /<form/, "no-referrer would stop a form from working");
 });
 
+test("a link that can't be used now keeps its token from other pages too", async () => {
+  const { server, browse } = createTestWebsite();
+  const path = `/join?link=${makeLink(server)}`;
+  server.run(server.ada, "page", "setServerPaused", { isPaused: true });
+  const response = await browse(null, path);
+  assert.equal(response.status, 503, "the link works again once the server is on");
+  assert.equal(response.headers.get("Referrer-Policy"), "no-referrer");
+  assert.doesNotMatch(await response.text(), /<form/, "no-referrer would stop a form from working");
+});
+
 test("an invitation survives looking around, and canceling at GitHub", async () => {
   const { server, visit, signIn, cookies } = createVisitor({ id: 2, login: "sam" });
   const token = makeLink(server);

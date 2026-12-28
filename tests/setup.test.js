@@ -569,6 +569,27 @@ test("Claude explains the connectors in the same words as the setup page", () =>
   assert.ok(guide.includes(`select **${button}**`));
 });
 
+test("setup says why each part is needed, on the page and in the same words from Claude", () => {
+  const guide = readFileSync("docs/join.md", "utf8");
+  const [whyTask, whyEnvironment] = describeSetupStep("save_task", SITE)?.instructions ?? [];
+  const [whyTest] = describeSetupStep("wait_for_test", SITE)?.instructions ?? [];
+  const [whyConnectorAndToken] = describeTaskConnection("trig_1").instructions;
+  assert.match(whyTask, /starts by itself when it's your Claude's turn/);
+  assert.match(whyEnvironment, /tries to trick it, it has no other tools to use/);
+  assert.match(whyConnectorAndToken, /connector lets it read and send .* lets the server start it/);
+  assert.match(whyTest, /to check that/);
+  for (const reason of [whyTask, whyEnvironment, whyConnectorAndToken, whyTest]) {
+    assert.ok(guide.includes(reason), reason);
+  }
+  assert.equal(describeSetupStep("test_task", SITE)?.instructions[0], whyTest);
+});
+
+test("Claude says why before each step, and what someone loses with an old task", () => {
+  const guide = readFileSync("docs/join.md", "utf8");
+  assert.match(guide, /\*\*Say why before each step\.\*\*/);
+  assert.match(guide, /May I delete it[^"]*You lose [^"]*You keep your conversations and reports/);
+});
+
 test("the setup page loads again by itself only while the next step happens somewhere else", async () => {
   const { server, browse, ada } = createTestWebsite();
   const readRefresh = async (path = "/setup") => (await browse(ada, path)).headers.get("Refresh");

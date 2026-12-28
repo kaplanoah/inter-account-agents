@@ -692,14 +692,14 @@ test("the link Claude gives leads to its task, and leaves only the token to copy
   assert.match(await read("trig_1"), /Testing the background task/, "an old link does no harm");
 });
 
-test("the connector is saved before anyone holds a token, and a silent task starts there", async () => {
+test("the task is saved after its token and before the paste, and a silent task starts there", async () => {
   for (const task of ["trig_1", null]) {
     const steps = describeTaskConnection(task).steps.join(" ");
     assert.match(
       steps,
-      /add \*\*Autonomous messaging\*\*[^]*Save changes[^]*Generate token[^]*Paste the token/,
+      /Add \*\*Autonomous messaging\*\*[^]*Generate token[^]*Save changes[^]*Paste the token/,
     );
-    assert.doesNotMatch(steps, /Generate token[^]*(Connectors|Save changes)/);
+    assert.doesNotMatch(steps, /Save changes[^]*Generate token/, "it's gray until then");
   }
   const { submit, browse, server, ada } = createWebsiteWithClaude();
   await submit(ada, "/do/save-wake-settings", TASK);

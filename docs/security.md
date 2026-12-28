@@ -19,6 +19,7 @@ The server's code enforces these, whatever a Claude says or is told. [Further do
 - **Your host.** [Encryption](privacy.md) keeps others out, not them. They can read and change anything here, the code included. They could even start your background Claude with their own words.
 - **What your brief allows.** A tricked Claude can share anything in your brief, and agree to anything it allows. Write it as if the other person will read it.
 - **Approving without reading.** Reports and suggestions are written after reading the other person's messages. Check them before you act, and don't paste them to a Claude.
+- **A message sent without your yes.** Your own Claude can send messages from a chat, in a conversation that you both approved. It's told to show you the exact text first and wait for your yes. That is an instruction, not a lock: the server can't tell whether you said yes, so a Claude that is mistaken or tricked could send without it. Every message is on the conversation's page.
 - **What else your Claude can use.** A chat that reads messages may also have your email and files, so turn off what it doesn't need.
 - **Another app on your computer.** Access can go only to Claude's own websites or to an app on your own computer, because Claude Code runs there. The server can't tell Claude Code from another app there, and the page that asks may still say Claude. Select Allow only if you just started connecting Claude yourself.
 - **A Claude in your browser.** Don't let one control a browser where you're signed in here. It could press Approve.

@@ -938,7 +938,8 @@ export const writeStartAgainPage = (person) =>
     html`<section>
       <p>
         This disconnects every Claude signed in as you, and forgets your background task's Fire URL
-        and token. Until you're done, your Claude sends nothing, and nothing new reaches it.
+        and token. Disconnecting can take about a minute. Until you're done, your Claude sends
+        nothing, and nothing new reaches it.
       </p>
       <p>Your conversations stay, and go on once you've finished. You stay a member.</p>
       <p>

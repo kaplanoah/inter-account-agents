@@ -174,6 +174,62 @@ test("starting again keeps conversations and membership, and asks for everything
   );
 });
 
+/**
+ * Gives someone a Claude's sign-in, as the sign-in library stores it.
+ * @param {ReturnType<typeof createTestWebsite>} website
+ * @param {string} personId
+ */
+function saveGrant({ env }, personId) {
+  const name = `grant:${personId}:one`;
+  const stored = /** @type {any} */ (env.OAUTH_KV).stored;
+  stored.set(name, JSON.stringify({ id: "one", userId: personId }));
+  return () => stored.has(name);
+}
+
+/** @param {ReturnType<typeof createTestWebsite>} website Its KV answers again after the returned call. */
+function breakKeyStore({ env }) {
+  const namespace = /** @type {any} */ (env.OAUTH_KV);
+  const { list } = namespace;
+  namespace.list = () => Promise.reject(new Error("KV is down."));
+  return () => {
+    namespace.list = list;
+  };
+}
+
+test("starting again changes nothing unless the old Claudes were disconnected", async () => {
+  const website = createTestWebsite();
+  const { server, submit, ada } = website;
+  finishSetup(server, server.ada);
+  const hasGrant = saveGrant(website, server.ada);
+  const repair = breakKeyStore(website);
+  assert.equal((await submit(ada, "/do/start-setup-again", {})).status, 500);
+  assert.equal(readStep(server, server.ada), "done");
+  repair();
+  assert.equal((await submit(ada, "/do/start-setup-again", {})).status, 303);
+  assert.equal(hasGrant(), false);
+});
+
+test("joining again never brings an old Claude's sign-in back", async () => {
+  const website = createTestWebsite();
+  const { server, submit, join, inviteOnly } = website;
+  const { personId } = join("Sam", "github:2");
+  const hasGrant = saveGrant(website, personId);
+  server.run(server.ada, "page", "removePerson", { personId });
+  const sam = inviteOnly("Sam", "github:2");
+  assert.equal(sam.personId, personId);
+  const repair = breakKeyStore(website);
+  const accept = () => submit(sam, "/do/accept-privacy", { returnTo: "/setup" });
+  assert.equal((await accept()).status, 500);
+  assert.equal(server.refuse(personId, "chat", "readOverview"), "not_a_member");
+  repair();
+  assert.equal((await accept()).status, 303);
+  assert.equal(hasGrant(), false);
+
+  const hasNewGrant = saveGrant(website, personId);
+  await accept();
+  assert.equal(hasNewGrant(), true, "someone already in keeps their Claudes");
+});
+
 test("connecting a background Claude again starts only the turns that are its own", () => {
   const server = createTestServer();
   const { ada } = server;

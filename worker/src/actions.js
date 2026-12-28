@@ -136,9 +136,9 @@ const ACTIONS = {
   },
   "ask-start-setup-again": async ({ person }) => ({ page: writeStartAgainPage(person) }),
   "start-setup-again": async ({ env, origin, actor }) => {
-    await askStore(env, actor, "startSetupAgain");
-    // Disconnected already as far as this server goes; revoking their tokens after is tidying up.
+    // First, so that if it fails, nothing has changed and they can try again.
     await revokeEveryGrant(env, origin, actor.personId);
+    await askStore(env, actor, "startSetupAgain");
     return "/setup";
   },
   "sign-out-everywhere": async ({ env, actor }) => {
@@ -188,7 +188,7 @@ const ACTIONS = {
   },
   "remove-person": async ({ env, origin, actor, readField }) => {
     const personId = readField("personId");
-    // Removal takes effect here; revoking their tokens after it is tidying up.
+    // Removal takes effect here. If revoking their tokens fails, joining again revokes them.
     await askStore(env, actor, "removePerson", { personId });
     await revokeEveryGrant(env, origin, personId);
     return "/people";
@@ -215,6 +215,8 @@ export async function runAction(name, form, { env, origin, person, fetcher, writ
     return value;
   };
   if (name === "accept-privacy") {
+    // Joining makes a person's tokens work, so any left from an earlier time here must go first.
+    if (person.status !== "active") await revokeEveryGrant(env, origin, person.id);
     await openStore(env).acceptPrivacy(person.id);
     return readReturnPath(readField("returnTo"), origin);
   }

@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { JOIN_COOKIE, SESSION_COOKIE, SIGN_IN_COOKIE } from "../worker/src/cookies.js";
+import {
+  INVITATION_COOKIE,
+  JOIN_COOKIE,
+  SESSION_COOKIE,
+  SIGN_IN_COOKIE,
+} from "../worker/src/cookies.js";
 import { tidyUp } from "../worker/src/core/housekeeping.js";
 import { askToJoin, readJoinLink, readJoinStatus } from "../worker/src/core/join-requests.js";
 import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
@@ -198,16 +203,14 @@ test("a friend goes from the link to joining, with a next step on every page", a
   const opened = await (await visit(link.pathname + link.search)).text();
   await visit(link.pathname + link.search);
   assert.match(opened, /account number, and when you asked/);
-  const button = /href="(\/sign-in\?link=[^"]+)"/.exec(opened)?.[1] ?? "";
 
-  const asked = await signIn(button);
+  const asked = await signIn();
   assert.equal(asked.headers.get("Location"), "/join");
   assert.deepEqual([...cookies.keys()], [JOIN_COOKIE], "asking signs nobody in");
   assert.match(asked.headers.getSetCookie()[0], /Max-Age=604800; Secure; HttpOnly; SameSite=Lax/);
   const waiting = await visit("/join");
   assert.equal(waiting.headers.get("Refresh"), "30");
   assert.match(await waiting.text(), /Ada has your request[^]*My GitHub username is sam/);
-  assert.match(await (await visit(link.pathname + link.search)).text(), /no longer works/);
 
   const people = await (await browse(ada, "/people")).text();
   assert.match(people, /Say yes only if your friend told you[^]*github\.com\/sam/);
@@ -215,11 +218,12 @@ test("a friend goes from the link to joining, with a next step on every page", a
   await submit(ada, "/do/approve-join-request", { requestId, name: "Sam" });
   const approved = await visit("/join");
   assert.equal(approved.headers.get("Refresh"), null);
-  assert.match(await approved.text(), /You(&#39;|')re in[^]*href="\/sign-in"/);
+  assert.match(await approved.text(), /You(&#39;|')re in[^]*href="\/sign-in\?returnTo=\/setup"/);
 
-  await signIn();
+  const signedIn = await signIn("/sign-in?returnTo=/setup");
+  assert.equal(signedIn.headers.get("Location"), "/setup");
   assert.deepEqual([...cookies.keys()], [SESSION_COOKIE]);
-  assert.match(await (await visit("/")).text(), /Before you join, Sam/);
+  assert.match(await (await visit("/setup")).text(), /Before you join, Sam/);
   assert.equal(server.run(server.ada, "page", "listEveryone").length, 2);
 });
 
@@ -237,26 +241,65 @@ test("a link opens the front page, with a way to ask in place of signing in", as
   const start = linked.slice(0, linked.indexOf("<section>"));
   assert.match(start, /can technically read everything on it/, "they know before they ask");
   assert.doesNotMatch(linked, />Sign in with GitHub</);
-
-  const again = /class="refresh" href="([^"]+)"/.exec(linked)?.[1].replaceAll("&amp;", "&") ?? "";
-  assert.match(await (await browse(null, again)).text(), /Share my GitHub username/);
 });
 
-test("a link's token goes nowhere but back to this server's own two addresses for it", async () => {
+test("a link's token is nowhere on its page, so no link, script, or picture of it can pass it on", async () => {
   const { server, browse } = createTestWebsite();
   const token = makeLink(server);
   const response = await browse(null, `/join?link=${token}`);
   assert.equal(response.headers.get("Referrer-Policy"), "no-referrer");
   const page = await response.text();
-  const holders = [...page.matchAll(/="([^"]*)"/g)]
-    .map(([, value]) => value)
-    .filter((value) => value.includes(token));
-  assert.deepEqual(
-    holders.map((value) => value.split("?")[0]),
-    ["/sign-in", "/join"],
-  );
-  assert.equal(page.split(token).length - 1, holders.length, "and it is never shown");
+  assert.ok(!page.includes(token));
+  assert.match(page, /<script/, "it has text to copy");
   assert.doesNotMatch(page, /<form/, "no-referrer would stop a form from working");
+});
+
+test("an invitation survives looking around, and canceling at GitHub", async () => {
+  const { server, visit, signIn, cookies } = createVisitor({ id: 2, login: "sam" });
+  const token = makeLink(server);
+  const opened = await visit(`/join?link=${token}`);
+  assert.match(opened.headers.getSetCookie()[0], /Max-Age=259200; Secure; HttpOnly; SameSite=Lax/);
+  assert.match(await (await visit("/")).text(), /Share my GitHub username/);
+
+  await visit("/sign-in");
+  const canceled = await visit("/sign-in/callback?error=access_denied");
+  assert.match(await canceled.text(), /href="\/sign-in">Sign in again/);
+  assert.equal((await signIn()).headers.get("Location"), "/join");
+  assert.deepEqual([...cookies.keys()], [JOIN_COOKIE]);
+  assert.equal(listRequests(server).length, 1);
+});
+
+test("someone who asked finds their request again, however they come back", async () => {
+  const { server, visit, signIn, cookies } = createVisitor({ id: 2, login: "sam" });
+  const link = `/join?link=${makeLink(server)}`;
+  await visit(link);
+  await signIn();
+  for (const path of [link, "/setup"]) {
+    assert.equal((await visit(path)).headers.get("Location"), "/join", path);
+  }
+  assert.match(await (await visit("/")).text(), /href="\/join">See my request/);
+
+  cookies.clear();
+  const elsewhere = await (await visit(link)).text();
+  assert.match(elsewhere, /no longer works[^]*href="\/sign-in\?returnTo=\/setup"/);
+  assert.equal((await signIn()).headers.get("Location"), "/join");
+  assert.match(await (await visit("/join")).text(), /Ada has your request/);
+  assert.equal(listRequests(server).length, 1);
+
+  server.run(server.ada, "page", "declineJoinRequest", { requestId: listRequests(server)[0].id });
+  assert.match(await (await visit("/join")).text(), /no longer waiting/);
+  assert.match(await (await visit("/")).text(), />Sign in with GitHub</);
+});
+
+test("a link tells someone signed in that it isn't for them, and stays unused", async () => {
+  const { server, browse, ada, inviteOnly } = createTestWebsite();
+  const token = makeLink(server);
+  const opened = await browse(ada, `/join?link=${token}`);
+  assert.equal(opened.headers.get("Location"), "/join", "the address keeps no token");
+  assert.match(await (await browse(ada, "/join")).text(), /already joined[^]*private window/);
+  const eve = inviteOnly("Eve", "github:3");
+  assert.equal((await browse(eve, `/join?link=${token}`)).headers.get("Location"), "/setup");
+  assert.equal(readJoinLink(server.context, token), "live");
 });
 
 test("a stranger without a link that works gets nowhere, and learns nothing", async () => {
@@ -268,20 +311,20 @@ test("a stranger without a link that works gets nowhere, and learns nothing", as
     assert.equal(page.status, 404);
     assert.doesNotMatch(await page.text(), /Ada/);
   }
-  assert.match(
-    await (await signIn("/sign-in?link=guess")).text(),
-    /This link no longer works[^]*someone else may have/,
-  );
+  cookies.set(INVITATION_COOKIE, "guess");
+  assert.match(await (await visit("/")).text(), />Sign in with GitHub</);
+  assert.match(await (await signIn()).text(), /This link no longer works[^]*someone else may have/);
   assert.equal((await visit("/join")).headers.get("Location"), "/");
-  assert.ok(![...cookies.keys()].some((name) => name !== SIGN_IN_COOKIE));
+  assert.deepEqual([...cookies.keys()], [SIGN_IN_COOKIE, INVITATION_COOKIE]);
   assert.deepEqual(listRequests(server), []);
 });
 
 test("someone already invited signs in as usual, and leaves the link unused", async () => {
-  const { server, signIn, cookies } = createVisitor({ id: 2, login: "sam" });
+  const { server, visit, signIn, cookies } = createVisitor({ id: 2, login: "sam" });
   server.invite("Sam", SAM.signInId);
   const token = makeLink(server);
-  await signIn(`/sign-in?link=${token}`);
+  await visit(`/join?link=${token}`);
+  await signIn();
   assert.deepEqual([...cookies.keys()], [SESSION_COOKIE]);
   assert.equal(readJoinLink(server.context, token), "live");
 });

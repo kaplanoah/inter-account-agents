@@ -210,9 +210,8 @@ const STEPS = {
     title: "Testing the background task",
     instructions: [
       "Claude is starting your task. This usually takes a minute or two.",
-      "Check again in a minute. After five minutes without an answer, this step says what to look at.",
+      "The setup page shows the result by itself. After five minutes without an answer, it says what to look at.",
     ],
-    here: { link: { label: "Check again", href: "/setup" } },
   }),
   retry_test: () => ({
     number: 5,

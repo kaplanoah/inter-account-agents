@@ -20,30 +20,117 @@ test("the front page says what this is before anything else, and who can invite"
   ]);
 });
 
-test("everyone can read the front page's explanation, wherever they are in joining", async () => {
-  const { server, browse, submit, ada, inviteOnly } = createTestWebsite();
-  const sam = inviteOnly("Sam", "github:2");
-  const readSections = async (/** @type {typeof ada | null} */ browser, path = "/about") => {
-    const page = await (await browse(browser, path)).text();
-    return page.slice(page.indexOf("<section>")).replace(/class="refresh" href="[^"]*"/, "");
+test("the front page explains the server to everyone, and gives each their own next step", async () => {
+  const { server, browse, ada, join, inviteOnly } = createTestWebsite();
+  const eve = inviteOnly("Eve", "github:3");
+  const sam = join("Sam", "github:2");
+  finishSetup(server, sam.personId);
+  const read = async (/** @type {typeof ada | null} */ browser) => {
+    const page = await (await browse(browser, "/")).text();
+    const explanation = page.slice(page.indexOf("<section>"));
+    const [, next] = /<a class="button" href="([^"]*)"/.exec(page) ?? [];
+    return { explanation, next };
   };
-  const front = await readSections(null, "/");
-  for (const browser of [null, sam, ada]) assert.equal(await readSections(browser), front);
-  for (const path of ["/", "/setup", "/settings"]) {
-    for (const browser of [sam, ada]) {
-      assert.match(await (await browse(browser, path)).text(), /<a href="\/about">/, path);
-    }
+  const { explanation } = await read(null);
+  for (const [browser, next] of /** @type {const} */ ([
+    [null, "/sign-in"],
+    [eve, "/setup"],
+    [ada, "/setup"],
+    [sam, "/conversations"],
+  ])) {
+    assert.deepEqual(await read(browser), { explanation, next });
   }
-  assert.match(await (await browse(ada, "/about")).text(), /href="\/">Go to your conversations</);
-  assert.match(await (await browse(sam, "/about")).text(), /href="\/">Go on with joining</);
-  assert.equal(server.refuse(sam.personId, "page", "readOverview"), "not_a_member");
+});
 
-  for (const path of ["/", "/about"]) {
-    assert.match(await (await browse(sam, path)).text(), /action="\/do\/sign-out"/, path);
+/** The menu's links and buttons, in order, and which of them is the page someone is on. */
+const readMenu = (/** @type {string} */ page) => {
+  const menus = [...page.matchAll(/<nav>([^]*?)<\/nav>/g)];
+  assert.equal(menus.length, 1);
+  const [[, menu]] = menus;
+  const words = [...menu.matchAll(/<(?:a|button)[^>]*>([^<]*)</g)].map(([, word]) => word);
+  return { words, current: /aria-current="page">([^<]*)</.exec(menu)?.[1] };
+};
+
+test("every page has one menu, with only what someone can open, and marks where they are", async () => {
+  const { server, browse, submit, ada, join, inviteOnly } = createTestWebsite();
+  const [sam, eve] = [join("Sam", "github:2"), inviteOnly("Eve", "github:3")];
+  const conversationId = server.openConversation(ada.personId, sam.personId);
+  const friendMenu = ["Home", "Set up", "Conversations", "Settings", "Sign out"];
+  const hostMenu = ["Home", "Set up", "Conversations", "Settings", "People", "Sign out"];
+  for (const [browser, path, words, current] of /** @type {const} */ ([
+    [null, "/", ["Home", "Set up", "Sign in"], "Home"],
+    [null, "/join?link=old", ["Home", "Set up", "Sign in"], undefined],
+    [null, "/sign-in/callback?error=access_denied", ["Home", "Set up", "Sign in"], undefined],
+    [eve, "/", ["Home", "Set up", "Sign out"], "Home"],
+    [eve, "/setup", ["Home", "Set up", "Sign out"], "Set up"],
+    [sam, "/", friendMenu, "Home"],
+    [sam, "/setup", friendMenu, "Set up"],
+    [sam, "/conversations", friendMenu, "Conversations"],
+    [sam, `/conversations/${conversationId}`, friendMenu, undefined],
+    [sam, "/settings", friendMenu, "Settings"],
+    [sam, "/people", friendMenu, undefined],
+    [sam, "/missing", friendMenu, undefined],
+    [ada, "/people", hostMenu, "People"],
+    [ada, "/briefs/unknown", hostMenu, undefined],
+  ])) {
+    assert.deepEqual(
+      readMenu(await (await browse(browser, path)).text()),
+      { words, current },
+      path,
+    );
   }
-  const left = await submit(sam, "/do/sign-out", {});
+  const refused = await submit(ada, "/do/unknown", {});
+  assert.deepEqual(readMenu(await refused.text()).words, hostMenu);
+  const left = await submit(eve, "/do/sign-out", {});
   assert.equal(left.headers.get("Location"), "/");
-  assert.match(await (await browse(sam, "/")).text(), />Sign in with GitHub</);
+  assert.equal((await browse(eve, "/setup")).headers.get("Location"), "/sign-in?returnTo=%2Fsetup");
+});
+
+test("someone goes straight on to setup after they accept, or to what they were connecting", async () => {
+  const { browse, inviteOnly } = createTestWebsite();
+  const sam = inviteOnly("Sam", "github:2");
+  for (const [path, returnTo] of [
+    ["/conversations", "/setup"],
+    ["/settings", "/setup"],
+    ["/authorize?state=1", "/authorize?state=1"],
+  ]) {
+    const page = await (await browse(sam, path)).text();
+    assert.match(page, /Before you join, Sam/);
+    assert.ok(page.includes(`name="returnTo" value="${returnTo}"`), path);
+  }
+});
+
+test("the form for a Fire URL checks it as the server does, so a mistake keeps the token", async () => {
+  const { server, browse, ada } = createTestWebsite();
+  for (const door of /** @type {const} */ (["chat", "background"])) {
+    server.run(server.ada, "page", "saveConnection", { door });
+  }
+  const page = await (await browse(ada, "/setup")).text();
+  const pattern = /name="fireUrl"[^>]*pattern="([^"]*)"/.exec(page)?.[1] ?? "";
+  // The flag browsers read it with, which refuses some patterns that work without it.
+  const check = new RegExp(`^(?:${pattern})$`, "v");
+  assert.match("https://api.anthropic.com/v1/claude_code/routines/trig_1-a/fire", check);
+  for (const address of [
+    "https://claude.ai/code/routines/trig_1",
+    "https://api.anthropic.com/v1/claude_code/routines/../fire",
+  ]) {
+    assert.doesNotMatch(address, check);
+  }
+});
+
+test("an invitation has a message that opens Claude, and the one who sent it is told to say so", async () => {
+  const { server, browse, ada, join } = createTestWebsite();
+  const sam = join("Sam", "github:2");
+  const draft = { friendId: sam.personId, topic: "Dinner", goal: "Agree on a time." };
+  const { id: briefId, conversationId } = server.run(ada.personId, "chat", "proposeBrief", draft);
+  server.run(ada.personId, "page", "approveBrief", { briefId });
+  const read = async (/** @type {typeof ada} */ browser) =>
+    (await browse(browser, `/conversations/${conversationId}`)).text();
+  const link = /href="(https:\/\/claude\.ai\/code\/new[^"]*)"/.exec(await read(sam))?.[1] ?? "";
+  const message = new URL(link).searchParams.get("q") ?? "";
+  assert.ok(message.includes(conversationId));
+  assert.doesNotMatch(message, /Dinner/, "no words from the friend go in the link");
+  assert.match(await read(ada), /Let your friend know, because the server can&#39;t notify them/);
 });
 
 /** What a reader sees of some HTML, with the colors and line breaks of its code blocks taken out. */
@@ -183,20 +270,9 @@ test("the front page and /llms.txt hide nothing from the person whose agent read
     assert.doesNotMatch(content.replaceAll("&#39;", "'"), /&#/);
     assert.doesNotMatch(content, /<!--/);
   }
-  // The one thing hidden is how to copy on the other kind of device, in exactly these words.
-  const hints = [...front.matchAll(/<span class="with-(mouse|touch)">([^<]*)<\/span>/g)];
-  for (const [, device, words] of hints) {
-    const hint = device === "mouse" ? "Click to select all, then copy." : "Press and hold to copy.";
-    assert.equal(words, hint);
-  }
-  assert.equal(front.match(/class="[^"]*with-(mouse|touch)/g)?.length, hints.length);
-  const hintStyle = [
-    ".with-touch { display: none; }",
-    "@media (pointer: coarse) { .with-mouse { display: none; } .with-touch { display: inline; } }",
-  ];
-  for (const rule of hintStyle) assert.ok(front.includes(rule), rule);
+  // The one script adds a copy button to each text to copy, and changes no words.
   assert.doesNotMatch(
-    hintStyle.reduce((page, rule) => page.replace(rule, ""), front),
+    front.replace('<script src="/copy-button.js" defer></script>', ""),
     /display:\s*none|visibility:|opacity:|font-size:\s*0[;\s}]|text-indent:|clip(-path)?:|position:|color:\s*transparent|<(template|noscript|script|details)\b|\shidden[\s>=]/i,
   );
   const unseenWords = [
@@ -211,7 +287,7 @@ test("the front page and /llms.txt hide nothing from the person whose agent read
   }
 });
 
-test("text to copy looks different from code to read, and says what to do with it", async () => {
+test("text to copy looks different from code to read, and has a label", async () => {
   const { browse, ada } = createTestWebsite();
   for (const [browser, path] of /** @type {const} */ ([
     [null, "/"],
@@ -221,14 +297,10 @@ test("text to copy looks different from code to read, and says what to do with i
   ])) {
     const page = await (await browse(browser, path)).text();
     const [style, body] = page.split("</style>");
-    assert.match(
-      style,
-      /\.copy \{[^}]*border: 1px solid[^}]*background: var\(--tint\)[^}]*-webkit-user-select: all; user-select: all/,
-    );
+    assert.match(style, /\.copy \{[^}]*border: 1px solid[^}]*background: var\(--tint\)/);
     const copies = [...body.matchAll(/<(div|code) class="copy[^>]*>/g)];
     assert.ok(copies.length > 0, path);
     assert.equal(body.match(/<p class="copy-label">[^<]+<\/p>/g)?.length, copies.length, path);
-    assert.match(body, /Click to select all, then copy\.[^]*Press and hold to copy\./, path);
     for (const [, text] of body.matchAll(/<div class="copy">([^]*?)<\/div>/g)) {
       assert.equal(text, text.trim(), "nothing extra is copied");
       assert.doesNotMatch(text, /</, "it doesn't look like a link");
@@ -311,7 +383,7 @@ test("what waits for someone comes first, and off switches come last", async () 
     topic: "Dinner",
     goal: "Agree on a time.",
   });
-  const home = await browse(ada, "/");
+  const home = await browse(ada, "/conversations");
   assert.match(await home.clone().text(), new RegExp(`<a class="button" href="/briefs/${id}">`));
   assert.deepEqual(await readTitles(home), [
     "Conversations",
@@ -320,16 +392,6 @@ test("what waits for someone comes first, and off switches come last", async () 
     "Off switch",
   ]);
   assert.equal((await readTitles(await browse(ada, "/people"))).at(-1), "Off switch for everyone");
-});
-
-test("the menu marks the page someone is on, and shows People only to the host", async () => {
-  const { browse, ada, join } = createTestWebsite();
-  const page = await (await browse(ada, "/settings")).text();
-  assert.match(page, /<a href="\/settings" aria-current="page">Settings<\/a>/);
-  assert.equal(page.match(/aria-current="page"/g)?.length, 1);
-  assert.match(page, /<a href="\/people" ?>People<\/a>/);
-  const friendPage = await (await browse(join("Sam", "github:2"), "/settings")).text();
-  assert.doesNotMatch(friendPage, /href="\/people"/);
 });
 
 test("the pages use fonts this server gives to anyone, and load nothing from elsewhere", async () => {

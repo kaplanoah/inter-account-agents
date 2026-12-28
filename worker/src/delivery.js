@@ -1,7 +1,8 @@
 import { openText } from "./server-keys.js";
 
-const FIRE_URL =
-  /^https:\/\/api\.anthropic\.com\/v1\/claude_code\/routines\/[A-Za-z0-9_-]{1,100}\/fire$/;
+/** What a Claude scheduled task's address looks like. The website's forms check it as well. */
+export const FIRE_URL =
+  /^https:\/\/api\.anthropic\.com\/v1\/claude_code\/routines\/(\w|-){1,100}\/fire$/;
 const REQUEST_TIMEOUT_MS = 20_000;
 const MAX_RETRY_MS = 24 * 60 * 60_000;
 

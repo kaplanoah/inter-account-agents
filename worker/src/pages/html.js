@@ -45,7 +45,7 @@ export const ICON_PATHS = {
   phone: "/apple-touch-icon.png",
 };
 
-/** The website's only script, which copies text on the setup page. */
+/** The website's only script, which copies the text in a box. */
 export const COPY_SCRIPT_PATH = "/copy-button.js";
 
 const FONT = "Figtree, system-ui, sans-serif";
@@ -58,11 +58,10 @@ const STYLE = `
   @media (prefers-color-scheme: dark) { :root { --background: #121212; --text: #f2f2f2; --muted: #ababab; --rule: #333333; --border: #8a8a8a; --accent: #f2f2f2; --on-accent: #121212; --tint: #1e1e1e; --danger: #ff9f9c; --name: #7ee787; --command: #dd7f8b; --string: #a5d6ff; --literal: #79c0ff; } }
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; padding: 1rem clamp(1.25rem, 5vw, 2.5rem) 3rem; font: 1.0625rem/1.55 ${FONT}; color: var(--text); background: var(--background); overflow-wrap: anywhere; }
-  main, nav, footer { max-width: 40rem; margin-inline: auto; }
+  main, nav { max-width: 40rem; margin-inline: auto; }
   main { padding-top: clamp(1.5rem, 6vw, 3.5rem); }
-  footer { margin-top: 2.25rem; padding-top: 0.75rem; border-top: 1px solid var(--rule); font-size: 0.9375rem; }
-  footer a { display: inline-flex; align-items: center; min-height: 44px; }
-  nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; font-size: 1rem; }
+  nav, nav div { display: flex; flex-wrap: wrap; gap: 0 1.5rem; font-size: 1rem; }
+  nav > :last-child { margin-left: auto; }
   nav a, nav button { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
   nav [aria-current] { font-weight: 600; text-decoration: underline; text-underline-offset: 0.4em; }
   h1 { margin: 0 0 1rem; font-size: clamp(2rem, 6vw, 2.5rem); line-height: 1.12; letter-spacing: -0.025em; font-weight: 600; text-wrap: balance; }
@@ -99,16 +98,14 @@ const STYLE = `
   label { display: block; margin-top: 1rem; font-weight: 600; }
   input, textarea { display: block; width: 100%; min-height: 48px; margin-top: 0.35rem; padding: 0.6rem 0.85rem; font: inherit; font-weight: 400; color: var(--text); background: var(--background); border: 1px solid var(--border); border-radius: 6px; }
   textarea { min-height: 7rem; }
-  code { display: block; margin-bottom: 0.9rem; padding-block: 0.9rem; border-block: 1px solid var(--rule); font: 0.875rem/1.7 ${CODE_FONT}; font-variant-ligatures: none; -webkit-user-select: all; user-select: all; }
+  code { display: block; margin-bottom: 0.9rem; padding-block: 0.9rem; border-block: 1px solid var(--rule); font: 0.875rem/1.7 ${CODE_FONT}; font-variant-ligatures: none; }
   code .name { color: var(--name); }
   code .command { color: var(--command); }
   code .string { color: var(--string); }
   code .literal { color: var(--literal); }
   .copy-label { margin: 1.5rem 0 0.4rem; font-weight: 600; }
-  .copy { margin: 0 0 0.5rem; padding: 0.9rem 1rem; border: 1px solid var(--border); border-radius: 6px; background: var(--tint); -webkit-user-select: all; user-select: all; cursor: text; }
-  .with-touch { display: none; }
-  @media (pointer: coarse) { .with-mouse { display: none; } .with-touch { display: inline; } }
-  .copy-box { display: grid; margin-bottom: 0.5rem; }
+  .copy { margin: 0 0 1.25rem; padding: 0.9rem 1rem; border: 1px solid var(--border); border-radius: 6px; background: var(--tint); }
+  .copy-box { display: grid; margin-bottom: 1.25rem; }
   .copy-box > * { grid-area: 1 / 1; }
   .copy-box > .copy { margin: 0; padding-right: 3.5rem; }
   .copy-button { place-self: start end; width: 44px; min-height: 44px; margin: 0.35rem; padding: 0; border: 0; background: none; color: var(--text); }
@@ -156,38 +153,68 @@ const STYLE = `
   .front h2 + h3 { margin-top: 1.5rem; }
   .front section:first-of-type { margin-top: clamp(2rem, 7vw, 3.5rem); }
   @media (max-width: 34rem) {
-    nav { gap: 0 1rem; font-size: 0.9375rem; }
+    nav div { order: 1; flex-basis: 100%; }
     dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
     dd { margin-bottom: 0.85rem; }
   }
 `;
 
 const PAGES = [
-  { name: "Conversations", path: "/" },
+  { name: "Home", path: "/" },
+  { name: "Set up", path: "/setup" },
+];
+const MEMBER_PAGES = [
+  { name: "Conversations", path: "/conversations" },
   { name: "Settings", path: "/settings" },
 ];
-const HOST_PAGES = [...PAGES, { name: "People", path: "/people" }];
+const HOST_PAGES = [...MEMBER_PAGES, { name: "People", path: "/people" }];
+
+/**
+ * The menu at the top of every page. Someone who hasn't joined yet sees only what they can open.
+ * @param {import("../core/people.js").Person | null} person Whoever is signed in.
+ * @param {string} [current] The path of the page they are on, if it's in the menu.
+ */
+function writeMenu(person, current) {
+  const writeLinks = (/** @type {typeof PAGES} */ pages) =>
+    pages.map(
+      ({ name, path }) =>
+        html`<a href="${path}" ${path === current && html`aria-current="page"`}>${name}</a>`,
+    );
+  return html`<nav>
+    ${writeLinks(PAGES)}
+    ${
+      person?.status === "active" &&
+      html`<div>${writeLinks(person.isHost ? HOST_PAGES : MEMBER_PAGES)}</div>`
+    }
+    ${
+      person === null
+        ? html`<a href="/sign-in">Sign in</a>`
+        : writeAction("sign-out", {}, "Sign out")
+    }
+  </nav>`;
+}
+
+/** Only `writeCopyText` and `writeCopyCommand` write this, because every value is escaped. */
+const COPY_BOX = /<(div|code) class="copy[ "]/;
+
+/**
+ * A page, and whether it has text to copy. If so, `answerHtml` lets it run the script for that.
+ * @typedef {{ html: string, hasCopyButtons: boolean }} Page
+ */
 
 /**
  * @param {string} title
  * @param {SafeHtml} body
- * @param {import("../core/people.js").Person | null} [person] Whoever is signed in and has joined.
- * @param {{ above?: SafeHtml, isFront?: boolean, hasCopyButtons?: boolean }} [look] What goes over
- *   the title, whether this is the front page, which has a larger one, and whether text to copy gets
- *   a button, which only works where `answerHtml` allows the script.
+ * @param {import("../core/people.js").Person | null} [person] Whoever is signed in.
+ * @param {{ above?: SafeHtml, current?: string, isFront?: boolean }} [look] What goes over the
+ *   title, the page's path if it's in the menu, and whether this is the front page, which has a
+ *   larger title.
+ * @returns {Page}
  */
 export function writePage(title, body, person = null, look = {}) {
-  const { above, isFront = false, hasCopyButtons = false } = look;
-  const navigation =
-    person !== null &&
-    html`<nav aria-label="Main">
-      ${(person.isHost ? HOST_PAGES : PAGES).map(
-        ({ name, path }) =>
-          html`<a href="${path}" ${name === title && html`aria-current="page"`}>${name}</a>`,
-      )}
-      ${writeAction("sign-out", {}, "Sign out")}
-    </nav>`;
-  return html`<!doctype html>
+  const { above, current, isFront = false } = look;
+  const hasCopyButtons = COPY_BOX.test(body.text);
+  const page = html`<!doctype html>
     <html lang="en">
       <head>
         <meta charset="utf-8" />
@@ -202,15 +229,15 @@ export function writePage(title, body, person = null, look = {}) {
         ${hasCopyButtons && html`<script src="${COPY_SCRIPT_PATH}" defer></script>`}
       </head>
       <body>
-        ${navigation}
+        ${writeMenu(person, current)}
         <main class="${isFront && "front"}">
           ${above}
           <h1>${title}</h1>
           ${body}
         </main>
-        ${person !== null && !isFront && html`<footer><a href="/about">About this server</a></footer>`}
       </body>
-    </html>`.text;
+    </html>`;
+  return { html: page.text, hasCopyButtons };
 }
 
 /**

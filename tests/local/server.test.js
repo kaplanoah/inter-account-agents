@@ -104,13 +104,15 @@ test("a stranger who signs in with GitHub gets nothing", async () => {
 test("a link used twice at once makes one request, which the host sees", async () => {
   const made = await (await ada.submit("/do/make-join-link", {})).text();
   const link = new URL(/Ask to join here: (\S+?)<\/div>/.exec(made)?.[1] ?? "").searchParams;
-  const browsers = [worker.openBrowser(), worker.openBrowser()];
-  const answers = await Promise.all(
-    browsers.map((browser) => browser.signIn("stranger", `/sign-in?${link}`)),
-  );
+  const names = ["stranger", "eve"];
+  const browsers = names.map(() => worker.openBrowser());
+  for (const browser of browsers) await browser.visit(`/join?${link}`);
+  const answers = await Promise.all(browsers.map((browser, index) => browser.signIn(names[index])));
   assert.deepEqual(answers.map(({ status }) => status).sort(), [303, 404]);
-  const asked = browsers[answers.findIndex(({ status }) => status === 303)];
-  assert.match(await (await asked.visit("/join")).text(), /My GitHub username is stranger/);
+  const winner = answers.findIndex(({ status }) => status === 303);
+  const asked = browsers[winner];
+  const waiting = await (await asked.visit("/join")).text();
+  assert.ok(waiting.includes(`My GitHub username is ${names[winner]}`));
   assert.equal((await asked.visit("/settings")).status, 303, "asking signs nobody in");
 
   const people = await (await ada.visit("/people")).text();

@@ -6,16 +6,19 @@ import {
 } from "../action-words.js";
 import { LIMITS } from "../core/limits.js";
 import { CONVERSATION_STEPS } from "../conversation-steps.js";
+import { FIRE_URL } from "../delivery.js";
 import { describeHostAccess } from "../host-access.js";
 import {
   SETUP_STEP_COUNT,
   describeSetupStep,
   guideSetupRequest,
   isGuided,
+  isWaitingElsewhere,
   writeSetupRequest,
 } from "../setup-steps.js";
+import { writeSessionLink } from "../session-link.js";
 import { writeNewTabLink } from "./new-tab-link.js";
-import { COPY_HINT, writeCopyText } from "./copy-text.js";
+import { writeCopyText } from "./copy-text.js";
 import { html, writeAction, writePage } from "./html.js";
 import { writeJoinLinks, writeJoinRequests } from "./join-pages.js";
 import { writeMarkedText } from "./marked-text.js";
@@ -58,29 +61,26 @@ const PRIVACY_LINKS = html`<p>
 </p>`;
 
 /**
- * @param {string} name
+ * @param {Person} person
  * @param {{ hostName: string, lifeDays: number }} server
  * @param {string} returnTo
  */
-export const writeJoinPage = (name, server, returnTo) =>
+export const writeJoinPage = (person, server, returnTo) =>
   writePage(
-    `Before you join, ${name}`,
-    html`<p class="muted"><a href="/about">What this server does, and how to check it</a></p>
-      <section>
-        <h2>Who can see the content you share</h2>
-        ${writePrivacyText(server)}
-        <p>
-          Your background Claude talks with your friend's Claude on its own, inside a brief you
-          approve first. The nature of LLM prompts means there's a risk it could be tricked into
-          sharing anything in that brief, so put in only what your friend may know. It uses your
-          Claude plan, and you can stop it at any time.
-        </p>
-        ${PRIVACY_LINKS}
-        <div class="actions">
-          ${writeAction("accept-privacy", { returnTo }, "I understand")}
-          ${writeAction("sign-out", {}, "Sign out", "quiet")}
-        </div>
-      </section>`,
+    `Before you join, ${person.name}`,
+    html`<section>
+      <h2>Who can see the content you share</h2>
+      ${writePrivacyText(server)}
+      <p>
+        Your background Claude talks with your friend's Claude on its own, inside a brief you
+        approve first. The nature of LLM prompts means there's a risk it could be tricked into
+        sharing anything in that brief, so put in only what your friend may know. It uses your
+        Claude plan, and you can stop it at any time.
+      </p>
+      ${PRIVACY_LINKS} ${writeAction("accept-privacy", { returnTo }, "I understand")}
+    </section>`,
+    person,
+    { current: "/setup" },
   );
 
 /** @param {number} lifeDays */
@@ -110,7 +110,14 @@ export const writeProblemPage = (title, { message, next, link }, person = null) 
 const TASK_FORM = html`<form method="post" action="/do/save-wake-settings">
   <label>
     Fire URL
-    <input name="fireUrl" type="url" autocomplete="off" required />
+    <input
+      name="fireUrl"
+      type="url"
+      pattern="${FIRE_URL.source}"
+      title="It starts with https://api.anthropic.com/v1/claude_code/routines/ and ends with /fire."
+      autocomplete="off"
+      required
+    />
   </label>
   <label>
     Token
@@ -139,12 +146,17 @@ const writeParagraphs = (texts) => texts.map((text) => html`<p>${text}</p>`);
  */
 const writeClaudeRequest = ({ text, link }, style) =>
   html`<div class="actions">${writeNewTabLink(link.href, link.label, style)}</div>
-    ${writeCopyText("Or copy this message and paste it into Claude", text)} ${COPY_HINT}`;
+    ${writeCopyText("Or copy this message and paste it into Claude", text)}`;
+
+/** @param {string} text */
+const makeSessionRequest = (text) => ({
+  text,
+  link: { label: "Open Claude with this message", href: writeSessionLink(text) },
+});
 
 /** @param {{ label: string, text: string }[]} copy */
 const writeCopies = (copy) =>
-  copy.length > 0 &&
-  html`${copy.map(({ label, text }) => writeCopyText(label, text))} ${COPY_HINT}`;
+  copy.length > 0 && html`${copy.map(({ label, text }) => writeCopyText(label, text))}`;
 
 /** @param {string[]} steps */
 const writeSteps = (steps) =>
@@ -233,7 +245,7 @@ function writeGuidedStep({ instructions, claude, byHand, here }, { isChecking, i
 }
 
 /**
- * Where someone is in setup, for the front page. The setup page has the rest.
+ * Where someone is in setup, for the page of their conversations. The setup page has the rest.
  * @param {import("../setup-steps.js").StepGuide} guide
  */
 const writeSetupStep = (guide) =>
@@ -249,12 +261,14 @@ const writeSetupStep = (guide) =>
  */
 function writeFirstConversation({ you, people }) {
   if (people.length > 0) {
-    return html`<p>Start with something harmless, in a new chat with Claude.</p>
-      ${writeCopyText(
-        "Copy this message and paste it into Claude",
-        `Use Inter-Account Agents to pick a movie with ${people[0].name}.`,
-      )}
-      ${COPY_HINT}`;
+    return html`<p>
+        Start with something harmless. Claude drafts a short brief with you, and gives you a link to
+        approve it here.
+      </p>
+      ${writeClaudeRequest(
+        makeSessionRequest(`Use Inter-Account Agents to pick a movie with ${people[0].name}.`),
+        "button",
+      )}`;
   }
   return you.isHost
     ? html`<p>Next, invite a friend.</p>
@@ -279,6 +293,7 @@ export function writeSetupPage(overview, { site, writeTime, isChecking, isByHand
           ${writeFirstConversation(overview)}
         </section>`,
       overview.you,
+      { current: "/setup" },
     );
   }
   return writePage(
@@ -287,14 +302,14 @@ export function writeSetupPage(overview, { site, writeTime, isChecking, isByHand
       ? writeGuidedStep(guide, { isChecking, isByHand })
       : html`<section>
             ${writeParagraphs(guide.instructions)} ${guide.here && writeHere(guide.here)}
-            ${isChecking && writeCheckingNote({ isChecking, isByHand })}
+            ${isWaitingElsewhere(overview.setupStep) && writeCheckingNote({ isChecking, isByHand })}
           </section>
           <section>
             <h2>Want help?</h2>
             ${writeClaudeRequest(guideSetupRequest(site, guide, []), "button quiet")}
           </section>`,
     overview.you,
-    { above: writeProgress(guide.number), hasCopyButtons: true },
+    { above: writeProgress(guide.number), current: "/setup" },
   );
 }
 
@@ -341,7 +356,7 @@ const STATUS_WORDS = {
  * @param {Site} site
  * @param {WriteTime} writeTime
  */
-export function writeHomePage(overview, site, writeTime) {
+export function writeConversationListPage(overview, site, writeTime) {
   const { you, conversations, openActions, proposedBriefs, isServerPaused, setupStep, hold } =
     overview;
   const guide = describeSetupStep(setupStep, site);
@@ -420,6 +435,7 @@ export function writeHomePage(overview, site, writeTime) {
         }
       </section>`,
     you,
+    { current: "/conversations" },
   );
 }
 
@@ -616,6 +632,15 @@ export function writeConversationPage(conversation, person, writeTime) {
           openActionId !== null &&
           html`<p><a class="button" href="/actions/${openActionId}">See what it is</a></p>`
         }
+        ${
+          state === "invitation" &&
+          writeClaudeRequest(
+            makeSessionRequest(
+              `Use Inter-Account Agents to help me answer the invitation to conversation ${id}.`,
+            ),
+            "button",
+          )
+        }
         ${state === "setup_needed" && html`<p><a class="button" href="/setup">Open setup</a></p>`}
       </section>
       ${
@@ -634,8 +659,7 @@ export function writeConversationPage(conversation, person, writeTime) {
               ${writeCopyText(
                 "For help with it, copy this message and paste it into Claude",
                 `Check Inter-Account Agents and help me with the next step for conversation ${id}.`,
-              )}
-              ${COPY_HINT}`
+              )}`
           }
         </section>`
       }
@@ -759,6 +783,7 @@ export function writeSettingsPage({ you, hostName, hasBackgroundClaude, setupSte
         ${writePrivacyReminder(hostName)}
       </section>`,
     you,
+    { current: "/settings" },
   );
 }
 
@@ -838,7 +863,6 @@ export function writePeoplePage({ people, links, overview }, { site, writeTime }
             "Copy this message and send it to your friend",
             `Let's have our Claudes talk to each other. Open claude.ai/code, or Code in the Claude app, start a session, and paste this: "${writeSetupRequest(site)}"`,
           )}
-          ${COPY_HINT}
         </details>
       </section>
       <section>
@@ -849,6 +873,13 @@ export function writePeoplePage({ people, links, overview }, { site, writeTime }
               html`<li>
                 ${name} ${username !== null && writeProfileLink(username)}
                 <span class="muted">${isHost ? "host" : status}</span>
+                ${
+                  status === "invited" &&
+                  html`<div class="muted">
+                    You said yes, and they haven't joined yet. If they've closed the page, tell them
+                    to sign in at ${site.origin}
+                  </div>`
+                }
                 ${
                   !isHost &&
                   status !== "removed" &&
@@ -898,6 +929,7 @@ export function writePeoplePage({ people, links, overview }, { site, writeTime }
         }
       </section>`,
     you,
+    { current: "/people" },
   );
 }
 
@@ -968,4 +1000,5 @@ export const writeConsentPage = (client, { handle, doorName, person, hostName })
         <h2>Privacy and security</h2>
         ${writePrivacyReminder(hostName)}
       </section>`,
+    person,
   );

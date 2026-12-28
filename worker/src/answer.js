@@ -3,16 +3,15 @@ import { finishConsent, showConsent } from "./authorize.js";
 import { RuleError } from "./core/rule-error.js";
 import { DOORS, answerDoor, answerOAuth } from "./doors/oauth.js";
 import { askStore } from "./env.js";
-import { answerJoin } from "./join.js";
+import { answerFront, answerJoin, findVisitorStage } from "./join.js";
 import { linkToFile } from "./repository.js";
 import { writeAgentPage } from "./pages/agent-page.js";
-import { writeAboutPage, writeWelcomePage } from "./pages/front-page.js";
-import { COPY_SCRIPT_PATH, makeTimeWriter } from "./pages/html.js";
+import { makeTimeWriter } from "./pages/html.js";
 import {
   writeActionPage,
   writeBriefPage,
   writeConversationPage,
-  writeHomePage,
+  writeConversationListPage,
   writeJoinPage,
   writePeoplePage,
   writeProblemPage,
@@ -22,7 +21,7 @@ import {
 import { logProblem } from "./problem-log.js";
 import { readBody } from "./request-body.js";
 import { answerPublicFile, answerHtml, answerText, isReading, redirectTo } from "./responses.js";
-import { answerHealth, describeFront, readServerFacts } from "./server-facts.js";
+import { answerHealth, readServerFacts } from "./server-facts.js";
 import { isWaitingElsewhere } from "./setup-steps.js";
 import {
   beginSignIn,
@@ -62,7 +61,7 @@ export async function answerRequest(request, env, surroundings) {
   try {
     return await answerWebsite(request, env, surroundings);
   } catch (error) {
-    return answerProblem(error);
+    return answerProblem(request, env, error);
   }
 }
 
@@ -85,7 +84,7 @@ async function answerApp(request, env, executionContext) {
   return name === undefined ? null : answerDoor(name, request, env, executionContext);
 }
 
-/** Where each problem is put right, when that isn't the front page. @type {Record<string, { label: string, href: string }>} */
+/** Where each problem is put right, when that isn't a page for everyone. @type {Record<string, { label: string, href: string }>} */
 const WAYS_ON = {
   sign_in_failed: { label: "Sign in again", href: "/sign-in" },
   not_invited: { label: "Sign in again", href: "/sign-in" },
@@ -113,23 +112,39 @@ const WAYS_ON = {
     ].map((code) => [code, { label: "Back to People", href: "/people" }]),
   ),
 };
-const FRONT_PAGE = { label: "Back to the front page", href: "/" };
 
-/** @param {unknown} error */
-function answerProblem(error) {
+/** @param {Person | null} person */
+const findStartPage = (person) =>
+  person?.status === "active"
+    ? { label: "Go to your conversations", href: "/conversations" }
+    : { label: "Go to the home page", href: "/" };
+
+/**
+ * @param {Request} request
+ * @param {Env} env
+ * @param {unknown} error
+ */
+async function answerProblem(request, env, error) {
+  // Only for the menu, so the problem is still reported when this fails too.
+  const person = await findSignedInPerson(request, env).catch(() => null);
   if (error instanceof RuleError) {
     const { code, message, next } = error;
-    const link = WAYS_ON[code] ?? FRONT_PAGE;
+    const link = WAYS_ON[code] ?? findStartPage(person);
     const status = code === "not_found" ? 404 : 400;
-    return answerHtml(writeProblemPage("That didn't work", { message, next, link }), { status });
+    const page = writeProblemPage("That didn't work", { message, next, link }, person);
+    return answerHtml(request, page, { status });
   }
   logProblem("Answering a page failed", error);
-  const page = writeProblemPage("Something broke", {
-    message: "The server hit a problem it didn't expect. It isn't something you did.",
-    next: "Try again in a minute. If it keeps happening, tell the person who runs this server.",
-    link: FRONT_PAGE,
-  });
-  return answerHtml(page, { status: 500 });
+  const page = writeProblemPage(
+    "Something broke",
+    {
+      message: "The server hit a problem it didn't expect. It isn't something you did.",
+      next: "Try again in a minute. If it keeps happening, tell the person who runs this server.",
+      link: findStartPage(person),
+    },
+    person,
+  );
+  return answerHtml(request, page, { status: 500 });
 }
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -223,31 +238,35 @@ async function answerWebsite(request, env, surroundings) {
   if (url.pathname === "/sign-in/callback") {
     return finishSignIn(request, env, surroundings.now, surroundings.fetcher);
   }
-  if (url.pathname === "/join") return answerJoin(request, env, surroundings.now);
   const person = await findSignedInPerson(request, env);
-  if (url.pathname === "/about" || (url.pathname === "/" && person === null)) {
-    const front = await describeFront(request, env, surroundings.now);
-    return answerHtml(person === null ? writeWelcomePage(front) : writeAboutPage(front, person));
+  const visit = { now: surroundings.now, person };
+  if (url.pathname === "/") return answerFront(request, env, visit);
+  if (url.pathname === "/join") return answerJoin(request, env, visit);
+  if (person === null) {
+    const hasAsked =
+      url.pathname === "/setup" && (await findVisitorStage(request, env)) === "asked";
+    return hasAsked ? redirectTo("/join") : redirectToSignIn(url);
   }
-  if (person === null) return redirectToSignIn(url);
   if (person.status !== "active") {
     const facts = await readServerFacts(request, env);
-    return answerHtml(writeJoinPage(person.name, facts, url.pathname + url.search));
+    // Someone connecting Claude goes on with that. Everything else needs setup first.
+    const returnTo = url.pathname === "/authorize" ? url.pathname + url.search : "/setup";
+    return answerHtml(request, writeJoinPage(person, facts, returnTo));
   }
   if (url.pathname === "/authorize") return showConsent(request, env, person);
   if (url.pathname === "/setup") return answerSetup(request, env, person);
   const page = await writeMemberPage(request, env, person);
-  if (page !== null) return answerHtml(page);
+  if (page !== null) return answerHtml(request, page);
   const missing = writeProblemPage(
     "Nothing here",
     {
       message: "There's no page at this address.",
-      next: "Go to the front page. It shows what is waiting for you.",
-      link: FRONT_PAGE,
+      next: "Go to your conversations. They show what is waiting for you.",
+      link: findStartPage(person),
     },
     person,
   );
-  return answerHtml(missing, { status: 404 });
+  return answerHtml(request, missing, { status: 404 });
 }
 
 const SETUP_CHECK_SECONDS = 20;
@@ -260,14 +279,14 @@ const SETUP_CHECK_SECONDS = 20;
  * @param {Person} person
  */
 async function answerSetup(request, env, person) {
-  const { origin, searchParams } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
   const overview = await askStore(env, { personId: person.id, via: "page" }, "readOverview");
   const isChecking = isWaitingElsewhere(overview.setupStep) && searchParams.get("check") !== "off";
   const writeTime = makeTimeWriter(readTimeZone(request));
   const isByHand = searchParams.get("by") === "hand";
   const site = describeSite(request, env);
-  return answerHtml(writeSetupPage(overview, { site, writeTime, isChecking, isByHand }), {
-    script: `${origin}${COPY_SCRIPT_PATH}`,
+  const page = writeSetupPage(overview, { site, writeTime, isChecking, isByHand });
+  return answerHtml(request, page, {
     ...(isChecking && { refresh: { seconds: SETUP_CHECK_SECONDS } }),
   });
 }
@@ -319,8 +338,8 @@ async function writeMemberPage(request, env, person) {
   if (section === "settings") {
     return writeSettingsPage(await askStore(env, actor, "readOverview"), origin);
   }
-  return section === ""
-    ? writeHomePage(await askStore(env, actor, "readOverview"), site, writeTime)
+  return section === "conversations"
+    ? writeConversationListPage(await askStore(env, actor, "readOverview"), site, writeTime)
     : null;
 }
 
@@ -344,7 +363,7 @@ async function answerForm(request, env, { fetcher }) {
   if (person === null) return redirectTo("/sign-in");
   const form = await readForm(request);
   if (pathname === "/authorize") {
-    if (person.status !== "active") return redirectTo("/");
+    if (person.status !== "active") return redirectTo("/setup");
     return finishConsent(request, form, env, person);
   }
   const name = pathname.startsWith("/do/") ? pathname.slice("/do/".length) : "";
@@ -362,7 +381,7 @@ async function answerForm(request, env, { fetcher }) {
       "Go back, reload the page, and try again.",
     );
   }
-  return typeof next === "string" ? redirectTo(next) : answerHtml(next.page);
+  return typeof next === "string" ? redirectTo(next) : answerHtml(request, next.page);
 }
 
 /** @param {Request} request */

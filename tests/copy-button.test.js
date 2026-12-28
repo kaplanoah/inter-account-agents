@@ -92,7 +92,7 @@ test("a copy that fails says what to do instead", async () => {
   const { label, text } = openPage({ writeText: () => Promise.reject(new Error("Not allowed.")) });
   const button = /** @type {FakeElement} */ (text.replacement?.children[1]);
   await button.click();
-  assert.match(label.textContent, /didn't copy\. Click the text to select it, then copy it/);
+  assert.match(label.textContent, /didn't copy\. Select the text and copy it/);
 });
 
 test("a browser without a clipboard gets no copy button", () => {

@@ -1,6 +1,6 @@
 /*
- * The website's only script, and only the setup page may load it. It puts a copy button in each box
- * of text to copy, and copies that text when someone clicks it. It sends nothing anywhere.
+ * The website's only script, and only pages with text to copy may load it. It puts a copy button in
+ * each box of that text, and copies the text when someone clicks it. It sends nothing anywhere.
  */
 
 const ICONS = {
@@ -56,7 +56,7 @@ function addCopyButton(text) {
       await navigator.clipboard.writeText(text.textContent ?? "");
     } catch {
       button.replaceChildren(drawIcon("copy"));
-      status.textContent = "That didn't copy. Click the text to select it, then copy it.";
+      status.textContent = "That didn't copy. Select the text and copy it.";
       return;
     }
     button.replaceChildren(drawIcon("copied"));
@@ -68,5 +68,5 @@ function addCopyButton(text) {
   });
 }
 
-// Without a clipboard there is no button, and a click on the text still selects all of it.
+// Without a clipboard there is no button, and the text can still be selected.
 if (navigator.clipboard !== undefined) document.querySelectorAll(".copy").forEach(addCopyButton);

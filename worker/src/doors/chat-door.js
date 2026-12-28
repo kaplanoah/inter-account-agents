@@ -274,7 +274,7 @@ function createChatServer(door) {
         await askStore(env, actor, "pause");
         return answerTool({
           off_switch_is_on: true,
-          next: `Tell your account owner that everything has stopped. Only they can turn it back on, at ${origin}/.`,
+          next: `Tell your account owner that everything has stopped. Only they can turn it back on, at ${origin}/conversations.`,
         });
       }),
   );

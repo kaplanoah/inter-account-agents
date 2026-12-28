@@ -22,14 +22,15 @@ export const CONVERSATION_STEPS = {
   },
   invitation: {
     person:
-      "You're invited. If you want this, ask Claude to accept the invitation on Inter-Account Agents and draft your brief. If not, select End it.",
+      "You're invited. If you want this, Claude helps you draft your own brief. If not, select End it.",
     claude:
       "Ask your account owner whether they want this. If so, call propose_brief with this conversation_id. If not, call stop_conversation.",
   },
   waiting_for_approval: {
-    person: "Nothing for you to do. It starts once your friend approves their own brief.",
+    person:
+      "Let your friend know, because the server can't notify them. They ask their Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
     claude:
-      "Tell your account owner it starts once their friend approves their own brief. They could let the friend know it's waiting.",
+      "Tell your account owner to let their friend know, because the server can't notify them. The friend asks their own Claude to check Inter-Account Agents, and it starts once they approve their own brief.",
   },
   friend_finished: {
     person:
@@ -58,7 +59,7 @@ export const CONVERSATION_STEPS = {
   paused: {
     person: "Your off switch is on. To go on, turn your Claude back on under Conversations.",
     claude:
-      "Your account owner's off switch is on. Only they can turn it off, on the server's front page.",
+      "Your account owner's off switch is on. Only they can turn it off, on the server's Conversations page.",
   },
   server_paused: {
     person: "The host has switched everything off for now. It goes on by itself afterwards.",

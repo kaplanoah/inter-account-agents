@@ -12,7 +12,7 @@ const MAX_KEY_LENGTH = 500;
 
 /**
  * What a button on the website does. It gives the path to show next, or a page to show at once.
- * @typedef {string | { page: string }} NextPage
+ * @typedef {string | { page: import("./pages/html.js").Page }} NextPage
  *
  * @typedef {object} ActionRequest
  * @property {import("./env.js").Env} env
@@ -52,11 +52,11 @@ async function findFriendAccount({ env, actor, readField, fetcher }) {
 const ACTIONS = {
   pause: async ({ env, actor }) => {
     await askStore(env, actor, "pause");
-    return "/";
+    return "/conversations";
   },
   unpause: async ({ env, actor }) => {
     await askStore(env, actor, "unpause");
-    return "/";
+    return "/conversations";
   },
   "approve-brief": async ({ env, actor, readField }) => {
     const brief = await askStore(env, actor, "approveBrief", { briefId: readField("briefId") });
@@ -64,7 +64,7 @@ const ACTIONS = {
   },
   "decline-brief": async ({ env, actor, readField }) => {
     await askStore(env, actor, "declineBrief", { briefId: readField("briefId") });
-    return "/";
+    return "/conversations";
   },
   "approve-action": async ({ env, actor, readField }) => {
     const { id } = await askStore(env, actor, "approveAction", {
@@ -96,7 +96,7 @@ const ACTIONS = {
   "delete-conversation": async ({ env, actor, readField }) => {
     const conversationId = readField("conversationId");
     await askStore(env, actor, "deleteConversation", { conversationId });
-    return "/";
+    return "/conversations";
   },
   "save-wake-settings": async (request) => {
     const { env, actor, readField } = request;

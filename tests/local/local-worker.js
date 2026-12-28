@@ -15,6 +15,7 @@ const GITHUB_USERS = new Map([
   ["ada", 1],
   ["sam", 2],
   ["stranger", 3],
+  ["eve", 4],
 ]);
 
 /** The real Worker in Cloudflare's own runtime, with every outside service played by the test. */

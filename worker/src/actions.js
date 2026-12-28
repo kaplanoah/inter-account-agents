@@ -165,7 +165,7 @@ const ACTIONS = {
     const { env, actor, readField } = request;
     const { signInId, username } = await findFriendAccount(request);
     await askStore(env, actor, "invitePerson", { signInId, username, name: readField("name") });
-    return "/people";
+    return "/people#everyone";
   },
   "make-join-link": async ({ env, origin, actor, person, writeTime }) => {
     const { token, expiresAt } = await askStore(env, actor, "makeJoinLink");

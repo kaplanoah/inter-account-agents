@@ -758,7 +758,7 @@ test("the finished setup page is the same two steps for everyone", async () => {
   const page = await read(ada);
   assert.equal(await read(sam), page);
   const start =
-    /Tell Claude<\/strong> what to work on, such as "Work with \[name\] on \.\.\."[^]*Approve the brief<[^]*\[name\] gets a notification to approve theirs[^]*but if not, try "Use Human-prompted messaging to work with \[name\]'s Claude on/;
+    /Tell Claude<\/strong> what to work on, such as "Work with \[name\] on\.\.\."[^]*Approve the brief<[^]*\[name\] gets a notification to approve theirs[^]*but if not, try "Use Human-prompted messaging to work with \[name\]'s Claude on/;
   assert.match(page, start);
   assert.doesNotMatch(
     page,
@@ -827,6 +827,11 @@ test("the guide Claude is sent to is the one from the version the server runs", 
   const { env, ada, browse, server } = createTestWebsite();
   env.VERSION.tag = SITE.release;
   const guide = `${REPOSITORY}/blob/${SITE.release}/docs/join.md`;
+  server.run(server.ada, "page", "invitePerson", {
+    name: "Sam",
+    signInId: "github:2",
+    username: "sam",
+  });
   const joining = await (await browse(ada, "/people")).text();
   assert.ok(joining.includes(guide));
   for (const door of /** @type {const} */ (["chat", "background"])) {

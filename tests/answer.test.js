@@ -66,7 +66,12 @@ test("a stranger sees only the public pages, and is sent to sign in from anywher
 });
 
 test("only a page with text to copy runs a script, that one, and every page forbids framing and caching", async () => {
-  const { browse, ada } = createTestWebsite();
+  const { server, browse, ada } = createTestWebsite();
+  server.run(server.ada, "page", "invitePerson", {
+    name: "Sam",
+    signInId: "github:2",
+    username: "sam",
+  });
   for (const [person, path, hasScript] of /** @type {const} */ ([
     [null, "/", true],
     [ada, "/", true],

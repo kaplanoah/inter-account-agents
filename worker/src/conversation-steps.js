@@ -105,14 +105,11 @@ export const CONVERSATION_STEPS = {
   },
 };
 
-/**
- * How a conversation starts, for someone who has never had one.
- * @param {string} [name] The other person's, if there is someone they can talk with.
- */
-export const describeConversationStart = (name = "[name]") => [
-  `**Ask Claude** to work with ${name}'s Claude on anything you like.`,
-  `**Approve the brief** at the link Claude gives you, and ask ${name} to approve theirs.`,
+/** How a conversation starts, for someone who has never had one. */
+export const CONVERSATION_START_STEPS = [
+  '**Tell Claude** what to work on, such as "Work with [name] on ..."',
+  "**Approve the brief** at the link Claude gives you, and ask [name] to approve theirs.",
 ];
 
-/** What to do when Claude doesn't think of this server. */
-export const CLAUDE_IS_UNSURE = `If Claude doesn't know what you mean, turn on **${CHAT_CONNECTOR}** in that chat.`;
+/** What to say when Claude doesn't think of this server. */
+export const CONVERSATION_START_HELP = `Claude should automatically detect who you want to collaborate with just from natural language, but if not, try "Use ${CHAT_CONNECTOR} to work with [name]'s Claude on ..."`;

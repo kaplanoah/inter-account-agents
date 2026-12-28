@@ -80,7 +80,7 @@ const STYLE = `
   dt { color: var(--muted); font-size: 0.9375rem; line-height: 1.75; }
   dd { margin: 0; white-space: pre-wrap; }
   ol, ul { padding-left: 1.4rem; }
-  li { margin-block: 0.4rem; }
+  li { margin-block: 0.4rem; text-wrap: pretty; }
   ul.plain { margin: 0; padding: 0; list-style: none; }
   ul.plain li { margin: 0; padding-block: 0.9rem; border-top: 1px solid var(--rule); }
   ul.plain li:first-child { padding-top: 0; border-top: 0; }

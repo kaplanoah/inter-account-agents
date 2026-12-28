@@ -21,13 +21,14 @@ export function describeSetup({ setupStep }, site) {
   const { instructions, byHand, here } = guide;
   // What Claude can do itself is in the guide, so it hears only the person's own part from here.
   const steps = here?.steps ?? byHand?.steps ?? [];
-  const link = here?.steps === undefined ? (byHand?.links[0] ?? here?.link) : undefined;
+  // The page that has the buttons those steps name. A link straight to Claude's connector form may
+  // not open it when it is followed from inside Claude.
+  const setupPage = here?.steps === undefined && byHand !== undefined ? "/setup?by=hand" : "/setup";
   return {
     step: `${guide.number} of ${SETUP_STEP_COUNT}: ${guide.title}`,
     instructions: [...instructions, ...steps, ...(byHand?.help ?? [])],
     guide: linkToFile("docs/join.md", site.release),
-    ...(link && { link: new URL(link.href, origin).href }),
-    setup_page: `${origin}/setup`,
+    setup_page: origin + setupPage,
   };
 }
 

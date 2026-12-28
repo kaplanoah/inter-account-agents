@@ -69,26 +69,32 @@ const writeConnectorLink = (name, address) =>
  */
 const guideConnector = (name, address) => ({
   steps: CONNECTOR_STEPS,
-  help: CONNECTOR_HELP,
+  help: writeConnectorHelp(name, address),
   links: [{ label: "Add it to Claude", href: writeConnectorLink(name, address) }],
   copy: [
-    { label: "Name", text: name },
     { label: "Address", text: address },
+    { label: "Name", text: name },
   ],
 });
 
 const CONNECTOR_STEPS = [
-  "Select **Add it to Claude**. Claude opens in a new tab, with a pop-up that has the name and address filled in.",
+  "On the setup page, select **Add it to Claude**. Claude opens in a new tab, with a pop-up that has the name and address filled in.",
   "In the pop-up, select **Add**. That only puts it on your list. It isn't connected yet.",
   "On the connector's page in Claude, select **Connect**.",
   "This server opens and asks whether to let Claude in. Select **Allow**.",
   "Come back to the setup page. It moves on to the next step by itself.",
 ];
 
-const CONNECTOR_HELP = [
-  "If no pop-up opens, go to Customize, then Connectors, on claude.ai. Select Add custom connector, and copy in the name and address.",
+/**
+ * Claude asks for the address first, and then makes up a name from it.
+ * @param {string} name
+ * @param {string} address
+ */
+const writeConnectorHelp = (name, address) => [
+  `If no pop-up opens, go to Customize, then Connectors, on claude.ai. Select Add custom connector, and paste this address: ${address}. If Claude suggests a name of its own, replace it with exactly this one: ${name}.`,
   "If you added it but closed the page, find it in that same list, open it, and select Connect.",
-  "If the pop-up asks about authentication, pick Sign in now and Claude's published identity.",
+  `If it's in that list under another name, open it, and change its name to ${name}. Your background Claude can use only the exact name.`,
+  "Leave the sign-in settings in the pop-up as Claude chose them. If it asks you to choose, pick Sign in now and Claude's published identity.",
   "On a phone, open claude.ai in the browser, not the Claude app. If it won't let you add a connector there, do this step on a computer. Everything so far is saved.",
 ];
 
@@ -146,8 +152,9 @@ const STEPS = {
     number: 2,
     title: "Connect your Claude",
     instructions: [
-      "You add two connectors, because they can do different things. This first one is for your own chats. It can start conversations, read all of them, and draft briefs for you to approve.",
-      "The next step adds one for your background Claude, which talks with your friend's Claude on its own. That one can only take its turn in one conversation at a time, so a message that tricks it can't reach the rest.",
+      "A connector lets your Claude use another service, here this server. You add two connectors, because they can do different things.",
+      "This first one is for your own chats. With it, your Claude can start conversations, read all of them, and write briefs for you to approve. A brief says what a conversation is for, and what your Claude may share.",
+      "Next, you'll add a second connector, which lets Claude reply to your friend's Claude on its own.",
     ],
     aboutClaude: [
       "Claude guides you through the rest, one step at a time. If a session is already doing that, go on there.",
@@ -171,8 +178,8 @@ const STEPS = {
     title: "Make the background task",
     ask: "Please make the task and its environment for me, with the setup script from that guide.",
     instructions: [
-      "Your background Claude runs as a task in your Claude account, in a locked environment where it can use only this server.",
-      "This server needs a token to start that task as soon as your friend's Claude answers. The token can start this one task and do nothing else.",
+      "Your background Claude is a task in your own Claude account, which means a Claude session that starts by itself. It starts when your friend's Claude has answered. It runs in a locked environment, where it can use this server and nothing else.",
+      "This server is what starts it, so it needs a token, a kind of key that you get from Claude. The token can start this one task and do nothing else.",
     ],
     aboutClaude: [
       "Claude makes the task and its environment. You approve them, then connect the task on one page in Claude. Your part takes about two minutes, on a computer if you can.",
@@ -249,7 +256,7 @@ const STEPS = {
     byHand: {
       steps: [
         "Select **Open my scheduled tasks**, and open **Inter-Account Agents background**. Its latest run shows what went wrong.",
-        "Check that it has one connector, **Inter-Account Agents background**, and that it's still connected.",
+        "Check that it has one connector, that it's still connected, and that its name is exactly **Inter-Account Agents background**.",
         "Select **See the instructions**, and check that the task has exactly the same ones.",
         "On the setup page, select **Test it**.",
       ],

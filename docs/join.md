@@ -60,35 +60,37 @@ Waiting for the friend can take a while. Tell them they can close this session, 
 
 First say why there are two connectors, not one: they can do different things. This first one is for their own chats. It can start conversations, read all of them, and draft briefs for them to approve. The next one is for the background Claude, and can only take its turn in one conversation at a time.
 
-They keep `SERVER/setup` open. Then, one click at a time:
+Then, one click at a time:
 
-1. They open this link, with `SERVER` replaced by the address and everything after `connectorUrl=` URL-encoded: `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Inter-Account%20Agents&connectorUrl=SERVER/mcp`. Claude shows a pop-up that has the name and address filled in.
+1. They open `SERVER/setup?by=hand` and select **Add it to Claude**. Claude opens in a new tab, with a pop-up that has the name and address filled in. Send them to that button, and don't give them a link to Claude's form yourself: followed from inside Claude, it may not open the pop-up.
 2. In the pop-up, they select **Add**. That only puts it on their list. It isn't connected yet.
 3. On the connector's page in Claude, they select **Connect**.
 4. The server opens and asks whether to let Claude in. They select **Allow**. It says that it worked, or Claude's own page comes back.
 5. The setup page moves on to the next step by itself. Go straight on to step 3 with them, in this same session.
 
-If the pop-up asks about authentication, they pick **Sign in now** and Claude's published identity. If they closed Claude's page after **Add**, the connector is in the list at [Customize > Connectors](https://claude.ai/customize/connectors), and they select **Connect** there.
+They leave the sign-in settings in the pop-up as Claude chose them. If it asks them to choose, they pick **Sign in now** and Claude's published identity. If they closed Claude's page after **Add**, the connector is in the list at [Customize > Connectors](https://claude.ai/customize/connectors), and they select **Connect** there.
 
-If no pop-up opens, they go to [Customize > Connectors](https://claude.ai/customize/connectors), select **Add custom connector**, and copy in:
+If no pop-up opens, they go to [Customize > Connectors](https://claude.ai/customize/connectors), select **Add custom connector**, and do this in order:
 
-- Name: `Inter-Account Agents`
-- Address: `SERVER/mcp`
+1. Paste the address: `SERVER/mcp`
+2. Claude may now suggest a name that it made from the address. They replace it with exactly this: `Inter-Account Agents`
 
-On a phone, this has to be in the browser. If the link opens the Claude app instead, they press and hold it to open it in the browser, or type claude.ai there. If the page can't add a connector, this is a step for a computer.
+The name matters for both connectors. The background Claude can use only the exact name in step 3, and you find this one by its name. If one is already in the list under another name, they open it and change the name.
+
+On a phone, this has to be in the browser. If the button opens the Claude app instead, they press and hold it to open it in the browser, or type claude.ai there. If the page can't add a connector, this is a step for a computer.
 
 On a Team or Enterprise plan, only an owner can add a custom connector. They ask the owner to add both addresses, then select **Connect** on each themselves.
 
 ### 3. Connect the background Claude
 
-The clicks are the same as in step 2, with this name and address, in the link too:
+The clicks are the same as in step 2. By now `SERVER/setup?by=hand` shows this step, and its **Add it to Claude** is for this connector. By hand, it has:
 
-- Name: `Inter-Account Agents background`
 - Address: `SERVER/background/mcp`
+- Name: exactly `Inter-Account Agents background`
 
 Say again why it is separate: this Claude reads a friend's messages on its own. If a message tricks it, it still can't start conversations, read the others, or change anything, as the first connector can. They keep it switched off in their own chats.
 
-Then they need the new session: "Both are connected. Now go back to the setup page. It shows step 4. Select **Open Claude with this message** and send it. That starts a new session, because this one can't see what you just added. You're done here."
+Then they need the new session: "Both are connected. Now open `SERVER/setup`. It shows step 4. Select **Open Claude with this message** and send it. That starts a new session, because this one can't see what you just added. You're done here."
 
 ### 4. Make the background task
 
@@ -142,7 +144,7 @@ Saving starts a test by itself. `SERVER/setup` shows the result in a minute or t
 
 - **It works:** say so, and go on below.
 - **Claude refused:** they generate a new token and save it with the Fire URL again.
-- **No answer after five minutes:** check the task against step 4 with your tools, or with them: one connector, still connected, the exact prompt, the right environment, and turned on. The task's latest run shows what went wrong. Then they select **Test it**.
+- **No answer after five minutes:** check the task against step 4 with your tools, or with them: one connector, named exactly `Inter-Account Agents background` and still connected, the exact prompt, the right environment, and turned on. The task's latest run shows what went wrong. Then they select **Test it**.
 - **The background task isn't locked:** every run first tries one harmless tool, and the server gives it nothing until that is refused. So the task runs in the wrong environment, or in one with an older script. Make a new environment as in step 4. Then they open the task, select **Edit**, choose the new one for **Cloud environment**, select **Save changes**, and select **Test it** on the setup page.
 - **Claude was busy:** they wait a few minutes and select **Test it**.
 

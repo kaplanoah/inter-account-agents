@@ -1,5 +1,5 @@
 import { findApprovedBrief } from "./brief-lookup.js";
-import { encryptContent, readContent } from "./content.js";
+import { readContent } from "./content.js";
 import { findConversationState, findOpenAction, findResumeTime } from "./conversation-state.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
@@ -10,6 +10,7 @@ import {
   findOpenQuestion,
   listClaimedAnswers,
 } from "./questions.js";
+import { isReportCurrent, saveReport } from "./reports.js";
 import { findConversationLife } from "./retention.js";
 import { refuseOverConversation } from "./rule-error.js";
 import { queueWakeup } from "./wakeups.js";
@@ -43,17 +44,54 @@ export function openIfEveryoneApproved(context, conversationId, approverId) {
   sql.exec("UPDATE conversations SET status = 'open' WHERE id = ?", conversationId);
   const [conversation] = sql
     .exec(
-      `SELECT created_by, EXISTS (SELECT 1 FROM messages WHERE conversation_id = ?1) AS has_messages
+      `SELECT created_by, EXISTS (SELECT 1 FROM messages WHERE conversation_id = ?1)
+         OR EXISTS (SELECT 1 FROM participants WHERE conversation_id = ?1 AND background_read_to > 0)
+         AS has_started
        FROM conversations WHERE id = ?1`,
       conversationId,
     )
     .toArray();
-  const nextSpeaker = conversation.has_messages ? approverId : conversation.created_by;
+  const nextSpeaker = conversation.has_started ? approverId : conversation.created_by;
   queueWakeup(context, nextSpeaker, conversationId, { isForMessagesOnly: false });
 }
 
 /**
- * Finishes one person's side. The others get a last wake-up to report to their own people, and
+ * Tells one person how it went, and leaves the conversation open. Anyone whose own Claude hasn't told
+ * them yet gets a wake-up for that, because no message may be coming to start it.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {string} conversationId
+ * @param {{ note: string, nextStep: string }} report
+ */
+export function reportForNow(context, { personId }, conversationId, report) {
+  saveReport(context, { conversationId, personId }, { status: "active", ...report });
+  // The report was this side's part, so only a message it hasn't read should start it again.
+  context.sql.exec(
+    `UPDATE wakeups SET is_for_messages_only = 1
+     WHERE status = 'waiting' AND conversation_id = ? AND person_id = ?`,
+    conversationId,
+    personId,
+  );
+  for (const { id } of listOtherParticipants(context, conversationId, personId)) {
+    const isActive = findParticipant(context, conversationId, id)?.status === "active";
+    if (isActive && !isReportCurrent(context, { conversationId, personId: id })) {
+      queueWakeup(context, id, conversationId, { isForMessagesOnly: false });
+    }
+  }
+}
+
+/**
+ * Whether every other side has told its owner how it went, with nothing said since.
+ * @param {Context} context
+ * @param {{ conversationId: string, personId: string }} side
+ */
+export const haveOthersReported = (context, { conversationId, personId }) =>
+  listOtherParticipants(context, conversationId, personId).every(({ id }) =>
+    isReportCurrent(context, { conversationId, personId: id }),
+  );
+
+/**
+ * Finishes one person's side for good, because someone ended the conversation. The others get a last wake-up to report to their own people, and
  * the conversation ends once every side is done, or a day later.
  * @param {Context} context
  * @param {Actor} actor
@@ -62,15 +100,8 @@ export function openIfEveryoneApproved(context, conversationId, approverId) {
  */
 export function finishSide(context, actor, conversationId, { note, nextStep }) {
   const { sql, now } = context;
-  const place = { conversationId, ownerId: actor.personId };
-  sql.exec(
-    `UPDATE participants SET status = 'done', note = ?, next_step = ?
-     WHERE conversation_id = ? AND person_id = ?`,
-    encryptContent(context, { ...place, column: "note" }, note),
-    encryptContent(context, { ...place, column: "next_step" }, nextStep),
-    conversationId,
-    actor.personId,
-  );
+  const side = { conversationId, personId: actor.personId };
+  saveReport(context, side, { status: "done", note, nextStep });
   sql.exec(
     `UPDATE briefs SET status = 'ended' WHERE conversation_id = ? AND person_id = ?
        AND status IN ('approved', 'proposed')`,
@@ -87,8 +118,8 @@ export function finishSide(context, actor, conversationId, { note, nextStep }) {
     conversationId,
     actor.personId,
   );
-  closeQuestion(context, { conversationId, personId: actor.personId });
-  endWait(context, { conversationId, personId: actor.personId });
+  closeQuestion(context, side);
+  endWait(context, side);
   const [{ unfinished }] = sql
     .exec(
       `SELECT COUNT(*) AS unfinished FROM participants
@@ -281,6 +312,7 @@ function describeConversation(context, actor, conversation) {
     question: findOpenQuestion(context, { conversationId: id, personId: actor.personId }),
     note: participant.note,
     nextStep: participant.nextStep,
+    reportedAt: participant.reportedAt,
     state: findConversationState(context, actor.personId, conversation),
     resumesAt: findResumeTime(context, id, actor.personId),
     openActionId: findOpenAction(context, id, actor.personId)?.id ?? null,

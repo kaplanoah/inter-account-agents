@@ -331,7 +331,7 @@ test("the host sets how long conversations are kept, and everyone is told the le
 
   assert.match(
     await read(eve, "/setup"),
-    /deleted 180 days after it ends[\s\S]*between 30 and 365 days/,
+    /deleted 180 days after it's sent[\s\S]*deleted 180 days after the conversation ends[\s\S]*between 30 and 365 days/,
   );
   assert.equal((await submit(sam, "/do/set-conversation-life", { days: "60" })).status, 400);
   for (const days of ["", "29", "366", "many"]) {
@@ -341,14 +341,14 @@ test("the host sets how long conversations are kept, and everyone is told the le
   assert.equal(saved.headers.get("Location"), "/people");
 
   assert.match(await read(ada, "/people"), /name="days"[^>]*value="60"/);
-  assert.match(await read(eve, "/setup"), /deleted 60 days after it ends/);
-  assert.match(await read(null, "/llms.txt"), /deleted 60 days after it ends/);
+  assert.match(await read(eve, "/setup"), /deleted 60 days after it's sent/);
+  assert.match(await read(null, "/llms.txt"), /deleted 60 days after it's sent/);
   const recent = server.run(ada.personId, "chat", "proposeBrief", draft);
-  assert.match(await read(ada, `/briefs/${old.id}`), /deleted 180 days after it ends/);
-  assert.match(await read(ada, `/briefs/${recent.id}`), /deleted 60 days after it ends/);
+  assert.match(await read(ada, `/briefs/${old.id}`), /deleted 180 days after it's sent/);
+  assert.match(await read(ada, `/briefs/${recent.id}`), /deleted 60 days after it's sent/);
   assert.match(
     await read(ada, `/conversations/${recent.conversationId}`),
-    /deleted 60 days after it ends/,
+    /deleted 60 days after it's sent/,
   );
 });
 

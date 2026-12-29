@@ -144,9 +144,9 @@ export class ServerStore extends DurableObject {
     const deadline = Date.now() + WAIT_MS;
     while (Date.now() < deadline) {
       const answer = runOperation(this.#open(), actor, "readNewMessages", { code });
-      if (!answer.isAllowed || answer.value.messages.length > 0 || answer.value.status !== "open") {
-        return answer;
-      }
+      if (!answer.isAllowed) return answer;
+      const { messages, status, haveOthersReported } = answer.value;
+      if (messages.length > 0 || status !== "open" || haveOthersReported) return answer;
       await this.#waitForChange(deadline - Date.now());
     }
     const answer = runOperation(this.#open(), actor, "countEmptyWait", { code });

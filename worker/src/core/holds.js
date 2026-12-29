@@ -1,32 +1,69 @@
-import { DAY_MS, LIMITS } from "./limits.js";
+import { DAY_MS, HOUR_MS, LIMITS } from "./limits.js";
+import { RuleError } from "./rule-error.js";
 
 /**
- * Why someone's background Claude isn't started for a while, and until when. `daily_limit` is this
- * server's own limit. `resting` is Claude's: most often their plan has run out of usage. `broken`
+ * Why someone's background Claude isn't started for a while, and until when. `hourly_limit` and
+ * `daily_limit` are this server's own limits. `resting` is Claude's: most often their plan has run out of usage. `broken`
  * is a task that needs fixing, still tried now and then.
- * @typedef {{ reason: "daily_limit" | "resting" | "broken", until: number }} Hold
+ * @typedef {{ reason: "hourly_limit" | "daily_limit" | "resting" | "broken", until: number }} Hold
  * @typedef {import("./log.js").Context} Context
  */
 
+/** @type {{ reason: "hourly_limit" | "daily_limit", most: number, windowMs: number }[]} */
+const START_LIMITS = [
+  { reason: "hourly_limit", most: LIMITS.wakeupsPerPersonPerHour, windowMs: HOUR_MS },
+  { reason: "daily_limit", most: LIMITS.wakeupsPerPersonPerDay, windowMs: DAY_MS },
+];
+
 /**
- * When someone may next be woken: now, or once their oldest of today's wake-ups is a day old.
+ * The limit on starts someone has reached, and when their oldest counted start drops out of it. The
+ * one that lasts longest, if they have reached both.
  * @param {Context} context
  * @param {string} personId
+ * @returns {Hold | null}
  */
-export function findNextAllowedWakeup({ sql, now }, personId) {
-  const sentToday = sql
-    .exec(
-      "SELECT sent_at FROM wakeup_counts WHERE person_id = ? AND sent_at > ? ORDER BY sent_at DESC",
-      personId,
-      now - DAY_MS,
-    )
-    .toArray();
-  const oldestCounted = sentToday[LIMITS.wakeupsPerPersonPerDay - 1];
-  return oldestCounted === undefined ? now : oldestCounted.sent_at + DAY_MS;
+function findStartLimit({ sql, now }, personId) {
+  /** @type {Hold | null} */
+  let reached = null;
+  for (const { reason, most, windowMs } of START_LIMITS) {
+    const [oldestCounted] = sql
+      .exec(
+        `SELECT sent_at FROM wakeup_counts WHERE person_id = ? AND sent_at > ?
+         ORDER BY sent_at DESC LIMIT 1 OFFSET ?`,
+        personId,
+        now - windowMs,
+        most - 1,
+      )
+      .toArray();
+    if (oldestCounted === undefined) continue;
+    const until = oldestCounted.sent_at + windowMs;
+    if (reached === null || until > reached.until) reached = { reason, until };
+  }
+  return reached;
 }
 
 /**
- * Counts one start toward the daily limit.
+ * Throws if someone's background Claude has started as often as it may for now.
+ * @param {Context} context
+ * @param {string} personId
+ * @param {{ whose: string, next: (when: string) => string }} words
+ */
+export function requireStartAllowed(context, personId, { whose, next }) {
+  const limit = findStartLimit(context, personId);
+  if (limit === null) return;
+  const [count, when] =
+    limit.reason === "hourly_limit"
+      ? [`${LIMITS.wakeupsPerPersonPerHour} times in the last hour`, "in an hour"]
+      : [`${LIMITS.wakeupsPerPersonPerDay} times in the last day`, "tomorrow"];
+  throw new RuleError(
+    limit.reason,
+    `${whose} background Claude has already started ${count}.`,
+    next(when),
+  );
+}
+
+/**
+ * Counts one start toward the hourly and the daily limit.
  * @param {Context} context
  * @param {string} personId
  */
@@ -58,8 +95,7 @@ export function findHold(context, personId) {
   if (held !== null && held.retryAt > context.now) {
     return { reason: held.reason, until: held.retryAt };
   }
-  const allowedAt = findNextAllowedWakeup(context, personId);
-  return allowedAt > context.now ? { reason: "daily_limit", until: allowedAt } : null;
+  return findStartLimit(context, personId);
 }
 
 /**

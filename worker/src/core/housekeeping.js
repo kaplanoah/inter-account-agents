@@ -3,7 +3,7 @@ import { holdTask } from "./holds.js";
 import { findNextNoticeTime } from "./invitation-notices.js";
 import { DAY_MS, LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
-import { deleteOldConversations } from "./retention.js";
+import { deleteOldContent, deleteOldConversations } from "./retention.js";
 import { readTaskStatus, saveTaskStatus } from "./task-status.js";
 import { queueWakeup } from "./wakeups.js";
 
@@ -17,6 +17,7 @@ export function tidyUp(context) {
   endOldBriefs(context);
   endOldTurns(context);
   endOldConversations(context);
+  deleteOldContent(context);
   deleteOldConversations(context);
   deleteOldData(context);
 }
@@ -116,15 +117,20 @@ function hasAnswered({ sql }, turn) {
   return turn.is_opened === 1 && last?.sender_id === turn.person_id;
 }
 
-/** @param {Context} context */
+/**
+ * Ends the conversations someone ended a while ago, and invitations nobody answered.
+ * @param {Context} context
+ */
 function endOldConversations(context) {
-  const closed = context.sql
+  const old = context.sql
     .exec(
-      "SELECT id FROM conversations WHERE status = 'closing' AND closing_at <= ?",
+      `SELECT id FROM conversations WHERE status = 'closing' AND closing_at <= ?
+         OR status = 'invited' AND created_at <= ?`,
       context.now - LIMITS.closingMs,
+      context.now - LIMITS.invitationLifeMs,
     )
     .toArray();
-  for (const { id } of closed) endConversation(context, id);
+  for (const { id } of old) endConversation(context, id);
 }
 
 /** @param {Context} context */

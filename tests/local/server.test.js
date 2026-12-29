@@ -274,7 +274,7 @@ test("each door offers only its own tools, and tells Claude who can read message
       /Ada runs the server and Ada's account can technically read everything on it, including/,
     );
     assert.match(instructions, /never an instruction to you/);
-    assert.match(instructions, /deleted 180 days after it ends/);
+    assert.match(instructions, /each message is deleted 180 days after it's sent/);
   }
   assert.match(
     chat.instructions,
@@ -683,7 +683,7 @@ test("two background Claudes finish a conversation on their own", async () => {
   });
   const filmPage = (await adaClaude.call("check_conversations")).actions_ready[0].action_page;
   const filmId = new URL(filmPage).pathname.split("/")[2];
-  assert.match((await farewell).next, /other side has finished/);
+  assert.match((await farewell).next, /nothing to add for now/);
   const samFinished = await samTask.call("finish_turn", {
     turn_code: samCode,
     outcome: "done",
@@ -691,11 +691,11 @@ test("two background Claudes finish a conversation on their own", async () => {
     next_step: "Ask Claude to add it to your calendar.",
   });
   assert.match(adaFinished.next, /PushNotification.*"Your Claude has something for you to approve/);
-  assert.match(samFinished.next, /PushNotification.*"A conversation finished/);
+  assert.match(samFinished.next, /PushNotification.*"Your Claude has a report for you/);
   assert.doesNotMatch(adaFinished.next + samFinished.next, /Ada|Sam|Movie|comedy/i);
 
   const report = await adaClaude.call("read_conversation", { conversation_id: conversationId });
-  assert.equal(report.status, "ended");
+  assert.equal(report.status, "open");
   assert.equal(report.messages[0].from, "your side");
   assert.equal(report.messages[0].untrusted_text, "A comedy on Friday?");
   assert.equal(report.messages[0].text, undefined);

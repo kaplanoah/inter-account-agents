@@ -9,7 +9,7 @@ import { findSetupStep } from "./setup.js";
 /**
  * Where a conversation stands for one person, down to what is holding it up. Every state has words
  * for what to do about it in `conversation-steps.js`.
- * @typedef {"over" | "question" | "draft" | "invitation" | "waiting_for_approval" | "friend_to_tell" | "friend_finished" | "question_closed" | "brief_used_up" | "friends_brief_used_up" | "paused" | "server_paused" | "setup_needed" | "resting" | "daily_limit" | "friend_resting" | "action_waiting" | "going"} ConversationState
+ * @typedef {"over" | "question" | "draft" | "invitation" | "waiting_for_approval" | "friend_to_tell" | "friend_finished" | "question_closed" | "brief_used_up" | "friends_brief_used_up" | "paused" | "server_paused" | "setup_needed" | "resting" | "hourly_limit" | "daily_limit" | "friend_resting" | "action_waiting" | "going" | "quiet"} ConversationState
  * @typedef {import("./log.js").Context} Context
  */
 
@@ -24,7 +24,25 @@ function canStillSend(context, conversationId, personId) {
 }
 
 /**
- * What someone can still decide or have done from a conversation that is over.
+ * Whether a background Claude is at work in a conversation, or about to be.
+ * @param {Context} context
+ * @param {string} conversationId
+ */
+function isAnyoneBusy({ sql, now }, conversationId) {
+  const [{ is_busy: isBusy }] = sql
+    .exec(
+      `SELECT EXISTS (SELECT 1 FROM turns WHERE conversation_id = ?1 AND expires_at > ?2)
+         OR EXISTS (SELECT 1 FROM wakeups WHERE conversation_id = ?1 AND status = 'waiting')
+         AS is_busy`,
+      conversationId,
+      now,
+    )
+    .toArray();
+  return isBusy === 1;
+}
+
+/**
+ * What someone can still decide or have done from a conversation.
  * @param {Context} context
  * @param {string} conversationId
  * @param {string} personId
@@ -81,7 +99,9 @@ export function findConversationState(context, personId, { id, status, participa
   if (isServerPaused(context)) return "server_paused";
   if (findSetupStep(context, personId) !== "done") return "setup_needed";
   const hold = findHeldTurn(context, id, personId);
-  if (hold !== null) return hold.reason === "daily_limit" ? "daily_limit" : "resting";
+  if (hold !== null) return hold.reason === "broken" ? "resting" : hold.reason;
   const isFriendHeld = friends.some((friend) => findHeldTurn(context, id, friend.id) !== null);
-  return isFriendHeld ? "friend_resting" : "going";
+  if (isFriendHeld) return "friend_resting";
+  if (findOpenAction(context, id, personId) !== null) return "action_waiting";
+  return isAnyoneBusy(context, id) ? "going" : "quiet";
 }

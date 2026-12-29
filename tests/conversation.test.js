@@ -180,19 +180,47 @@ test("sending stops the moment either brief's end date passes", () => {
 
 test("a brief can be renewed for a few days after it ends, and then the conversation is over", () => {
   const { server, ada, sam } = createPair();
-  const conversationId = server.openConversation(ada, sam);
-  server.passTime(LIMITS.defaultBriefDays * DAY_MS + DAY_MS);
+  const week = { days: 7 };
+  const briefs = { starterBrief: week, friendBrief: week };
+  const conversationId = server.openConversation(ada, sam, briefs);
+  server.passTime(8 * DAY_MS);
   tidyUp(server.context);
   for (const person of [ada, sam]) {
-    const { id } = server.run(person, "chat", "proposeBrief", { conversationId, goal: "Again." });
+    const again = { conversationId, goal: "Again.", ...week };
+    const { id } = server.run(person, "chat", "proposeBrief", again);
     server.run(person, "page", "approveBrief", { briefId: id });
   }
   server.run(ada, "chat", "sendMessage", { conversationId, text: "Back again" });
 
-  server.passTime(LIMITS.defaultBriefDays * DAY_MS + LIMITS.renewalGraceMs);
+  server.passTime(7 * DAY_MS + LIMITS.renewalGraceMs);
   tidyUp(server.context);
   const late = { conversationId, goal: "Once more." };
   assert.equal(server.refuse(ada, "chat", "proposeBrief", late), "conversation_over");
+});
+
+test("a brief has no limit and no end unless its owner asks for one", () => {
+  const { server, ada, sam } = createPair();
+  const conversationId = server.openConversation(ada, sam);
+  for (let count = 0; count < 2 * LIMITS.maxMessagesPerBrief; count += 1) {
+    server.run(ada, "chat", "sendMessage", { conversationId, text: `Message ${count}` });
+  }
+  server.passTime(1000 * DAY_MS);
+  tidyUp(server.context);
+  server.run(sam, "chat", "sendMessage", { conversationId, text: "Still here" });
+});
+
+test("an invitation nobody answers ends after 30 days", () => {
+  const { server, ada, sam } = createPair();
+  const draft = { friendId: sam, topic: "Dinner", goal: "Agree on a time." };
+  const { id, conversationId } = server.run(ada, "chat", "proposeBrief", draft);
+  server.run(ada, "page", "approveBrief", { briefId: id });
+  const readStatus = () => server.run(ada, "page", "readConversation", { conversationId }).status;
+  server.passTime(30 * DAY_MS - 1);
+  tidyUp(server.context);
+  assert.equal(readStatus(), "invited");
+  server.passTime(1);
+  tidyUp(server.context);
+  assert.equal(readStatus(), "ended");
 });
 
 test("a brief whose end date has passed can't be approved", () => {

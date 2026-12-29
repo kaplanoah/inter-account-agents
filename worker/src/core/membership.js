@@ -15,7 +15,9 @@ import { refuseUnknownConversation } from "./rule-error.js";
 export function findParticipant(context, conversationId, personId) {
   const [row] = context.sql
     .exec(
-      "SELECT * FROM participants WHERE conversation_id = ? AND person_id = ?",
+      `SELECT participants.*, written_at FROM participants
+         LEFT JOIN reports USING (conversation_id, person_id)
+       WHERE conversation_id = ? AND person_id = ?`,
       conversationId,
       personId,
     )
@@ -26,6 +28,7 @@ export function findParticipant(context, conversationId, personId) {
     status: /** @type {"invited" | "active" | "needs_owner" | "done"} */ (row.status),
     note: readContent(context, { ...place, column: "note" }, row.note),
     nextStep: readContent(context, { ...place, column: "next_step" }, row.next_step),
+    reportedAt: /** @type {number | null} */ (row.written_at),
     personReadTo: /** @type {number} */ (row.person_read_to),
     backgroundReadTo: /** @type {number} */ (row.background_read_to),
   };

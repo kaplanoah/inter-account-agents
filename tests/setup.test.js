@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
 import { createTables } from "../worker/src/core/schema.js";
 import { tidyUp } from "../worker/src/core/housekeeping.js";
-import { LIMITS } from "../worker/src/core/limits.js";
+import { HOUR_MS, LIMITS } from "../worker/src/core/limits.js";
 import { isFireUrl } from "../worker/src/delivery.js";
 import { failWakeup, claimWakeups } from "../worker/src/core/wakeups.js";
 import { describeSetup, suggestAfterOverview } from "../worker/src/doors/next-steps.js";
@@ -154,13 +154,17 @@ test("a test code works only for its owner, once, in time, and opens no conversa
   );
 });
 
-test("tests count toward the daily limit, and only the website can start one", () => {
+test("tests count toward the limits on starts, and only the website can start one", () => {
   const server = createTestServer();
   const { ada } = server;
   assert.equal(server.refuse(ada, "page", "startTaskTest"), "no_task");
   server.run(ada, "page", "saveWakeSettings", { fireUrl: "https://x.test", sealedKey: "k" });
   assert.equal(server.refuse(ada, "chat", "startTaskTest"), "not_allowed");
   for (let count = 0; count < LIMITS.wakeupsPerPersonPerDay; count += 1) {
+    if (count === LIMITS.wakeupsPerPersonPerHour) {
+      assert.equal(server.refuse(ada, "page", "startTaskTest"), "hourly_limit");
+    }
+    if (count % LIMITS.wakeupsPerPersonPerHour === 0) server.passTime(HOUR_MS);
     server.run(ada, "page", "startTaskTest");
   }
   assert.equal(server.refuse(ada, "page", "startTaskTest"), "daily_limit");

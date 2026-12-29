@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readBrief } from "./brief-lookup.js";
 import { encryptContent, requireReadable } from "./content.js";
-import { DAY_MS, LIMITS } from "./limits.js";
+import { DAY_MS, LIMITS, NO_END, NO_MESSAGE_LIMIT } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { openIfEveryoneApproved } from "./conversations.js";
 import { queueInvitationNotice } from "./invitation-notices.js";
@@ -59,8 +59,11 @@ function checkNewConversation(context, actor, { topic, friendId, friendAccount }
   };
 }
 
-/** @param {BriefDraft} draft */
-function checkBrief(draft) {
+/**
+ * @param {BriefDraft} draft
+ * @param {number} now
+ */
+function checkBrief(draft, now) {
   const part = { maxLength: LIMITS.briefPartLength };
   return {
     goal: checkPlainText(draft.goal, { ...part, name: "goal" }),
@@ -80,14 +83,19 @@ function checkBrief(draft) {
       name: "message limit",
       min: 1,
       max: LIMITS.maxMessagesPerBrief,
-      fallback: LIMITS.defaultMessagesPerBrief,
+      fallback: NO_MESSAGE_LIMIT,
     }),
-    days: checkWholeNumber(draft.days, {
-      name: "number of days",
-      min: 1,
-      max: LIMITS.maxBriefDays,
-      fallback: LIMITS.defaultBriefDays,
-    }),
+    endsAt:
+      draft.days === undefined
+        ? NO_END
+        : now +
+          DAY_MS *
+            checkWholeNumber(draft.days, {
+              name: "number of days",
+              min: 1,
+              max: LIMITS.maxBriefDays,
+              fallback: LIMITS.maxBriefDays,
+            }),
   };
 }
 
@@ -100,8 +108,8 @@ function checkBrief(draft) {
  */
 export function countNewConversation(context, actor, draft) {
   checkNewConversation(context, actor, draft);
-  checkBrief(draft);
   const { sql, now } = context;
+  checkBrief(draft, now);
   const [{ count }] = sql
     .exec(
       "SELECT COUNT(*) AS count FROM log WHERE person_id = ? AND action = 'start_conversation' AND at > ?",
@@ -180,7 +188,7 @@ export function proposeBrief(context, actor, draft) {
     conversationId,
     actor.personId,
   );
-  const { goal, mayShare, mayAgree, messageLimit, days } = checkBrief(draft);
+  const { goal, mayShare, mayAgree, messageLimit, endsAt } = checkBrief(draft, now);
   const id = randomUUID();
   const place = { conversationId, ownerId: id };
   sql.exec(
@@ -194,7 +202,7 @@ export function proposeBrief(context, actor, draft) {
     encryptContent(context, { ...place, column: "may_share" }, mayShare),
     encryptContent(context, { ...place, column: "may_agree" }, mayAgree),
     messageLimit,
-    now + days * DAY_MS,
+    endsAt,
     now,
   );
   recordInLog(context, actor, "propose_brief", { conversationId, briefId: id });

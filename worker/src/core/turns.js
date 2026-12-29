@@ -1,9 +1,15 @@
 import { proposeAction } from "./agreed-actions.js";
 import { findApprovedBrief } from "./brief-lookup.js";
-import { encryptContent, requireReadable } from "./content.js";
-import { finishSide, hasMessagesBefore, listMessages } from "./conversations.js";
+import { requireReadable } from "./content.js";
+import {
+  finishSide,
+  hasMessagesBefore,
+  haveOthersReported,
+  listMessages,
+  reportForNow,
+} from "./conversations.js";
 import { passesCheck, startCheck } from "./guard.js";
-import { countWakeup, findNextAllowedWakeup, forgetHold } from "./holds.js";
+import { countWakeup, forgetHold, requireStartAllowed } from "./holds.js";
 import { isNoticeCode } from "./invitation-notices.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
@@ -19,6 +25,7 @@ import {
   listClaimedAnswers,
   saveClaimedAnswer,
 } from "./questions.js";
+import { saveReport } from "./reports.js";
 import { RuleError } from "./rule-error.js";
 import { hashSecret } from "./secrets.js";
 import { isTestCode } from "./task-tests.js";
@@ -130,13 +137,10 @@ function wakeSleepingTurn(context, actor, { code, sleeping, ownerAnswer }) {
       "Only they can give it, by writing in this chat. If they have, call open_turn again with only the turn_code, and then with their exact words in owner_answer. If not, stop here.",
     );
   }
-  if (findNextAllowedWakeup(context, actor.personId) > now) {
-    throw new RuleError(
-      "daily_limit",
-      `Your account owner's background Claude has already started ${LIMITS.wakeupsPerPersonPerDay} times today.`,
-      `Stop here. ${IF_OWNER_REPLIED}`,
-    );
-  }
+  requireStartAllowed(context, actor.personId, {
+    whose: "Your account owner's",
+    next: () => `Stop here. ${IF_OWNER_REPLIED}`,
+  });
   const { conversationId, questionId, brief } = sleeping;
   const side = { conversationId, personId: actor.personId };
   const rule = { name: "owner's answer", maxLength: LIMITS.messageLength };
@@ -196,7 +200,9 @@ export function openTurn(context, actor, { code, guardAnswer, ownerAnswer }) {
     resumeTask(context, actor.personId);
     recordInLog(context, actor, "open_turn", { conversationId, briefId: brief.id });
   }
-  const { status } = requireConversation(context, actor, conversationId);
+  const { status, participant } = requireConversation(context, actor, conversationId);
+  const lastReport =
+    participant.note === "" ? null : { note: participant.note, nextStep: participant.nextStep };
   const side = { conversationId, personId: actor.personId };
   const ownerAnswers = keepNewestMessages(
     listClaimedAnswers(context, side).filter(({ briefId }) => briefId === brief.id),
@@ -204,13 +210,15 @@ export function openTurn(context, actor, { code, guardAnswer, ownerAnswer }) {
   );
   const messages = keepNewestMessages(
     listMessages(context, conversationId, actor.personId),
-    LIMITS.turnMessagesLength - JSON.stringify(ownerAnswers).length,
+    LIMITS.turnMessagesLength - JSON.stringify({ ownerAnswers, lastReport }).length,
   );
   markReadByBackground(context, conversationId, actor.personId, messages);
   return {
     ownerName: findPerson(context, actor.personId)?.name,
     brief,
     status,
+    haveOthersReported: haveOthersReported(context, side),
+    lastReport,
     ownerAnswers,
     messages,
     hasEarlierMessages: hasMessagesBefore(context, conversationId, messages),
@@ -246,6 +254,7 @@ export function readNewMessages(context, actor, { code }) {
   markReadByBackground(context, conversationId, actor.personId, messages);
   return {
     status,
+    haveOthersReported: haveOthersReported(context, { conversationId, personId: actor.personId }),
     messages,
     hasEarlierMessages: messages.length < unread.length,
     conversationId,
@@ -287,8 +296,8 @@ function endTurn({ sql, now }, codeHash) {
 
 /**
  * How a background Claude ends its session: waiting for the other person, asking its owner, or
- * finished. Gives the question as it was checked, and the wait of a chat that can stay open, if
- * there is one.
+ * telling its owner how it went. Only people end a conversation, so it stays open after that. Gives
+ * the question as it was checked, and the wait of a chat that can stay open, if there is one.
  * @param {Context} context
  * @param {Actor} actor
  * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", question?: string, note?: string, nextStep?: string, action?: import("./agreed-actions.js").ActionDraft, canWait?: boolean }} input
@@ -311,21 +320,19 @@ export function finishTurn(context, actor, input) {
   forgetHold(context, actor.personId);
   recordInLog(context, actor, `finish_turn_${outcome}`, { conversationId, briefId: brief.id });
   if (outcome === "done") {
-    finishSide(context, actor, conversationId, report);
+    const { status } = requireConversation(context, actor, conversationId);
+    if (status === "open") {
+      reportForNow(context, actor, conversationId, report);
+      endTurn(context, codeHash);
+    } else {
+      finishSide(context, actor, conversationId, report);
+    }
     if (action !== undefined) proposeAction(context, actor, conversationId, action);
     return { asked: null, wait: null };
   }
   const side = { conversationId, personId: actor.personId };
   if (outcome === "needs_owner") {
-    const place = { conversationId, ownerId: actor.personId };
-    context.sql.exec(
-      `UPDATE participants SET status = 'needs_owner', note = ?, next_step = ?
-       WHERE conversation_id = ? AND person_id = ?`,
-      encryptContent(context, { ...place, column: "note" }, report.note),
-      encryptContent(context, { ...place, column: "next_step" }, report.nextStep),
-      conversationId,
-      actor.personId,
-    );
+    saveReport(context, side, { status: "needs_owner", ...report });
     const text = checkQuestion(question);
     askOwner(context, side, { question: text, codeHash, brief });
     endTurn(context, codeHash);

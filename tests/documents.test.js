@@ -50,7 +50,7 @@ test("the documents give the limits the code keeps", () => {
   const days = (/** @type {number} */ milliseconds) => `${milliseconds / DAY_MS} days`;
   for (const [what, time] of [
     ["Who you are", `at most ${LIMITS.maxConversationLifeDays} days`],
-    ["Conversations", `for ${LIMITS.defaultConversationLifeDays} days after it ends`],
+    ["Conversations", `for ${LIMITS.defaultConversationLifeDays} days after it's written`],
     ["A log of who did what", days(LIMITS.logLifeMs)],
     ["Sign-ins", `${days(LIMITS.webSessionMs)} for the website`],
   ]) {
@@ -64,16 +64,22 @@ test("the documents give the limits the code keeps", () => {
   );
   const joining = readFileSync("docs/join.md", "utf8");
   assert.ok(joining.includes(`${LIMITS.defaultConversationLifeDays} days unless`));
-  assert.ok(joining.includes(`at most ${LIMITS.wakeupsPerPersonPerDay} a day`));
+  assert.ok(
+    joining.includes(
+      `at most ${LIMITS.wakeupsPerPersonPerHour} an hour and at most ${LIMITS.wakeupsPerPersonPerDay} a day`,
+    ),
+  );
   const starts = [...security.matchAll(/(\d+) starts/g)].map(([, count]) => Number(count));
   assert.deepEqual([...new Set(starts)], [LIMITS.wakeupsPerPersonPerDay]);
   for (const document of [security, howItWorks]) {
-    assert.ok(document.includes(`at most ${LIMITS.wakeupsPerPersonPerDay} times a day`));
+    assert.ok(
+      document.includes(
+        `at most ${LIMITS.wakeupsPerPersonPerHour} times an hour and at most ${LIMITS.wakeupsPerPersonPerDay} times a day`,
+      ),
+    );
   }
   assert.ok(
-    howItWorks.includes(
-      `${LIMITS.defaultMessagesPerBrief} messages or ${LIMITS.defaultBriefDays} days`,
-    ),
+    howItWorks.includes(`answered within ${days(LIMITS.invitationLifeMs)} of being drafted`),
   );
 });
 
@@ -100,7 +106,16 @@ test("nothing new is stored without the privacy page being checked", () => {
         "log",
         "messages",
       ],
-      ...["participants", "people", "questions", "settings", "task_holds", "task_status", "turns"],
+      ...[
+        "participants",
+        "people",
+        "questions",
+        "reports",
+        "settings",
+        "task_holds",
+        "task_status",
+        "turns",
+      ],
       ...["unused_keys", "usernames", "waits"],
       ...["wake_settings", "wakeup_counts", "wakeups", "web_sessions"],
     ],

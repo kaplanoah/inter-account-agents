@@ -6,7 +6,7 @@ import {
   writeActionTime,
 } from "../action-words.js";
 import { BACKGROUND_CONNECTOR, CHAT_CONNECTOR } from "../connector-names.js";
-import { LIMITS } from "../core/limits.js";
+import { LIMITS, NO_END, NO_MESSAGE_LIMIT } from "../core/limits.js";
 import {
   CONVERSATION_STEPS,
   CONVERSATION_START_HELP,
@@ -58,9 +58,10 @@ const writePrivacyText = ({ hostName, lifeDays }) =>
       talk with can keep what you send.
     </p>
     <p>
-      Leave out passwords, financial and medical details, and confidential work. A conversation
-      started now is deleted ${lifeDays} days after it ends, or when you or the other person deletes
-      it. A deleted conversation can't be recovered from the server.
+      Leave out passwords, financial and medical details, and confidential work. In a conversation
+      started now, each message is deleted ${lifeDays} days after it's sent. The rest is deleted
+      ${lifeDays} days after the conversation ends, and all of it when you or the other person
+      deletes it. A deleted conversation can't be recovered from the server.
     </p>
     <p>
       Per the <a href="/privacy">privacy policy</a>, ${hostName} can change that to between
@@ -106,8 +107,8 @@ export const writeJoinPage = (person, server, returnTo) =>
 /** @param {number} lifeDays */
 const writeLife = (lifeDays) =>
   html`<p class="muted">
-    The conversation is deleted ${lifeDays} days after it ends, or sooner if either of you deletes
-    it.
+    Each message is deleted ${lifeDays} days after it's sent. The rest is deleted ${lifeDays} days
+    after the conversation ends. Either of you can delete all of it sooner.
   </p>`;
 
 /**
@@ -421,10 +422,15 @@ function writeHold(hold, writeTime) {
   return html`<section class="notice">
     <h2>Your background Claude has stopped for now</h2>
     ${
-      hold.reason === "daily_limit"
+      hold.reason === "hourly_limit" || hold.reason === "daily_limit"
         ? html`<p>
-            It has started ${LIMITS.wakeupsPerPersonPerDay} times in a day, which is the most this
-            server allows, to protect your Claude plan.
+            It has started
+            ${
+              hold.reason === "hourly_limit"
+                ? `${LIMITS.wakeupsPerPersonPerHour} times in an hour`
+                : `${LIMITS.wakeupsPerPersonPerDay} times in a day`
+            },
+            which is the most the server allows, to protect your Claude plan.
           </p>`
         : html`<p>
               Most likely your Claude plan has run out of usage.
@@ -548,6 +554,7 @@ const CONVERSATION_LINE_WORDS = {
   question: "Your Claude has a question",
   action_waiting: "Ready to add",
   resting: "Your Claude has stopped for now",
+  hourly_limit: "Your Claude has stopped for now",
   daily_limit: "Your Claude has stopped for now",
   friend_resting: "The other person's Claude has stopped for now",
 };
@@ -577,10 +584,15 @@ const writeBriefDetails = (brief, writeTime) =>
     <dd>${brief.mayShare}</dd>
     <dt>Your Claude may agree to</dt>
     <dd>${brief.mayAgree}</dd>
-    <dt>Stops after</dt>
-    <dd>${brief.messageLimit} messages, counting both sides (${brief.messagesUsed} so far)</dd>
+    ${
+      brief.messageLimit !== NO_MESSAGE_LIMIT &&
+      html`<dt>Stops after</dt>
+        <dd>${brief.messageLimit} messages, counting both sides (${brief.messagesUsed} so far)</dd>`
+    }
     <dt>Ends</dt>
-    <dd>${writeTime(brief.endsAt)}</dd>
+    <dd>
+      ${brief.endsAt === NO_END ? "When either of you ends the conversation" : writeTime(brief.endsAt)}
+    </dd>
   </dl>`;
 
 /**
@@ -607,7 +619,9 @@ export function writeBriefPage(brief, person, writeTime) {
         brief.status === "proposed"
           ? html`<p>
                 If you approve, your Claude talks with theirs on its own until this ends. It can't
-                change the brief.
+                change the brief. To protect your plan, it starts at most
+                ${LIMITS.wakeupsPerPersonPerHour} times an hour and ${LIMITS.wakeupsPerPersonPerDay}
+                times a day, for all your conversations together.
               </p>
               ${writeLife(brief.lifeDays)}
               <div class="actions">
@@ -717,6 +731,7 @@ export function writeConversationPage(conversation, person, writeTime) {
     question,
     note,
     nextStep,
+    reportedAt,
     state,
     resumesAt,
     openActionId,
@@ -754,6 +769,7 @@ export function writeConversationPage(conversation, person, writeTime) {
         note !== "" &&
         html`<section>
           <h2>${yourStatus === "needs_owner" ? "Your Claude asks" : "Your Claude's report"}</h2>
+          ${reportedAt !== null && html`<p class="muted">${writeTime(reportedAt)}</p>`}
           ${
             question !== null &&
             html`<p class="words"><strong>${question.text}</strong></p>
@@ -791,7 +807,7 @@ export function writeConversationPage(conversation, person, writeTime) {
         }
         ${
           messages.length === 0
-            ? html`<p>${pagesBack > 0 ? "There are none this far back." : "None yet."}</p>`
+            ? html`<p>${pagesBack > 0 ? "There are none this far back." : "There are none."}</p>`
             : html`<ul class="plain">
                 ${messages.map(
                   ({ senderName, isFromYou, via, text, sentAt }) =>
@@ -1050,8 +1066,8 @@ export function writePeoplePage({ people, links, overview }, { site, writeTime }
         </p>
         <form method="post" action="/do/set-conversation-life">
           <label>
-            Days after a conversation ends, ${LIMITS.minConversationLifeDays} to
-            ${LIMITS.maxConversationLifeDays}
+            Days after a message is sent, and after a conversation ends,
+            ${LIMITS.minConversationLifeDays} to ${LIMITS.maxConversationLifeDays}
             <input
               name="days"
               type="number"

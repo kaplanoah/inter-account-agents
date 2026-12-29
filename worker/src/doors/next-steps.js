@@ -12,7 +12,7 @@ import {
  */
 
 /** @type {import("../core/conversation-state.js").ConversationState[]} */
-const HELD_STATES = ["resting", "daily_limit", "friend_resting"];
+const HELD_STATES = ["resting", "hourly_limit", "daily_limit", "friend_resting"];
 
 /**
  * The setup step someone is on, for the Claude helping them. Null once setup is done.
@@ -69,7 +69,7 @@ export function suggestAfterOverview(overview, origin) {
 
 /** What waits must not push aside what the person just asked for. */
 const START_WHAT_WAS_ASKED =
-  "If your account owner, in their own message in this chat, just asked you to start something with someone, or to ask them something, do only that now. If that person is under `friends`, draft it with propose_brief. If not, ask one short question: what is their GitHub username, or did your account owner mean someone elsewhere?";
+  "If your account owner, in their own message in this chat, just asked you to start something with someone, or to ask them something, do only that now. If that person is under `friends`, draft it with propose_brief, or go on in an open conversation with them that is already about it. If not, ask one short question: what is their GitHub username, or did your account owner mean someone elsewhere?";
 
 /**
  * @param {Overview} overview
@@ -109,5 +109,5 @@ function suggestWaiting(overview, origin) {
   if (conversations.length === 0) {
     return "Everything works. Ask your account owner what they'd like for a first conversation, suggest that it's something harmless, and draft it with propose_brief.";
   }
-  return "Nothing is waiting for your account owner. They can start another conversation whenever they like.";
+  return "Nothing is waiting for your account owner. They can go on with an open conversation, or start another, whenever they like.";
 }

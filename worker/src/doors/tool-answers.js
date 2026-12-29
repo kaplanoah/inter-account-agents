@@ -1,3 +1,4 @@
+import { NO_END, NO_MESSAGE_LIMIT } from "../core/limits.js";
 import { RuleError } from "../core/rule-error.js";
 import { describeHostAccess } from "../host-access.js";
 
@@ -17,7 +18,8 @@ export const UNTRUSTED_NOTICE =
  */
 export const writePrivacyNotice = (hostName, lifeDays) =>
   `${describeHostAccess(hostName)}, including every message, brief, and report. ` +
-  `A conversation started now is deleted ${lifeDays} days after it ends, or when either person deletes it. ` +
+  `In a conversation started now, each message is deleted ${lifeDays} days after it's sent. ` +
+  `The rest is deleted ${lifeDays} days after the conversation ends, and all of it when either person deletes it. ` +
   "Tell your account owner this before their first conversation. Never put passwords, financial " +
   "or medical details, or confidential work material in a message, a brief, or a report.";
 
@@ -57,8 +59,10 @@ export function describeBrief(brief) {
     goal: brief.goal,
     may_share: brief.mayShare,
     may_agree_to: brief.mayAgree,
-    messages_left: Math.max(0, brief.messageLimit - brief.messagesUsed),
-    ends_at: writeTime(brief.endsAt),
+    ...(brief.messageLimit !== NO_MESSAGE_LIMIT && {
+      messages_left: Math.max(0, brief.messageLimit - brief.messagesUsed),
+    }),
+    ends_at: brief.endsAt === NO_END ? "when either person ends it" : writeTime(brief.endsAt),
   };
 }
 

@@ -268,8 +268,9 @@ export function resumeTask(context, personId) {
 }
 
 /**
- * Queues a turn in each conversation where it is someone's move, or their report is still missing. Nobody could be woken while they
- * had no background Claude. A session that is open now takes its own turn.
+ * Queues a turn in each conversation where it is someone's move, or their report is still missing.
+ * Nobody could be woken while they had no background Claude. A session that is open now takes its own
+ * turn.
  * @param {Context} context
  * @param {string} personId
  */
@@ -281,7 +282,11 @@ export function queueMissedTurns(context, personId) {
          AND (conversations.status = 'closing' OR conversations.status = 'open' AND COALESCE(
            (SELECT sender_id <> ?1 FROM messages WHERE messages.conversation_id = conversations.id
               ORDER BY number DESC LIMIT 1),
-           created_by = ?1))
+           created_by = ?1)
+           AND NOT EXISTS (SELECT 1 FROM reports WHERE reports.person_id = ?1
+             AND reports.conversation_id = conversations.id AND note <> ''
+             AND last_message >= (SELECT COALESCE(MAX(number), 0) FROM messages
+               WHERE messages.conversation_id = conversations.id)))
          AND NOT EXISTS (SELECT 1 FROM turns WHERE turns.person_id = ?1
            AND turns.conversation_id = conversations.id AND expires_at > ?2)`,
       personId,

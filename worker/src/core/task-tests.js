@@ -1,5 +1,5 @@
 import { passesCheck } from "./guard.js";
-import { countWakeup, findNextAllowedWakeup, forgetHold } from "./holds.js";
+import { countWakeup, forgetHold, requireStartAllowed } from "./holds.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
 import { findPerson, isServerPaused } from "./people.js";
@@ -43,13 +43,10 @@ export function startTaskTest(context, actor) {
       "Test the task on the setup page once they switch it back on.",
     );
   }
-  if (findNextAllowedWakeup(context, personId) > context.now) {
-    throw new RuleError(
-      "daily_limit",
-      `Your background Claude has already started ${LIMITS.wakeupsPerPersonPerDay} times today.`,
-      "Test the task on the setup page tomorrow.",
-    );
-  }
+  requireStartAllowed(context, personId, {
+    whose: "Your",
+    next: (when) => `Test the task on the setup page ${when}.`,
+  });
   const code = createSecret();
   countWakeup(context, personId);
   saveTaskStatus(context, personId, "testing", hashSecret(code));

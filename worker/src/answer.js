@@ -96,10 +96,9 @@ const WAYS_ON = {
   bad_fire_url: { label: "Connect the task", href: CONNECT_TASK_PATH },
   bad_key: { label: "Connect the task", href: CONNECT_TASK_PATH },
   ...Object.fromEntries(
-    ["no_task", "daily_limit", "bad_authorization", "bad_app", "unknown_app"].map((code) => [
-      code,
-      { label: CONTINUE_SETUP, href: "/setup" },
-    ]),
+    ["no_task", "hourly_limit", "daily_limit", "bad_authorization", "bad_app", "unknown_app"].map(
+      (code) => [code, { label: CONTINUE_SETUP, href: "/setup" }],
+    ),
   ),
   ...Object.fromEntries(
     [

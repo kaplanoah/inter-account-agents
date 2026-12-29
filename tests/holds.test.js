@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { findNextDueTime, tidyUp } from "../worker/src/core/housekeeping.js";
-import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
+import { DAY_MS, HOUR_MS, LIMITS } from "../worker/src/core/limits.js";
 import { claimWakeups, failWakeup, postponeWakeup } from "../worker/src/core/wakeups.js";
 import { createTestServer, finishSetup } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
@@ -100,6 +100,7 @@ test("the daily limit is explained to both people", () => {
   const { server, ada, sam, conversationId, read } = createPair();
   server.wake();
   for (let count = 1; count < LIMITS.wakeupsPerPersonPerDay; count += 1) {
+    if (count % LIMITS.wakeupsPerPersonPerHour === 0) server.passTime(HOUR_MS);
     server.run(sam, "page", "startTaskTest");
   }
   for (const text of ["One", "Two"]) {

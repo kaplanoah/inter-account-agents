@@ -78,7 +78,7 @@ test("an agreement waits for its owner's yes, which is good for one try", () => 
   approve(server, ada, actionId);
   server.run(ada, "chat", "startAction", { actionId });
   server.run(ada, "chat", "finishAction", { actionId, isDone: true });
-  assert.equal(readState(), "over");
+  assert.equal(readState(), "quiet");
   assert.equal(
     server.refuse(ada, "page", "approveAction", { actionId, seenAt: 0 }),
     "already_decided",

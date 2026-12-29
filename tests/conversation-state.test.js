@@ -50,6 +50,22 @@ test("an open conversation says what is holding it up", () => {
   assert.equal(readState(sam), "setup_needed");
 });
 
+test("a conversation is quiet once nobody is at work, and doesn't say who asks what", () => {
+  const { server, ada, sam, readState } = createPair();
+  const [{ code }] = server.wake();
+  server.openTurn(ada, code);
+  assert.equal(readState(sam), "going");
+  server.run(ada, "background", "finishTurn", {
+    code,
+    outcome: "needs_owner",
+    question: "Can you host?",
+    note: "They want to know if you can host.",
+    nextStep: "Tell Claude yes or no.",
+  });
+  assert.equal(readState(sam), "quiet");
+  assert.equal(readState(ada), "question");
+});
+
 test("a used-up brief tells its owner to renew it, and the friend to ask", () => {
   const byCount = createPair({ messageLimit: 1 });
   byCount.server.run(byCount.ada, "chat", "sendMessage", {
@@ -102,7 +118,7 @@ test("the conversation page shows the suggestion as text, with where it came fro
     nextStep: "Paste this to Claude: <b>add dinner</b>",
   });
   const page = await (await browse(ada, `/conversations/${conversationId}`)).text();
-  assert.match(page, /<strong>Next:<\/strong> This is finished/);
+  assert.match(page, /<strong>Next:<\/strong> Nothing right now/);
   assert.match(page, /&lt;b&gt;add dinner&lt;\/b&gt;/);
   assert.match(page, /after reading the other person's messages/);
 });

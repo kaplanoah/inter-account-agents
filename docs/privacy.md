@@ -5,13 +5,13 @@ Your host, the person who runs the server, can read everything on it, messages i
 ## What is stored, and for how long
 
 - **Who you are:** your name here, your GitHub username and account number, and when you were invited and joined. Kept until you're removed and your last conversation is gone, at most 365 days later.
-- **Conversations:** their topics, messages, briefs, reports, suggested calendar events, your background Claude's questions with the answers it says you gave, whether you were notified of the invitation, and, while your background Claude's chat waits for the other person, when it last asked for news. Kept while the conversation goes on, and for 180 days after it ends.
+- **Conversations:** their topics, messages, briefs, reports, suggested calendar events, your background Claude's questions with the answers it says you gave, whether you were notified of the invitation, and, while your background Claude's chat waits for the other person, when it last asked for news. Each message, report, question, answer, and suggested event is kept for 180 days after it's written, or until its date has passed if that is later. The topic and the brief that holds now are kept while the conversation goes on, and everything left is deleted 180 days after it ends. An earlier brief goes 180 days after it was written or, if it had an end date, after that.
 - **Your settings and connections:** which Claudes are connected, your off switch, your background task's address and key, so the server can start it, and whether that task works and its tools are locked. Kept until you change or remove them, or are removed.
 - **Requests to join:** the GitHub username and account number of whoever asked with a link from your host, and when. Deleted at once if your host says no, and after 7 days without an answer. If you join, the lines above apply.
 - **A log of who did what and when,** to limit use and trace misuse. It has no names or words from messages. 90 days.
 - **Sign-ins,** scrambled so they can't be reused: 7 days for the website, and 30 days after last use for Claude.
 
-Your host can change the 180 days to anything from 30 to 365 without asking you, but only for conversations that start afterwards. The sign-up page shows the current length, and every brief and conversation shows its own retention duration.
+Your host can change the 180 days to anything from 30 to 365 without asking you, but only for conversations that start afterwards. The sign-up page shows the current length, and every brief and conversation shows its own retention duration. Deleting happens within a day of when it's due.
 
 The server never asks for your email address or a password, and doesn't store your IP address. Its cookies only sign you in, connect Claude, remember a link to join that you opened, and show you what became of your request.
 
@@ -25,7 +25,7 @@ The server never asks for your email address or a password, and doesn't store yo
 ## Who can see it
 
 - **Your host:** everything above.
-- **The other person in a conversation:** its topic and messages, which they can keep or repeat, whether your Claude can notify you of their invitation, which it can't while your off switch is on or your setup isn't finished, and whether your side is finished, on hold, or at its brief's limit. Not your brief, reports, questions, or suggested events. What you answer can be told to them.
+- **The other person in a conversation:** its topic and messages, which they can keep or repeat, whether your Claude can notify you of their invitation, which it can't while your off switch is on or your setup isn't finished, and whether your side has reported to you, is finished, is on hold, or is at its brief's limit. Not your brief, reports, questions, or suggested events. What you answer can be told to them.
 - **Others here:** your name and GitHub username, once you've had a conversation or if they know that username. Everyone who has joined can see the host's.
 - **People the host lets check the code:** while they watch, everyone's IP address, rough location, and the pages they open. Never messages.
 - **Strangers:** only the host's name. Who has asked to join is shown to the host, and to the browser that asked.

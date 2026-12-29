@@ -32,7 +32,7 @@ const TABLES = [
     closing_at INTEGER,
     ended_at INTEGER
   )`,
-  // How many days each conversation is kept after it ends, as set when it started.
+  // How many days each message is kept, and the conversation after it ends, as set when it started.
   `CREATE TABLE IF NOT EXISTS conversation_lives (
     conversation_id TEXT PRIMARY KEY REFERENCES conversations (id) ON DELETE CASCADE,
     days INTEGER NOT NULL
@@ -45,6 +45,14 @@ const TABLES = [
     next_step TEXT NOT NULL DEFAULT '',
     person_read_to INTEGER NOT NULL DEFAULT 0,
     background_read_to INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (conversation_id, person_id)
+  )`,
+  // When each side's note and next step were written, and the newest message at that time.
+  `CREATE TABLE IF NOT EXISTS reports (
+    conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES people (id),
+    written_at INTEGER NOT NULL,
+    last_message INTEGER NOT NULL,
     PRIMARY KEY (conversation_id, person_id)
   )`,
   `CREATE TABLE IF NOT EXISTS briefs (

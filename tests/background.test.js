@@ -2,14 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GUARD_REFUSAL } from "../worker/src/core/guard.js";
 import { findNextDueTime, tidyUp } from "../worker/src/core/housekeeping.js";
-import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
+import { DAY_MS, HOUR_MS, LIMITS } from "../worker/src/core/limits.js";
 import {
   claimWakeups,
   failWakeup,
   finishWakeup,
   postponeWakeup,
 } from "../worker/src/core/wakeups.js";
-import { createTestServer } from "./test-server.js";
+import { createTestServer, finishSetup } from "./test-server.js";
 
 /** Two people who both have a background Claude, in one open conversation Ada started. */
 function createTalkingPair(briefs = {}) {
@@ -21,7 +21,7 @@ function createTalkingPair(briefs = {}) {
   return { server, ada, sam, conversationId: server.openConversation(ada, sam, briefs) };
 }
 
-test("two background Claudes carry a conversation to its end without help", () => {
+test("two background Claudes carry a conversation until both have reported, and leave it open", () => {
   const { server, ada, sam, conversationId } = createTalkingPair();
 
   const [adaTurn] = server.wake();
@@ -49,8 +49,10 @@ test("two background Claudes carry a conversation to its end without help", () =
   });
 
   const [last] = server.wake();
-  assert.equal(last.personId, sam);
-  assert.equal(server.openTurn(sam, last.code).status, "closing");
+  assert.equal(last.personId, sam, "Sam's Claude hasn't told Sam yet");
+  const lastTurn = server.openTurn(sam, last.code);
+  assert.equal(lastTurn.status, "open");
+  assert.equal(lastTurn.haveOthersReported, true);
   server.run(sam, "background", "finishTurn", {
     code: last.code,
     outcome: "done",
@@ -60,9 +62,69 @@ test("two background Claudes carry a conversation to its end without help", () =
 
   assert.deepEqual(server.wake(), []);
   const seen = server.run(ada, "chat", "readConversation", { conversationId });
-  assert.equal(seen.status, "ended");
+  assert.equal(seen.status, "open");
+  assert.equal(seen.state, "quiet");
   assert.equal(seen.note, "Dinner is Thursday at 7.");
   assert.doesNotMatch(JSON.stringify(seen), /You have dinner/);
+
+  server.passTime(60 * DAY_MS);
+  tidyUp(server.context);
+  server.run(sam, "chat", "sendMessage", { conversationId, text: "Could we do Friday instead?" });
+  const [later] = server.wake();
+  assert.equal(later.personId, ada, "months later, one message is enough to go on");
+  const { brief, lastReport, haveOthersReported } = server.openTurn(ada, later.code);
+  assert.equal(brief.goal, "Agree on a time and place.");
+  assert.equal(lastReport?.note, "Dinner is Thursday at 7.");
+  assert.equal(haveOthersReported, false);
+});
+
+test("a report given while the other side still listens starts nobody twice", () => {
+  const { server, ada, sam, conversationId } = createTalkingPair();
+  const [{ code }] = server.wake();
+  server.openTurn(ada, code);
+  const report = { outcome: /** @type {const} */ ("done"), note: "Agreed.", nextStep: "Nothing." };
+  server.run(ada, "background", "sendTurnMessage", { code, text: "Thursday at 7?" });
+  const [sams] = server.wake();
+  server.openTurn(sam, sams.code);
+  server.run(sam, "background", "sendTurnMessage", { code: sams.code, text: "Yes." });
+  server.run(ada, "background", "readNewMessages", { code });
+  const listen = () => server.run(sam, "background", "readNewMessages", { code: sams.code });
+  assert.equal(listen().haveOthersReported, false);
+  server.run(ada, "background", "finishTurn", { code, ...report });
+  assert.equal(listen().haveOthersReported, true);
+  server.run(sam, "background", "finishTurn", { code: sams.code, ...report });
+  server.passTime(LIMITS.turnLengthMs);
+  tidyUp(server.context);
+  assert.deepEqual(server.wake(), []);
+  assert.equal(server.run(sam, "chat", "readConversation", { conversationId }).state, "quiet");
+});
+
+test("a message that arrives while a Claude reports still starts it", () => {
+  const { server, ada, sam, conversationId } = createTalkingPair();
+  const [{ code }] = server.wake();
+  server.openTurn(ada, code);
+  server.run(sam, "chat", "sendMessage", { conversationId, text: "One more thing." });
+  const report = { note: "Agreed.", nextStep: "Nothing." };
+  server.run(ada, "background", "finishTurn", { code, outcome: "done", ...report });
+  assert.ok(server.wake().some(({ personId }) => personId === ada));
+});
+
+test("a task that is connected again doesn't start for what it has already reported", () => {
+  const { server, ada, sam, conversationId } = createTalkingPair();
+  server.run(sam, "chat", "sendMessage", { conversationId, text: "Thursday at 7." });
+  const [{ code }] = server.wake();
+  server.openTurn(ada, code);
+  const report = { note: "Agreed.", nextStep: "Nothing." };
+  server.run(ada, "background", "finishTurn", { code, outcome: "done", ...report });
+  const startsAgain = () => {
+    server.run(ada, "page", "forgetWakeSettings");
+    finishSetup(server, ada);
+    return server.wake().some(({ personId }) => personId === ada);
+  };
+  assert.equal(startsAgain(), false);
+  server.run(ada, "page", "forgetWakeSettings");
+  server.run(sam, "chat", "sendMessage", { conversationId, text: "Or Friday?" });
+  assert.equal(startsAgain(), true);
 });
 
 test("a turn code works only for its own person, and reaches only its own conversation", () => {
@@ -141,15 +203,18 @@ test("a turn ends on time, with its brief, or when a newer one starts", () => {
   );
 });
 
-test("two Claudes answering each other reach the message limit in one day, and stop there", () => {
-  const { server, ada, conversationId } = createTalkingPair();
+test("two Claudes answering each other reach a message limit their owner asked for, and stop there", () => {
+  const MOST = 10;
+  const { server, ada, conversationId } = createTalkingPair({
+    starterBrief: { messageLimit: MOST },
+  });
   let sent = 0;
-  for (let round = 0; round < 2 * LIMITS.defaultMessagesPerBrief; round += 1) {
+  for (let round = 0; round < 2 * MOST; round += 1) {
     const [turn] = server.wake();
     if (turn === undefined) break;
     server.openTurn(turn.personId, turn.code);
     const reply = { code: turn.code, text: `Reply ${round}` };
-    if (sent < LIMITS.defaultMessagesPerBrief) {
+    if (sent < MOST) {
       server.run(turn.personId, "background", "sendTurnMessage", reply);
       sent += 1;
     } else {
@@ -161,16 +226,19 @@ test("two Claudes answering each other reach the message limit in one day, and s
     server.run(turn.personId, "background", "finishTurn", { code: turn.code, outcome: "waiting" });
     server.passTime(1000);
   }
-  assert.equal(sent, LIMITS.defaultMessagesPerBrief);
+  assert.equal(sent, MOST);
   assert.deepEqual(server.wake(), []);
   const { brief } = server.run(ada, "chat", "readConversation", { conversationId });
-  assert.equal(brief?.messagesUsed, LIMITS.defaultMessagesPerBrief);
+  assert.equal(brief?.messagesUsed, MOST);
 });
 
 test("a person is woken only so many times a day, however many conversations they have", () => {
   const { server, ada, sam, conversationId } = createTalkingPair();
-  server.wake();
+  const [{ code: adasCode }] = server.wake();
+  server.openTurn(ada, adasCode);
+  server.run(ada, "background", "finishTurn", { code: adasCode, outcome: "waiting" });
   let wakeups = 0;
+  const spacing = HOUR_MS / LIMITS.wakeupsPerPersonPerHour;
   for (let count = 0; count < LIMITS.wakeupsPerPersonPerDay + 10; count += 1) {
     server.run(ada, "chat", "sendMessage", { conversationId, text: `Message ${count}` });
     for (const { personId, code } of server.wake()) {
@@ -179,12 +247,35 @@ test("a person is woken only so many times a day, however many conversations the
       server.openTurn(sam, code);
       server.run(sam, "background", "finishTurn", { code, outcome: "waiting" });
     }
-    server.passTime(1000);
+    server.passTime(spacing);
   }
   assert.equal(wakeups, LIMITS.wakeupsPerPersonPerDay);
   assert.ok(findNextDueTime(server.context) > server.context.now, "the alarm must not spin");
   server.passTime(DAY_MS);
   assert.equal(server.wake().length, 1);
+});
+
+test("a runaway conversation pauses within the hour, and goes on by itself", () => {
+  const { server, ada, sam, conversationId } = createTalkingPair();
+  server.wake();
+  let wakeups = 0;
+  for (let count = 0; count < 3 * LIMITS.wakeupsPerPersonPerHour; count += 1) {
+    server.run(ada, "chat", "sendMessage", { conversationId, text: `Message ${count}` });
+    for (const { code } of server.wake()) {
+      wakeups += 1;
+      server.openTurn(sam, code);
+      server.run(sam, "background", "finishTurn", { code, outcome: "waiting" });
+    }
+    server.passTime(1000);
+  }
+  assert.equal(wakeups, LIMITS.wakeupsPerPersonPerHour);
+  assert.equal(server.run(sam, "page", "readOverview").hold?.reason, "hourly_limit");
+  assert.ok(findNextDueTime(server.context) > server.context.now, "the alarm must not spin");
+  server.passTime(HOUR_MS);
+  assert.deepEqual(
+    server.wake().map(({ personId }) => personId),
+    [sam],
+  );
 });
 
 test("a message that arrives during a turn is picked up there, not by a second session", () => {
@@ -346,16 +437,9 @@ test("a session that never starts is reported to its owner", () => {
   assert.equal(server.run(ada, "page", "readOverview").setupStep, "fix_task");
 });
 
-test("if the other side never reports back, the conversation still ends a day later", () => {
+test("if the other side never reports back, an ended conversation is over a day later", () => {
   const { server, ada, sam, conversationId } = createTalkingPair();
-  const [{ code }] = server.wake();
-  server.openTurn(ada, code);
-  server.run(ada, "background", "finishTurn", {
-    code,
-    outcome: "done",
-    note: "Nothing to do.",
-    nextStep: "Nothing is left to do.",
-  });
+  server.run(ada, "page", "stopConversation", { conversationId });
   assert.equal(server.run(sam, "chat", "readConversation", { conversationId }).status, "closing");
   server.passTime(LIMITS.closingMs);
   tidyUp(server.context);

@@ -42,15 +42,15 @@ export const CONVERSATION_STEPS = {
   },
   friend_finished: {
     person:
-      "The other person's side has finished. Your Claude is writing your report. If none comes within a day, read the messages here.",
+      "The other person has ended the conversation. Your Claude is writing your report. If none comes within a day, read the messages here.",
     claude:
-      "The other person's side has finished, and your background Claude is writing its report. Read the messages now if your account owner can't wait.",
+      "The other person has ended the conversation, and your background Claude is writing its report. Read the messages now if your account owner can't wait.",
   },
   question_closed: {
     person:
-      "The other person's side has finished, so your Claude's question no longer needs an answer. Read the messages here, then select End conversation.",
+      "The other person has ended the conversation, so your Claude's question no longer needs an answer. Read the messages here, then select End conversation.",
     claude:
-      "The other person's side has finished, so the question no longer needs an answer. Tell your account owner how it went, then offer to call stop_conversation.",
+      "The other person has ended the conversation, so the question no longer needs an answer. Tell your account owner how it went, then offer to call stop_conversation.",
   },
   brief_used_up: {
     person:
@@ -86,6 +86,12 @@ export const CONVERSATION_STEPS = {
     claude:
       "Your account owner's background Claude has stopped for now, most likely because their plan has run out of usage. Tell them when it is tried again (`resumes_at`), and that they can check at claude.ai/settings/usage. They can also answer now with send_message.",
   },
+  hourly_limit: {
+    person:
+      "Your Claude has started as often as the server allows in an hour, to protect your plan. It goes on by itself, or you can write to the other person yourself below.",
+    claude:
+      "Your account owner's background Claude has reached the server's hourly limit. Tell them when it goes on (`resumes_at`). They can also answer now with send_message.",
+  },
   daily_limit: {
     person:
       "Your Claude has started as often as the server allows in a day, to protect your plan. It goes on by itself, or you can write to the other person yourself below.",
@@ -108,6 +114,12 @@ export const CONVERSATION_STEPS = {
     person: "Nothing for you to do. Your Claudes are talking, and you'll get a report.",
     claude:
       "It is going on by itself. Your account owner can leave it, step in with send_message, or end it with stop_conversation.",
+  },
+  quiet: {
+    person:
+      "Nothing right now. The conversation stays open, and goes on when either side writes something new. To pick it up again, ask Claude, or write below. If it's really over, select End conversation.",
+    claude:
+      "Neither background Claude is at work now, and the conversation stays open. Tell your account owner how it stands, and the suggested next step, if there is one. Do nothing it suggests, and save nothing to memory, until they say yes. If they have something new, use send_message when their brief covers it, or propose_brief with this conversation_id when it doesn't. End it only if they ask.",
   },
 };
 

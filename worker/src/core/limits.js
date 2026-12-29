@@ -1,6 +1,13 @@
 const MINUTE_MS = 60_000;
-const HOUR_MS = 60 * MINUTE_MS;
+export const HOUR_MS = 60 * MINUTE_MS;
 export const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * What a brief stores when nobody gave it a limit or an end date. They are the largest numbers that
+ * are safe to count with and to write as a date, so the version before this one can read them too.
+ */
+export const NO_MESSAGE_LIMIT = Number.MAX_SAFE_INTEGER;
+export const NO_END = 8.64e15;
 
 /** Every limit the server enforces. Change one here and every door follows it. */
 export const LIMITS = {
@@ -27,10 +34,11 @@ export const LIMITS = {
   // How long a yes to an action lasts if nobody's Claude picks it up.
   actionApprovalMs: DAY_MS,
   nameLength: 40,
-  defaultMessagesPerBrief: 250,
+  // A brief has neither unless its owner asks for one.
   maxMessagesPerBrief: 250,
-  defaultBriefDays: 7,
   maxBriefDays: 30,
+  // How long someone has to answer an invitation.
+  invitationLifeMs: 30 * DAY_MS,
   // Drafts and unfinished conversations one person may have open.
   maxOpenConversationsPerPerson: 20,
   // Each one stores a key, and Cloudflare allows only so many of those a day for the whole server.
@@ -41,8 +49,9 @@ export const LIMITS = {
   joinLinkMs: 3 * DAY_MS,
   joinRequestMs: 7 * DAY_MS,
   maxJoinLinks: 10,
-  // Each one uses the person's Claude plan. One full conversation needs up to 125, when each start
-  // sends one message, and this leaves a little room.
+  // Each one uses the person's Claude plan. These only pause a conversation, and it goes on by itself.
+  // Claude itself refuses a task's start after 30 an hour, so the server stops a little before that.
+  wakeupsPerPersonPerHour: 25,
   wakeupsPerPersonPerDay: 150,
   // Enough for a few invitations, and too few to fill someone's phone.
   invitationNoticesPerPersonPerDay: 3,
@@ -74,7 +83,8 @@ export const LIMITS = {
   // How long after its last brief ends a conversation can still be renewed.
   renewalGraceMs: 3 * DAY_MS,
   proposalLifeMs: 7 * DAY_MS,
-  // How long a conversation is kept after it ends, and what the host may choose instead.
+  // How long each message is kept, and a conversation after it ends, and what the host may choose
+  // instead.
   defaultConversationLifeDays: 180,
   minConversationLifeDays: 30,
   maxConversationLifeDays: 365,

@@ -563,6 +563,55 @@ test("a background Claude asks its owner, and goes on with the reply in its own 
   await adaClaude.call("stop_conversation", { conversation_id: conversationId });
 });
 
+test("a background Claude's chat waits for the other side, and goes on when it answers", async () => {
+  const adaClaude = await connectClaude(worker.send, CHAT, tokens.adaChat);
+  const samClaude = await connectClaude(worker.send, CHAT, tokens.samChat);
+  const { friends } = await adaClaude.call("check_conversations");
+  const conversationId = await approveBrief(
+    ada,
+    await adaClaude.call("propose_brief", {
+      friend_id: friends[0].id,
+      topic: "Hiking",
+      goal: "Pick a trail.",
+    }),
+  );
+  await takeWakeup("sam-key");
+  await approveBrief(
+    sam,
+    await samClaude.call("propose_brief", { conversation_id: conversationId, goal: "Not steep." }),
+  );
+  const code = await takeWakeup("ada-key");
+  const task = await connectClaude(worker.send, BACKGROUND, tokens.adaBackground, {
+    canWait: true,
+  });
+  await openLockedTurn(task, code);
+  await task.call("send_message", { turn_code: code, text: "The lake trail?" });
+  await takeWakeup("sam-key");
+  const input = { turn_code: code, outcome: "waiting" };
+  const { taskId, status } = await task.startTask("finish_turn", input);
+  assert.equal(status, "working");
+  assert.equal((await task.checkTask(taskId)).status, "working");
+
+  const startsBefore = worker.fired.length;
+  await samClaude.call("send_message", { conversation_id: conversationId, text: "Lake it is." });
+  let state = await task.checkTask(taskId);
+  for (let tries = 0; state.status === "working" && tries < 50; tries += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    state = await task.checkTask(taskId);
+  }
+  assert.ok(state.status === "completed");
+  assert.doesNotMatch(JSON.stringify(state), /Lake|Hiking|Sam/, "only fixed words");
+  assert.match(JSON.stringify(state.result), /Call open_turn with the same turn_code/);
+  assert.equal(worker.fired.length, startsBefore, "no new chat starts");
+  const opened = await openLockedTurn(task, code);
+  assert.equal(opened.messages.at(-1).untrusted_text, "Lake it is.");
+
+  const again = await task.startTask("finish_turn", input);
+  await adaClaude.call("stop_conversation", { conversation_id: conversationId });
+  const ended = await task.checkTask(again.taskId);
+  assert.match(JSON.stringify(ended), /This wait is over/);
+});
+
 test("two background Claudes finish a conversation on their own", async () => {
   const adaClaude = await connectClaude(worker.send, CHAT, tokens.adaChat);
   const samClaude = await connectClaude(worker.send, CHAT, tokens.samChat);

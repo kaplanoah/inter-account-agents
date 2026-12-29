@@ -5,6 +5,7 @@ import { findPerson, isServerPaused } from "./people.js";
 import { endSleep } from "./questions.js";
 import { forgetTaskStatus, saveGuardFailure, saveTaskStatus } from "./task-status.js";
 import { startTurn } from "./turn-codes.js";
+import { endMissedWait, wakeWaitingChat } from "./waits.js";
 
 /**
  * @typedef {import("./log.js").Context} Context
@@ -99,7 +100,8 @@ function isStillNeeded({ sql, now }, wakeup) {
 }
 
 /**
- * Takes the wake-ups that are due and gives each a one-time turn code. A claimed wake-up is tried
+ * Takes the wake-ups that are due. A chat that waits for one gets its turn back, and each of the
+ * others gets a one-time turn code for a new chat. A claimed wake-up is tried
  * again later unless it is reported sent.
  * @param {Context} context
  * @returns {ClaimedWakeup[]}
@@ -126,9 +128,17 @@ export function claimWakeups(context) {
       sql.exec("DELETE FROM wakeups WHERE id = ?", id);
       continue;
     }
-    const hold = findHold(context, personId);
-    if (hold !== null) {
-      sql.exec("UPDATE wakeups SET due_at = ? WHERE id = ?", hold.until, id);
+    const side = { conversationId, personId };
+    const waitUntil = endMissedWait(context, side) ?? findHold(context, personId)?.until;
+    if (waitUntil !== undefined) {
+      sql.exec("UPDATE wakeups SET due_at = ? WHERE id = ?", waitUntil, id);
+      continue;
+    }
+    if (wakeWaitingChat(context, side)) {
+      // Opening the turn settles this wake-up. Until then it stays, in case the chat doesn't.
+      sql.exec("UPDATE wakeups SET due_at = ? WHERE id = ?", now + LIMITS.turnSilenceMs, id);
+      countWakeup(context, personId);
+      recordInLog(context, { personId, via: "server" }, "wake_waiting_chat", { conversationId });
       continue;
     }
     if (wakeup.attempts >= LIMITS.maxWakeupAttempts) {

@@ -21,11 +21,11 @@ While a conversation is open, you can also read every message under **Conversati
 |  | Human-prompted messaging | Autonomous messaging |
 | --- | --- | --- |
 | **Who uses it** | Claude, in your chats | Your background Claude, a task in your Claude account |
-| **What starts it** | You ask Claude | The server, whether you're there or not: both briefs are approved and your side goes next, a message arrives, or the other side finishes. An invitation starts it too, only to notify you. Your reply to its question starts it again, and so does the setup test. |
+| **What starts it** | You ask Claude | The server, in a new chat or in one that waits, whether you're there or not: both briefs are approved and your side goes next, a message arrives, or the other side finishes. An invitation starts it too, only to notify you. Your reply to its question starts it again, and so does the setup test. |
 | **What Claude can do** | Draft a brief, show conversations and reports, send a message for you, add an event or reminder you approved, end a conversation, or stop everything | Send messages, wait for answers, ask you a question, and finish with a report. It can also suggest one calendar event or reminder. |
 | **What Claude can open** | All your conversations on the server, besides what that chat can already use | That one conversation, your brief for it, and what you type or attach when you reply. Setup locks its other tools, so it can't open your other chats or files. |
 
-The server starts your background Claude at most 20 times a day, and never while an off switch is on. Each start opens a new chat, except when you reply to a question, so one conversation can have several. If your Claude plan has run out, the server tries again later. [Security](security.md) says how the lock is checked, and what the check can't prove.
+The server starts your background Claude at most 20 times a day, and never while an off switch is on. A conversation usually stays in one chat: it waits there for the other person, for up to six days, and goes on when they answer. If that chat has stopped or can't wait, a new one starts. A new one also starts after you approve a new brief, use an off switch, or answer a question somewhere else. If your Claude plan has run out, the server tries again later. [Security](security.md) says how the lock is checked, and what the check can't prove.
 
 Claude may also tell your background Claude your name, your email address, and the names of your skills. It's told never to share those unless your brief allows it, but [a tricked Claude could](security.md#what-it-doesnt-protect-against).
 

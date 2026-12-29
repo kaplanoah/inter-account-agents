@@ -12,6 +12,13 @@ export const LIMITS = {
   questionLength: 150,
   // How long a background Claude can wait for its owner to reply in its own chat.
   questionSleepMs: DAY_MS,
+  // How long a background Claude's chat can wait for the other side. Claude Code stops asking after
+  // seven days.
+  waitMs: 6 * DAY_MS,
+  // Claude asks every half minute. After this long without that, a new chat starts instead.
+  waitSilenceMs: 3 * MINUTE_MS,
+  // Each asks all day, and Cloudflare's free plan allows only so many requests.
+  maxWaitsPerPerson: 5,
   actionPartLength: 100,
   maxActionAheadMs: 366 * DAY_MS,
   maxActionLengthMs: DAY_MS,

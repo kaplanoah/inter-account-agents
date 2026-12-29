@@ -184,6 +184,19 @@ const TABLES = [
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS one_open_question
     ON questions (conversation_id, person_id) WHERE answered_at IS NULL`,
+  // Chats of background Claudes that wait for the other side. `code_hash` is the finished turn, which
+  // works again once the server has woken the chat.
+  `CREATE TABLE IF NOT EXISTS waits (
+    person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+    brief_id TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    id_hash TEXT NOT NULL UNIQUE,
+    is_woken INTEGER NOT NULL DEFAULT 0,
+    checked_at INTEGER NOT NULL,
+    ends_at INTEGER NOT NULL,
+    PRIMARY KEY (person_id, conversation_id)
+  )`,
   // Who is told of which invitation. No time to try it means it was sent, or that nothing more is tried.
   `CREATE TABLE IF NOT EXISTS invitation_notices (
     conversation_id TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,

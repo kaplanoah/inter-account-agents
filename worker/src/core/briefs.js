@@ -12,6 +12,7 @@ import { saveConversationLife } from "./retention.js";
 import { closeQuestion } from "./questions.js";
 import { RuleError, refuseOverConversation } from "./rule-error.js";
 import { forgetUnusedKey } from "./unused-keys.js";
+import { endWait } from "./waits.js";
 
 /**
  * @typedef {import("./log.js").Context} Context
@@ -252,6 +253,8 @@ export function approveBrief(context, actor, { briefId }) {
     actor.personId,
   );
   closeQuestion(context, { conversationId, personId: actor.personId });
+  // A new brief starts with a chat that knows nothing of the one before.
+  endWait(context, { conversationId, personId: actor.personId });
   recordInLog(context, actor, "approve_brief", { conversationId, briefId });
   if (status === "draft") {
     sql.exec("UPDATE conversations SET status = 'invited' WHERE id = ?", conversationId);

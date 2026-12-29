@@ -13,6 +13,7 @@ import {
 import { findConversationLife } from "./retention.js";
 import { refuseOverConversation } from "./rule-error.js";
 import { queueWakeup } from "./wakeups.js";
+import { endWait, endWaitsInConversation } from "./waits.js";
 
 /**
  * @typedef {import("./log.js").Context} Context
@@ -87,6 +88,7 @@ export function finishSide(context, actor, conversationId, { note, nextStep }) {
     actor.personId,
   );
   closeQuestion(context, { conversationId, personId: actor.personId });
+  endWait(context, { conversationId, personId: actor.personId });
   const [{ unfinished }] = sql
     .exec(
       `SELECT COUNT(*) AS unfinished FROM participants
@@ -121,6 +123,7 @@ export function finishSide(context, actor, conversationId, { note, nextStep }) {
 export function endConversation(context, conversationId) {
   const { sql, now } = context;
   closeEveryQuestion(context, conversationId);
+  endWaitsInConversation(context, conversationId);
   sql.exec(
     "UPDATE conversations SET status = 'ended', ended_at = ? WHERE id = ? AND status <> 'ended'",
     now,

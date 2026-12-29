@@ -5,6 +5,7 @@ import { LIMITS } from "./limits.js";
 import { checkPlainText, hasLink } from "./plain-text.js";
 import { RuleError } from "./rule-error.js";
 import { hashSecret } from "./secrets.js";
+import { endAllWaits } from "./waits.js";
 
 /**
  * What a background Claude asks its owner. Its turn sleeps meanwhile, and does nothing. It wakes once,
@@ -180,12 +181,14 @@ export function closeEveryQuestion({ sql }, conversationId) {
 }
 
 /**
- * Ends the sleep of someone's turns, or everyone's. Their questions stay open, to answer elsewhere.
+ * Ends the sleep of someone's turns, or everyone's, whoever they wait for. Their questions stay open,
+ * to answer elsewhere.
  * @param {Context} context
  * @param {string} [personId]
  */
-export function endSleep({ sql }, personId) {
-  sql.exec(
+export function endSleep(context, personId) {
+  endAllWaits(context, personId);
+  context.sql.exec(
     "UPDATE questions SET code_hash = NULL WHERE ?1 IS NULL OR person_id = ?1",
     personId ?? null,
   );

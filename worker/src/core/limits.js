@@ -17,8 +17,10 @@ export const LIMITS = {
   waitMs: 6 * DAY_MS,
   // Claude asks every half minute. After this long without that, a new chat starts instead.
   waitSilenceMs: 3 * MINUTE_MS,
-  // Each asks all day, and Cloudflare's free plan allows only so many requests.
+  // Each asks 2,880 times a day, and Cloudflare's free plan allows 100,000 requests a day. Without
+  // room for the rest, the off switch wouldn't answer either.
   maxWaitsPerPerson: 5,
+  maxWaits: 20,
   actionPartLength: 100,
   maxActionAheadMs: 366 * DAY_MS,
   maxActionLengthMs: DAY_MS,

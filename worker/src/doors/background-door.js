@@ -318,7 +318,7 @@ function createBackgroundServer(env, actor, { privacyNotice, origin }) {
     },
     ({ turn_code: code, outcome, question, note, next_step: nextStep, action }, context) =>
       answerTurn(async () => {
-        const { asked, waitId } = await askStore(env, actor, "finishTurn", {
+        const { asked, wait } = await askStore(env, actor, "finishTurn", {
           code,
           outcome,
           question,
@@ -334,7 +334,7 @@ function createBackgroundServer(env, actor, { privacyNotice, origin }) {
           },
           canWait: declaresTasksExtension(context),
         });
-        if (waitId !== null) return waitTasks.keepWaiting(context, waitId);
+        if (wait !== null) return waitTasks.keepWaiting(context, wait);
         if (outcome === "waiting") return answerTool({ finished: true, next: "Stop here." });
         if (asked !== null) return answerTool({ finished: true, next: askInChat(asked) });
         const words = NOTIFICATIONS[action === undefined ? "done" : "action"];

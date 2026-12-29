@@ -7,21 +7,22 @@ import { startTurn } from "../worker/src/core/turn-codes.js";
 import { createTestServer, finishSetup } from "./test-server.js";
 
 /** Ada's background Claude has written to Sam, and its chat waits for the answer. */
-function waitForSam(starterBrief = {}) {
+function waitForSam(starterBrief = {}, friendBrief = {}) {
   const server = createTestServer();
   const { ada } = server;
   const sam = server.invite("Sam", "github:2");
   for (const personId of [ada, sam]) finishSetup(server, personId);
-  const conversationId = server.openConversation(ada, sam, { starterBrief });
+  const conversationId = server.openConversation(ada, sam, { starterBrief, friendBrief });
   const [{ code }] = server.wake();
   server.openTurn(ada, code);
   server.run(ada, "background", "sendTurnMessage", { code, text: "Thursday?" });
   const finish = () =>
-    server.run(ada, "background", "finishTurn", { code, outcome: "waiting", canWait: true }).waitId;
+    server.run(ada, "background", "finishTurn", { code, outcome: "waiting", canWait: true }).wait
+      ?.id;
   const first = finish();
   assert.ok(first);
   const check = (id = first, personId = ada) =>
-    server.run(personId, "background", "checkWait", { id });
+    server.run(personId, "background", "checkWait", { id }).state;
   const answer = (text = "Yes, at 7.") =>
     server.run(sam, "chat", "sendMessage", { conversationId, text });
   /** Whether a new chat of Ada's starts. */
@@ -198,6 +199,51 @@ test("whatever stops a Claude also ends its chat's wait", () => {
   }
 });
 
+test("a new brief starts in one new chat, also when the old one was already at work", () => {
+  /** @type {Record<string, (pair: ReturnType<typeof waitForSam>) => void>} */
+  const states = {
+    "told of a message": ({ answer, startsNewChat }) => {
+      answer();
+      assert.equal(startsNewChat(), false);
+    },
+    "its turn open": ({ server, ada, code, answer, startsNewChat }) => {
+      answer();
+      startsNewChat();
+      server.openTurn(ada, code);
+    },
+  };
+  for (const [name, reach] of Object.entries(states)) {
+    const pair = waitForSam();
+    const { server, ada, conversationId, code } = pair;
+    reach(pair);
+    const { id } = server.run(ada, "chat", "proposeBrief", { conversationId, goal: "Go on." });
+    server.run(ada, "page", "approveBrief", { briefId: id });
+    assert.equal(pair.check(), "over", name);
+    assert.equal(pair.refuseCode(), "turn_over", name);
+    const input = { code, outcome: "waiting", canWait: true };
+    assert.equal(server.refuse(ada, "background", "finishTurn", input), "turn_over", name);
+    const started = server.wake().filter(({ personId }) => personId === ada);
+    assert.equal(started.length, 1, name);
+    assert.equal(server.openTurn(ada, started[0].code).brief.goal, "Go on.", name);
+    server.passTime(LIMITS.turnSilenceMs);
+    assert.equal(pair.startsNewChat(), false, name);
+  }
+});
+
+test("a message isn't lost when a new brief cuts a turn short after the other brief ended", () => {
+  const { server, ada, conversationId, answer, startsNewChat, check } = waitForSam({}, { days: 1 });
+  server.passTime(DAY_MS - 1);
+  check();
+  answer();
+  assert.equal(startsNewChat(), false);
+  server.passTime(1);
+  tidyUp(server.context);
+  const { id } = server.run(ada, "chat", "proposeBrief", { conversationId, goal: "Go on." });
+  server.run(ada, "page", "approveBrief", { briefId: id });
+  const next = server.wake().find(({ personId }) => personId === ada);
+  assert.equal(server.openTurn(ada, next?.code ?? "").messages.at(-1)?.text, "Yes, at 7.");
+});
+
 test("an off switch doesn't start a waiting chat, not even to say that its wait is over", () => {
   const { server, ada, check } = waitForSam();
   server.run(ada, "chat", "pause");
@@ -219,11 +265,35 @@ test("only so many of someone's chats wait at once, and the rest start new ones"
     const { code } = server.wake().find(({ personId }) => personId === ada) ?? { code: "" };
     server.openTurn(ada, code);
     const input = { code, outcome: /** @type {const} */ ("waiting"), canWait: true };
-    return server.run(ada, "background", "finishTurn", input).waitId;
+    return server.run(ada, "background", "finishTurn", input).wait;
   };
   for (let count = 1; count < LIMITS.maxWaitsPerPerson; count += 1) assert.ok(openAnother());
   assert.equal(openAnother(), null);
   server.passTime(LIMITS.waitSilenceMs);
   check();
   assert.ok(openAnother(), "a chat that stopped asking takes no place");
+});
+
+test("the whole server has room for only so many waiting chats", () => {
+  const { server, ada, code, id, answer, startsNewChat, finish } = waitForSam();
+  const { now } = server.context;
+  for (let count = 0; count < LIMITS.maxWaits; count += 1) {
+    const personId = server.invite(`Guest ${count}`, `github:${100 + count}`);
+    server.sql.exec(
+      `INSERT INTO waits (person_id, conversation_id, brief_id, code_hash, id_hash, started_at,
+         checked_at, ends_at)
+       SELECT ?, conversation_id, brief_id, code_hash, ?, ?, ?, ? FROM waits WHERE person_id = ?`,
+      personId,
+      `wait-${count}`,
+      now,
+      now,
+      now + DAY_MS,
+      ada,
+    );
+  }
+  answer();
+  startsNewChat();
+  server.openTurn(ada, code);
+  assert.equal(finish(), undefined);
+  assert.equal(server.run(ada, "background", "checkWait", { id }).state, "over");
 });

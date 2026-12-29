@@ -588,9 +588,11 @@ test("a background Claude's chat waits for the other side, and goes on when it a
   await task.call("send_message", { turn_code: code, text: "The lake trail?" });
   await takeWakeup("sam-key");
   const input = { turn_code: code, outcome: "waiting" };
-  const { taskId, status } = await task.startTask("finish_turn", input);
+  const { taskId, status, createdAt } = await task.startTask("finish_turn", input);
   assert.equal(status, "working");
-  assert.equal((await task.checkTask(taskId)).status, "working");
+  const waiting = await task.checkTask(taskId);
+  assert.equal(waiting.status, "working");
+  assert.equal(waiting.createdAt, createdAt, "it is the same wait each time");
 
   const startsBefore = worker.fired.length;
   await samClaude.call("send_message", { conversation_id: conversationId, text: "Lake it is." });

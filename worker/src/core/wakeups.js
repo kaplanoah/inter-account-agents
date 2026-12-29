@@ -74,6 +74,22 @@ export function queueWakeup(context, personId, conversationId, { isForMessagesOn
 }
 
 /**
+ * Queues a turn to start over in a new chat, once whatever cut it short allows.
+ * @param {Context} context
+ * @param {string} personId
+ * @param {string} conversationId
+ */
+export function restartTurn(context, personId, conversationId) {
+  // A new row, so that Claude's late answer to the start that was cut short can't mark it as sent.
+  context.sql.exec(
+    "DELETE FROM wakeups WHERE status = 'waiting' AND person_id = ? AND conversation_id = ?",
+    personId,
+    conversationId,
+  );
+  queueWakeup(context, personId, conversationId, { isForMessagesOnly: false });
+}
+
+/**
  * Whether a queued wake-up still has a point.
  * @param {Context} context
  * @param {import("./schema.js").Row} wakeup
@@ -228,16 +244,10 @@ export function holdUnguardedTask(context, personId, conversationId) {
     personId,
     conversationId,
   );
-  // A new row, so that Claude's late answer to the start that failed can't mark this one as sent.
-  context.sql.exec(
-    "DELETE FROM wakeups WHERE status = 'waiting' AND person_id = ? AND conversation_id = ?",
-    personId,
-    conversationId,
-  );
   endSleep(context, personId);
   saveGuardFailure(context, personId);
   holdTask(context, personId, "broken");
-  queueWakeup(context, personId, conversationId, { isForMessagesOnly: false });
+  restartTurn(context, personId, conversationId);
 }
 
 /**

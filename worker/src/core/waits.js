@@ -13,38 +13,50 @@ import { createSecret, hashSecret } from "./secrets.js";
  */
 
 /**
- * Lets a chat wait in place of its finished turn. Null if this person has too many waiting already,
- * and then a new chat starts instead. Otherwise the wait's id, which only its app is told.
+ * Whether one more chat may ask for news all day, for this person and for the whole server.
  * @param {Context} context
  * @param {Side} side
- * @param {{ codeHash: string, brief: import("./brief-lookup.js").Brief }} turn
  */
-export function startWait({ sql, now }, { conversationId, personId }, { codeHash, brief }) {
-  const [{ others }] = sql
+function hasRoomToWait({ sql, now }, { conversationId, personId }) {
+  const [{ everyones, theirs }] = sql
     .exec(
-      `SELECT COUNT(*) AS others FROM waits
-       WHERE person_id = ? AND conversation_id <> ? AND ends_at > ? AND checked_at > ?`,
+      `SELECT COUNT(*) AS everyones, COUNT(CASE WHEN person_id = ?1 THEN 1 END) AS theirs FROM waits
+       WHERE NOT (person_id = ?1 AND conversation_id = ?2) AND ends_at > ?3 AND checked_at > ?4`,
       personId,
       conversationId,
       now,
       now - LIMITS.waitSilenceMs,
     )
     .toArray();
-  if (others >= LIMITS.maxWaitsPerPerson) return null;
+  return theirs < LIMITS.maxWaitsPerPerson && everyones < LIMITS.maxWaits;
+}
+
+/**
+ * Lets a chat wait in place of its finished turn. Null if too many are waiting already,
+ * and then a new chat starts instead. Otherwise the wait, whose id only its app is told.
+ * @param {Context} context
+ * @param {Side} side
+ * @param {{ codeHash: string, brief: import("./brief-lookup.js").Brief }} turn
+ */
+export function startWait(context, side, { codeHash, brief }) {
+  if (!hasRoomToWait(context, side)) return null;
+  const { sql, now } = context;
+  const { conversationId, personId } = side;
   const id = createSecret();
   sql.exec(
     `INSERT OR REPLACE INTO waits (person_id, conversation_id, brief_id, code_hash, id_hash,
-       checked_at, ends_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+       started_at, checked_at, ends_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     personId,
     conversationId,
     brief.id,
     codeHash,
     hashSecret(id),
     now,
+    now,
     Math.min(now + LIMITS.waitMs, brief.endsAt),
   );
-  return id;
+  return { id, startedAt: now };
 }
 
 /**
@@ -52,24 +64,27 @@ export function startWait({ sql, now }, { conversationId, personId }, { codeHash
  * @param {Context} context
  * @param {Actor} actor
  * @param {{ id: string }} input
- * @returns {"waiting" | "news" | "over"}
+ * @returns {{ state: "waiting" | "news" | "over", startedAt: number, checkedAt: number }}
  */
 export function checkWait(context, { personId }, { id }) {
   const { sql, now } = context;
-  // Hearing that it's over would start the Claude again, which an off switch promises not to do.
-  if (isServerPaused(context) || findPerson(context, personId)?.isPaused) return "waiting";
   const [wait] = sql
     .exec(
       `UPDATE waits SET checked_at = ? WHERE id_hash = ? AND person_id = ? AND ends_at > ?
-       RETURNING is_woken`,
+       RETURNING is_woken, started_at`,
       now,
       hashSecret(id),
       personId,
       now,
     )
     .toArray();
-  if (wait === undefined) return "over";
-  return wait.is_woken === 1 ? "news" : "waiting";
+  const times = { startedAt: wait?.started_at ?? now, checkedAt: now };
+  // Hearing that it's over would start the Claude again, which an off switch promises not to do.
+  if (isServerPaused(context) || findPerson(context, personId)?.isPaused) {
+    return { state: "waiting", ...times };
+  }
+  if (wait === undefined) return { state: "over", ...times };
+  return { state: wait.is_woken === 1 ? "news" : "waiting", ...times };
 }
 
 /**

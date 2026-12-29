@@ -313,7 +313,7 @@ export function finishTurn(context, actor, input) {
   if (outcome === "done") {
     finishSide(context, actor, conversationId, report);
     if (action !== undefined) proposeAction(context, actor, conversationId, action);
-    return { asked: null, waitId: null };
+    return { asked: null, wait: null };
   }
   const side = { conversationId, personId: actor.personId };
   if (outcome === "needs_owner") {
@@ -329,8 +329,8 @@ export function finishTurn(context, actor, input) {
     const text = checkQuestion(question);
     askOwner(context, side, { question: text, codeHash, brief });
     endTurn(context, codeHash);
-    return { asked: { text, friendNames: brief.friends.map(({ name }) => name) }, waitId: null };
+    return { asked: { text, friendNames: brief.friends.map(({ name }) => name) }, wait: null };
   }
   endTurn(context, codeHash);
-  return { asked: null, waitId: canWait ? startWait(context, side, { codeHash, brief }) : null };
+  return { asked: null, wait: canWait ? startWait(context, side, { codeHash, brief }) : null };
 }

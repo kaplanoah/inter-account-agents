@@ -193,6 +193,7 @@ const TABLES = [
     code_hash TEXT NOT NULL,
     id_hash TEXT NOT NULL UNIQUE,
     is_woken INTEGER NOT NULL DEFAULT 0,
+    started_at INTEGER NOT NULL,
     checked_at INTEGER NOT NULL,
     ends_at INTEGER NOT NULL,
     PRIMARY KEY (person_id, conversation_id)

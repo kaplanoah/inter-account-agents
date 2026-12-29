@@ -14,7 +14,10 @@ const ENDINGS = {
   over: "This wait is over, and there is nothing to do. Don't call any tool. Reply with only this line: This chat is closed. If the conversation goes on, a new chat starts.",
 };
 
-/** @typedef {import("@modelcontextprotocol/server/ext/tasks").TaskStore} TaskStore */
+/**
+ * @typedef {{ id: string, startedAt: number }} Wait
+ * @typedef {import("@modelcontextprotocol/server/ext/tasks").TaskStore} TaskStore
+ */
 
 /**
  * Shows a waiting chat to its app as an MCP task, which the app checks by itself until it ends. The
@@ -25,12 +28,18 @@ const ENDINGS = {
 export function createWaitTasks(env, actor) {
   /** @type {TaskStore} */
   const store = {
-    create: async ({ context }) => describeTask(String(context?.id), "working"),
+    create: async ({ context }) => {
+      const { id, startedAt } = /** @type {Wait} */ ((context ?? {}).wait);
+      return describeTask(id, "working", { startedAt, checkedAt: startedAt });
+    },
     get: async (id) => {
-      const state = await askStore(env, actor, "checkWait", { id }).catch(giveNothingIfRefused);
-      if (state === undefined) return undefined;
-      if (state === "waiting") return describeTask(id, "working");
-      return { ...describeTask(id, "completed"), result: answerTool({ next: ENDINGS[state] }) };
+      const wait = await askStore(env, actor, "checkWait", { id }).catch(giveNothingIfRefused);
+      if (wait === undefined) return undefined;
+      if (wait.state === "waiting") return describeTask(id, "working", wait);
+      return {
+        ...describeTask(id, "completed", wait),
+        result: answerTool({ next: ENDINGS[wait.state] }),
+      };
     },
     // A wait never asks its app for anything, so there is nothing to answer.
     update: async () => false,
@@ -45,9 +54,9 @@ export function createWaitTasks(env, actor) {
     /**
      * The answer that keeps a chat waiting, in place of a tool's usual one.
      * @param {import("@modelcontextprotocol/server").ServerContext} context
-     * @param {string} id
+     * @param {Wait} wait
      */
-    keepWaiting: (context, id) => extension.create(context, { context: { id } }),
+    keepWaiting: (context, wait) => extension.create(context, { context: { wait } }),
   };
 }
 
@@ -56,14 +65,14 @@ export function createWaitTasks(env, actor) {
  * @template {"working" | "completed"} Status
  * @param {string} taskId
  * @param {Status} status
+ * @param {{ startedAt: number, checkedAt: number }} times
  */
-function describeTask(taskId, status) {
-  const now = writeTime(Date.now());
+function describeTask(taskId, status, { startedAt, checkedAt }) {
   return {
     taskId,
     status,
-    createdAt: now,
-    lastUpdatedAt: now,
+    createdAt: writeTime(startedAt),
+    lastUpdatedAt: writeTime(checkedAt),
     ttlMs: null,
     pollIntervalMs: CHECK_EVERY_MS,
   };

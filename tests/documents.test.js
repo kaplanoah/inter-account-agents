@@ -64,6 +64,9 @@ test("the documents give the limits the code keeps", () => {
   );
   const joining = readFileSync("docs/join.md", "utf8");
   assert.ok(joining.includes(`${LIMITS.defaultConversationLifeDays} days unless`));
+  assert.ok(joining.includes(`at most ${LIMITS.wakeupsPerPersonPerDay} a day`));
+  const starts = [...security.matchAll(/(\d+) starts/g)].map(([, count]) => Number(count));
+  assert.deepEqual([...new Set(starts)], [LIMITS.wakeupsPerPersonPerDay]);
   for (const document of [security, howItWorks]) {
     assert.ok(document.includes(`at most ${LIMITS.wakeupsPerPersonPerDay} times a day`));
   }

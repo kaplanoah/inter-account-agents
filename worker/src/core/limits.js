@@ -41,9 +41,9 @@ export const LIMITS = {
   joinLinkMs: 3 * DAY_MS,
   joinRequestMs: 7 * DAY_MS,
   maxJoinLinks: 10,
-  // Each one uses the person's Claude plan, so this starts low. When each start
-  // sends one message, a conversation that uses its whole brief takes about a week.
-  wakeupsPerPersonPerDay: 20,
+  // Each one uses the person's Claude plan. One full conversation needs up to 125, when each start
+  // sends one message, and this leaves a little room.
+  wakeupsPerPersonPerDay: 150,
   // Enough for a few invitations, and too few to fill someone's phone.
   invitationNoticesPerPersonPerDay: 3,
   maxNoticeAttempts: 3,

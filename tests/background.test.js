@@ -141,18 +141,11 @@ test("a turn ends on time, with its brief, or when a newer one starts", () => {
   );
 });
 
-test("two Claudes answering each other stop at the message limit", () => {
+test("two Claudes answering each other reach the message limit in one day, and stop there", () => {
   const { server, ada, conversationId } = createTalkingPair();
   let sent = 0;
-  const wakeNext = () => {
-    const [turn] = server.wake();
-    if (turn !== undefined) return turn;
-    // Both may have reached their daily limit, which only holds the conversation until tomorrow.
-    server.passTime(DAY_MS);
-    return server.wake()[0];
-  };
   for (let round = 0; round < 2 * LIMITS.defaultMessagesPerBrief; round += 1) {
-    const turn = wakeNext();
+    const [turn] = server.wake();
     if (turn === undefined) break;
     server.openTurn(turn.personId, turn.code);
     const reply = { code: turn.code, text: `Reply ${round}` };
@@ -175,13 +168,10 @@ test("two Claudes answering each other stop at the message limit", () => {
 });
 
 test("a person is woken only so many times a day, however many conversations they have", () => {
-  const { server, ada, sam, conversationId } = createTalkingPair({
-    starterBrief: { messageLimit: 100 },
-    friendBrief: { messageLimit: 100 },
-  });
+  const { server, ada, sam, conversationId } = createTalkingPair();
   server.wake();
   let wakeups = 0;
-  for (let count = 0; count < 80; count += 1) {
+  for (let count = 0; count < LIMITS.wakeupsPerPersonPerDay + 10; count += 1) {
     server.run(ada, "chat", "sendMessage", { conversationId, text: `Message ${count}` });
     for (const { personId, code } of server.wake()) {
       assert.equal(personId, sam);

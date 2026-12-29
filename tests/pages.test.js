@@ -512,18 +512,11 @@ test("the icon turns light in dark mode, and runs and loads nothing", async () =
   assert.doesNotMatch(icon, /\bon[a-z]+=|href|url\(|@import/i);
 });
 
-test("a person can read every message, however many a renewed conversation has", async () => {
+test("a person can read every message, however many a conversation has", async () => {
   const { server, browse, ada, join } = createTestWebsite();
   const sam = join("Sam", "github:2");
   const conversationId = server.openConversation(ada.personId, sam.personId);
   for (let count = 1; count <= LIMITS.messagesPerRead + 1; count += 1) {
-    if (count % LIMITS.defaultMessagesPerBrief === 0) {
-      for (const { personId } of [ada, sam]) {
-        const renewal = { conversationId, goal: "Go on." };
-        const { id } = server.run(personId, "chat", "proposeBrief", renewal);
-        server.run(personId, "page", "approveBrief", { briefId: id });
-      }
-    }
     server.run(ada.personId, "page", "sendMessage", { conversationId, text: `Message ${count}.` });
   }
   const path = `/conversations/${conversationId}`;

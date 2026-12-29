@@ -144,8 +144,15 @@ test("a turn ends on time, with its brief, or when a newer one starts", () => {
 test("two Claudes answering each other stop at the message limit", () => {
   const { server, ada, conversationId } = createTalkingPair();
   let sent = 0;
-  for (let round = 0; round < 200; round += 1) {
+  const wakeNext = () => {
     const [turn] = server.wake();
+    if (turn !== undefined) return turn;
+    // Both may have reached their daily limit, which only holds the conversation until tomorrow.
+    server.passTime(DAY_MS);
+    return server.wake()[0];
+  };
+  for (let round = 0; round < 2 * LIMITS.defaultMessagesPerBrief; round += 1) {
+    const turn = wakeNext();
     if (turn === undefined) break;
     server.openTurn(turn.personId, turn.code);
     const reply = { code: turn.code, text: `Reply ${round}` };
@@ -163,8 +170,8 @@ test("two Claudes answering each other stop at the message limit", () => {
   }
   assert.equal(sent, LIMITS.defaultMessagesPerBrief);
   assert.deepEqual(server.wake(), []);
-  const { messages } = server.run(ada, "chat", "readConversation", { conversationId });
-  assert.equal(messages.length, LIMITS.defaultMessagesPerBrief);
+  const { brief } = server.run(ada, "chat", "readConversation", { conversationId });
+  assert.equal(brief?.messagesUsed, LIMITS.defaultMessagesPerBrief);
 });
 
 test("a person is woken only so many times a day, however many conversations they have", () => {

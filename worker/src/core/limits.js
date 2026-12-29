@@ -27,8 +27,8 @@ export const LIMITS = {
   // How long a yes to an action lasts if nobody's Claude picks it up.
   actionApprovalMs: DAY_MS,
   nameLength: 40,
-  defaultMessagesPerBrief: 30,
-  maxMessagesPerBrief: 100,
+  defaultMessagesPerBrief: 250,
+  maxMessagesPerBrief: 250,
   defaultBriefDays: 7,
   maxBriefDays: 30,
   // Drafts and unfinished conversations one person may have open.
@@ -41,7 +41,8 @@ export const LIMITS = {
   joinLinkMs: 3 * DAY_MS,
   joinRequestMs: 7 * DAY_MS,
   maxJoinLinks: 10,
-  // Each one uses the person's Claude plan, so this starts low: one full conversation, and a little room.
+  // Each one uses the person's Claude plan, so this starts low. When each start
+  // sends one message, a conversation that uses its whole brief takes about a week.
   wakeupsPerPersonPerDay: 20,
   // Enough for a few invitations, and too few to fill someone's phone.
   invitationNoticesPerPersonPerDay: 3,

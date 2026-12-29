@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { TasksClientExtension } from "@modelcontextprotocol/client/ext/tasks";
 import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
 import { buildWorker } from "../../scripts/build-worker.js";
 
@@ -250,12 +251,15 @@ function createBrowser(send) {
  * @param {Send} send
  * @param {string} doorPath
  * @param {string} token
- * @param {{ answerForm?: (message: string) => any, isOldApp?: boolean }} [app]
+ * @param {{ answerForm?: (message: string) => any, isOldApp?: boolean, canWait?: boolean }} [app]
  */
-export async function connectClaude(send, doorPath, token, { answerForm, isOldApp = false } = {}) {
+export async function connectClaude(send, doorPath, token, app = {}) {
+  const { answerForm, isOldApp = false, canWait = false } = app;
+  const tasks = new TasksClientExtension();
   const client = new Client(
     { name: "test", version: "1" },
     {
+      extensions: canWait ? [tasks] : [],
       capabilities: answerForm === undefined ? {} : { elicitation: { form: {} } },
       versionNegotiation: { mode: isOldApp ? "legacy" : "auto" },
     },
@@ -296,6 +300,18 @@ export async function connectClaude(send, doorPath, token, { answerForm, isOldAp
       const [first] = /** @type {{ text: string }[]} */ (result.content);
       return JSON.parse(first.text);
     },
+    /**
+     * Calls a tool that keeps its chat waiting, and gives the task that its app then checks.
+     * @param {string} name
+     * @param {Record<string, unknown>} input
+     */
+    startTask: async (name, input) => {
+      const outcome = await tasks.callTool({ name, arguments: input });
+      if (outcome.kind !== "task") throw new Error("The tool answered at once.");
+      return outcome.task;
+    },
+    /** @param {string} id */
+    checkTask: (id) => tasks.get(id),
     close: () => client.close(),
   };
 }

@@ -12,6 +12,8 @@ import { saveConversationLife } from "./retention.js";
 import { closeQuestion } from "./questions.js";
 import { RuleError, refuseOverConversation } from "./rule-error.js";
 import { forgetUnusedKey } from "./unused-keys.js";
+import { endWait } from "./waits.js";
+import { restartTurn } from "./wakeups.js";
 
 /**
  * @typedef {import("./log.js").Context} Context
@@ -252,6 +254,7 @@ export function approveBrief(context, actor, { briefId }) {
     actor.personId,
   );
   closeQuestion(context, { conversationId, personId: actor.personId });
+  endTurnOfOldBrief(context, { conversationId, personId: actor.personId });
   recordInLog(context, actor, "approve_brief", { conversationId, briefId });
   if (status === "draft") {
     sql.exec("UPDATE conversations SET status = 'invited' WHERE id = ?", conversationId);
@@ -261,6 +264,23 @@ export function approveBrief(context, actor, { briefId }) {
   }
   openIfEveryoneApproved(context, conversationId, actor.personId);
   return readBrief(context, actor, { briefId });
+}
+
+/**
+ * Lets a new brief start in a new chat. The one before remembers what its owner said under the old brief.
+ * @param {Context} context
+ * @param {{ conversationId: string, personId: string }} side
+ */
+function endTurnOfOldBrief(context, { conversationId, personId }) {
+  endWait(context, { conversationId, personId });
+  const cut = context.sql
+    .exec(
+      "DELETE FROM turns WHERE conversation_id = ? AND person_id = ? RETURNING person_id",
+      conversationId,
+      personId,
+    )
+    .toArray();
+  if (cut.length > 0) restartTurn(context, personId, conversationId);
 }
 
 /**

@@ -152,6 +152,7 @@ function deleteOldData({ sql, now }) {
   sql.exec("DELETE FROM log WHERE at <= ?", now - LIMITS.logLifeMs);
   sql.exec("DELETE FROM web_sessions WHERE expires_at <= ?", now);
   sql.exec("DELETE FROM guard_checks WHERE started_at <= ?", now - LIMITS.turnLengthMs);
+  sql.exec("DELETE FROM waits WHERE ends_at <= ?", now);
   sql.exec("DELETE FROM join_links WHERE expires_at <= ?", now);
   sql.exec("DELETE FROM join_requests WHERE requested_at <= ?", now - LIMITS.joinRequestMs);
   sql.exec("DELETE FROM wakeup_counts WHERE sent_at <= ?", now - LIMITS.deliveryRecordLifeMs);

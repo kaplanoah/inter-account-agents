@@ -55,6 +55,7 @@ import {
   sendTurnMessage,
   startGuardCheck,
 } from "./core/turns.js";
+import { cancelWait, checkWait } from "./core/waits.js";
 import { forgetWakeSettings, hasWakeSettings, saveWakeSettings } from "./core/wakeups.js";
 import { endEverySession } from "./core/web-sessions.js";
 
@@ -145,6 +146,8 @@ const OPERATIONS = {
   readNewMessages: { via: ["background"], run: readNewMessages },
   countEmptyWait: { via: ["background"], run: countEmptyWait },
   finishTurn: { via: ["background"], run: finishTurn },
+  checkWait: { via: ["background"], run: checkWait },
+  cancelWait: { via: ["background"], run: cancelWait },
 };
 
 /**
@@ -153,10 +156,18 @@ const OPERATIONS = {
  */
 
 /**
- * What stops things or removes them. It reads nobody's words, so it never waits for a key.
+ * What stops things or removes them, and what a waiting chat asks all day. It reads nobody's words, so
+ * it never waits for a key.
  * @type {OperationName[]}
  */
-const KEYLESS = ["pause", "setServerPaused", "deleteConversation", "removePerson"];
+const KEYLESS = [
+  "pause",
+  "setServerPaused",
+  "deleteConversation",
+  "removePerson",
+  "checkWait",
+  "cancelWait",
+];
 
 /** @param {OperationName} name */
 export const needsKeys = (name) => !KEYLESS.includes(name);

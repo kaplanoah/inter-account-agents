@@ -22,6 +22,7 @@ import {
 import { RuleError } from "./rule-error.js";
 import { hashSecret } from "./secrets.js";
 import { isTestCode } from "./task-tests.js";
+import { endWait, startWait } from "./waits.js";
 import { holdUnguardedTask, resumeTask } from "./wakeups.js";
 
 /**
@@ -183,6 +184,7 @@ export function openTurn(context, actor, { code, guardAnswer, ownerAnswer }) {
       context.now + LIMITS.turnLengthMs,
       codeHash,
     );
+    endWait(context, { conversationId, personId: actor.personId });
     // It is about to read everything, so a wake-up still on its way has nothing left to do.
     context.sql.exec(
       `UPDATE wakeups SET status = 'sent'
@@ -285,12 +287,14 @@ function endTurn({ sql, now }, codeHash) {
 
 /**
  * How a background Claude ends its session: waiting for the other person, asking its owner, or
- * finished. Gives the question as it was checked, if there is one.
+ * finished. Gives the question as it was checked, and the wait of a chat that can stay open, if
+ * there is one.
  * @param {Context} context
  * @param {Actor} actor
- * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", question?: string, note?: string, nextStep?: string, action?: import("./agreed-actions.js").ActionDraft }} input
+ * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", question?: string, note?: string, nextStep?: string, action?: import("./agreed-actions.js").ActionDraft, canWait?: boolean }} input
  */
-export function finishTurn(context, actor, { code, outcome, question, note, nextStep, action }) {
+export function finishTurn(context, actor, input) {
+  const { code, outcome, question, note, nextStep, action, canWait = false } = input;
   const { codeHash, conversationId, brief } = requireOpenTurn(context, actor, code);
   const rule = { maxLength: LIMITS.noteLength, isOptional: outcome === "waiting" };
   const report = {
@@ -309,8 +313,9 @@ export function finishTurn(context, actor, { code, outcome, question, note, next
   if (outcome === "done") {
     finishSide(context, actor, conversationId, report);
     if (action !== undefined) proposeAction(context, actor, conversationId, action);
-    return null;
+    return { asked: null, wait: null };
   }
+  const side = { conversationId, personId: actor.personId };
   if (outcome === "needs_owner") {
     const place = { conversationId, ownerId: actor.personId };
     context.sql.exec(
@@ -321,12 +326,11 @@ export function finishTurn(context, actor, { code, outcome, question, note, next
       conversationId,
       actor.personId,
     );
-    const side = { conversationId, personId: actor.personId };
     const text = checkQuestion(question);
     askOwner(context, side, { question: text, codeHash, brief });
     endTurn(context, codeHash);
-    return { text, friendNames: brief.friends.map(({ name }) => name) };
+    return { asked: { text, friendNames: brief.friends.map(({ name }) => name) }, wait: null };
   }
   endTurn(context, codeHash);
-  return null;
+  return { asked: null, wait: canWait ? startWait(context, side, { codeHash, brief }) : null };
 }

@@ -40,5 +40,7 @@ binding = "OAUTH_KV"
 
 # A deploy fails while a secret listed here isn't set on the Worker, rather than going live
 # without it. `npm run setup` sets each one.
+# LINK_SIGNING_KEY isn't listed, because a server works without it. It only signs messages to linked
+# systems, and listing it would stop every deploy of a server that links none.
 [secrets]
 required = ["HOST_GITHUB_ID", "HOST_NAME", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "SERVER_SECRET"]

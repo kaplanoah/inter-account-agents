@@ -8,7 +8,7 @@ If you're a coding agent, build what's below, and guide your account owner throu
 
 1. **Give the other person** your system's address and your GitHub username.
 2. **Open the link** that they send back, within 3 days, and sign in with GitHub. That makes no account there.
-3. **Paste your key** where the page asks for it, so their server can compare it with the one it got. Take the key from your own system, not from the page.
+3. **Paste your key** where the page asks for it, so their server can compare it with the one it got. The page doesn't show the key it got, so take it from your own system.
 4. **Copy what the next page shows** into your system. It has the other side's name, address, and key.
 5. **Tell the other person** that you've confirmed. They confirm last, and then the link works.
 

@@ -4,7 +4,7 @@ import { AgentCard } from "@a2a-js/sdk";
 import { readAnswer } from "../worker/src/env.js";
 import { DAY_MS } from "../worker/src/core/limits.js";
 import { ConversationKeys } from "../worker/src/conversation-keys.js";
-import { tidyUp } from "../worker/src/core/housekeeping.js";
+import { findNextDueTime, tidyUp } from "../worker/src/core/housekeeping.js";
 import {
   CARD_PATH,
   fetchSystemFacts,
@@ -75,8 +75,13 @@ function createHostServer() {
         ...changes,
       }),
     /** @param {any} made @param {any} [changes] */
-    reject: ({ token }, changes) =>
-      askAsOther("rejectOffer", { token, signInId: sam.signInId, ...changes }),
+    reject: ({ token, offer }, changes) =>
+      askAsOther("rejectOffer", {
+        token,
+        signInId: sam.signInId,
+        shownHash: offer.shownHash,
+        ...changes,
+      }),
     /** @param {any} made @param {any} [changes] @param {any} [actor] */
     accept: ({ offer }, changes, actor = host) =>
       ask(actor, "acceptOffer", {
@@ -437,4 +442,26 @@ test("the server has a limited number of linked systems", async () => {
   await assert.rejects(offer(), refusal("too_many_systems"));
   run(ada, "page", "endSystem", { linkId: made.offer.linkId });
   await offer();
+});
+
+test("the other owner refuses what they saw, also while the server is switched off", async () => {
+  const { offer, reject, run, ada, sql } = createHostServer();
+  const made = await offer();
+  await assert.rejects(reject(made, { shownHash: "other" }), refusal("offer_changed"));
+  run(ada, "page", "setServerPaused", { isPaused: true });
+  await reject(made);
+  assert.equal(sql.exec("SELECT end_reason FROM link_offers").toArray()[0].end_reason, "mismatch");
+});
+
+test("the server wakes up when an offer runs out, and not again after that", async () => {
+  const { context, offer } = createHostServer();
+  context.now += DAY_MS;
+  const made = await offer();
+  context.now = made.offer.expiresAt - 1000;
+  assert.equal(findNextDueTime(context), made.offer.expiresAt);
+  context.now = made.offer.expiresAt;
+  tidyUp(context);
+  assert.equal(findOffer(context, made.token), null);
+  context.sql.exec("DELETE FROM link_unused_keys");
+  assert.ok(findNextDueTime(context) > context.now);
 });

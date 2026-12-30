@@ -291,7 +291,6 @@ export function findOffer({ sql, now }, token) {
  * @param {string} signInId
  */
 export function openOffer(context, token, signInId) {
-  requireServerOn(context);
   const offer = findOffer(context, token);
   if (offer === null) throw refuseGoneOffer();
   if (offer.otherAccount.signInId !== signInId) {
@@ -354,6 +353,7 @@ function requireShown(offer, shownHash) {
  * @param {{ token: string, signInId: string, shownHash: string }} input
  */
 export function confirmOffer(context, { token, signInId, shownHash }) {
+  requireServerOn(context);
   const offer = requireOpenOffer(context, token, signInId);
   requireShown(offer, shownHash);
   if (offer.isConfirmedByOther) return;
@@ -366,12 +366,15 @@ export function confirmOffer(context, { token, signInId, shownHash }) {
 }
 
 /**
- * The other owner says that something doesn't match. It has to be marked: see `link-restores.js`.
+ * The other owner says that something doesn't match. It has to be marked: see `link-restores.js`. It only stops
+ * something, so it works while the server is switched off too.
  * @param {Context} context
- * @param {{ token: string, signInId: string }} input
+ * @param {{ token: string, signInId: string, shownHash: string }} input
  */
-export function rejectOffer(context, { token, signInId }) {
+export function rejectOffer(context, { token, signInId, shownHash }) {
   const offer = requireOpenOffer(context, token, signInId);
+  // Another offer may have been opened in another tab since.
+  requireShown(offer, shownHash);
   endOffers(context, offer.linkId, "mismatch");
   recordOnLink(context, offer.linkId, "other_owner", "reject_offer");
 }
@@ -449,4 +452,16 @@ export function deleteOldOffers({ sql, now }) {
   );
   // What a link was confirmed with stays, since it says whose GitHub account that was.
   sql.exec("DELETE FROM link_offers WHERE expires_at <= ? AND end_reason IS NOT 'confirmed'", now);
+}
+
+/**
+ * When the next offer runs out.
+ * @param {Context} context
+ * @returns {number | null}
+ */
+export function findNextOfferEnd({ sql }) {
+  const [{ due }] = sql
+    .exec("SELECT MIN(expires_at) AS due FROM link_offers WHERE end_reason IS NOT 'confirmed'")
+    .toArray();
+  return due;
 }

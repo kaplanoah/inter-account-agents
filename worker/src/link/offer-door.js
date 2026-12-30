@@ -144,14 +144,14 @@ export async function answerOfferForm(request, form, env, now) {
   const account = await readAccount(request, env, now);
   if (account === null) return redirectTo(OFFER_PATH);
   const { signInId } = account;
+  const shownHash = form.get("shownHash") ?? "";
   if (new URL(request.url).pathname === REJECT_PATH) {
-    await askForOtherOwner(env, "rejectOffer", { token, signInId });
+    await askForOtherOwner(env, "rejectOffer", { token, signInId, shownHash });
     const page = writeRejectedOfferPage(await openStore(env).readHostName());
     return answerHtml(request, page, { cookies: [writeCookie(OFFER_COOKIE, "", 0)] });
   }
   const { other } = await askForOtherOwner(env, "openOffer", { token, signInId });
   requireSameKey(form.get("key") ?? "", writeFingerprint(other.publicKey));
-  const shownHash = form.get("shownHash") ?? "";
   await askForOtherOwner(env, "confirmOffer", { token, signInId, shownHash });
   return redirectTo(OFFER_PATH);
 }

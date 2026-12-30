@@ -1,4 +1,4 @@
-import { deleteOldOffers } from "../link/link-offers.js";
+import { deleteOldOffers, findNextOfferEnd } from "../link/link-offers.js";
 import { deleteOldLinkData } from "../link/link-retention.js";
 import { endOldSendings, findNextSendingTime } from "../link/link-sendings.js";
 import { endConversation } from "./conversations.js";
@@ -200,6 +200,7 @@ export function findNextDueTime(context) {
     due ?? Infinity,
     linkKey.due ?? Infinity,
     findNextSendingTime(context) ?? Infinity,
+    findNextOfferEnd(context) ?? Infinity,
     findNextNoticeTime(context) ?? Infinity,
     now + DAY_MS,
   );

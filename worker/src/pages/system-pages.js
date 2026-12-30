@@ -37,7 +37,7 @@ export function findSystemState({ isEnded, pauses, offer, confirmed }, now) {
 /** @type {Record<SystemState, string>} */
 const STATES = {
   ended: "Ended",
-  restored: "Stopped until you've checked the keys",
+  restored: "Stopped, because the database was put back",
   confirm: "Waiting for you to confirm",
   refused: "The other owner says the keys don't match",
   late: "Not confirmed in time",
@@ -130,6 +130,17 @@ const writeBothSystems = (own, other) =>
  * @param {SystemState} state
  */
 function writeOfferPart({ id, offer, confirmed }, writeTime, state) {
+  // Nobody can tell what was changed after that time, and there's nothing confirmed to compare.
+  if (state === "restored" && confirmed === null) {
+    return html`<section>
+      <h2>Link the system again</h2>
+      <p>
+        The database was put back to an earlier time before this link was confirmed, so it can't be
+        used.
+      </p>
+      <p><strong>Next:</strong> delete the system below, and link it again.</p>
+    </section>`;
+  }
   if (offer === null) return "";
   const { username } = offer.otherAccount;
   if (state === "refused") {
@@ -232,6 +243,7 @@ export function writeSystemPage(system, { host, own, now, writeTime }) {
       ${writeOfferPart(system, writeTime, state)} ${!isEnded && writeConfirmedPart(system, own)}
       ${
         !isEnded &&
+        (state !== "restored" || confirmed !== null) &&
         html`<section>
           <h2>${confirmed === null ? "Make a new link to send" : "Change the key or address"}</h2>
           ${

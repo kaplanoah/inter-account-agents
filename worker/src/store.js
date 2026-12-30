@@ -198,7 +198,11 @@ export class ServerStore extends DurableObject {
   runOtherOwnerStep(name, input) {
     return hideDetails(`Running ${name} failed`, async () => {
       const answer = await runOtherOwnerStep(this.#openLinks, name, input);
-      await this.#finishLinkChanges();
+      // Anyone can look, and looking changes nothing, so there is nothing to finish.
+      if (answer.isAllowed && (name === "confirmOffer" || name === "rejectOffer")) {
+        await this.#finishLinkChanges();
+        await this.#scheduleAlarm();
+      }
       return answer;
     });
   }

@@ -94,15 +94,20 @@ test("two owners link their systems from start to end", async () => {
   assert.equal(cookies.has("__Host-session"), false, "it signs nobody in");
   const shown = await (await open("/link")).text();
   const { publicKey } = await openOwnKey("x".repeat(32));
-  for (const fact of [ADDRESS, SAMS_KEY, `${ORIGIN}/a2a`, writeFingerprint(publicKey), linkId]) {
+  for (const fact of [ADDRESS, `${ORIGIN}/a2a`, writeFingerprint(publicKey), linkId]) {
     assert.ok(shown.includes(fact), fact);
   }
   assert.doesNotMatch(shown, /<script/);
+  const holdsKey = (/** @type {string} */ text) =>
+    text.includes(SAMS_KEY) || text.includes(samsKey.x);
+  assert.equal(holdsKey(shown), false, "or they could copy it from here");
 
   const shownHash = readField(shown, "shownHash");
   const wrong = await press("/link/confirm", { key: "0000", shownHash });
   assert.equal(wrong.status, 400);
-  assert.match(await wrong.text(), /Nothing was confirmed/);
+  const refusal = await wrong.text();
+  assert.match(refusal, /Nothing was confirmed/);
+  assert.equal(holdsKey(refusal), false);
   assert.match(await readHost(`/systems/${linkId}`), /Waiting for @sam/);
 
   await press("/link/confirm", { key: ` ${SAMS_KEY.toUpperCase()}\n`, shownHash });
@@ -155,7 +160,8 @@ test("the other owner says that the keys don't match, and the host sees that", a
   const { path, linkId } = await offer();
   await open(path);
   await signIn();
-  assert.match(await (await press("/link/reject", {})).text(), /Nothing was linked/);
+  const shownHash = readField(await (await open("/link")).text(), "shownHash");
+  assert.match(await (await press("/link/reject", { shownHash })).text(), /Nothing was linked/);
   assert.match(await readHost(`/systems/${linkId}`), /says this isn't their system's key/);
   await open(path);
   assert.equal((await open("/link")).status, 404);
@@ -253,4 +259,21 @@ test("the guide's own card and message are what the server accepts", async () =>
   assert.equal((await openLinkMessage(message, { link, now })).isAccepted, true);
   message.parts[0].text += "!";
   assert.equal((await openLinkMessage(message, { link, now })).isAccepted, false);
+});
+
+test("a link that wasn't confirmed before the database was put back shows a way on", async () => {
+  const { env, offer, open, signIn, press, readHost, submit, ada } = createLinkingWebsite();
+  const { path, linkId } = await offer();
+  await env.OAUTH_KV.put("link-mark", "from-after-that-time");
+  assert.match(await readHost(`/systems/${linkId}`), /delete the system below/);
+  await open(path);
+  await signIn();
+  const shownHash = readField(await (await open("/link")).text(), "shownHash");
+  await press("/link/confirm", { key: SAMS_KEY, shownHash });
+  const page = await readHost(`/systems/${linkId}`);
+  assert.match(page, /delete the system below/);
+  assert.match(page, /action="\/do\/delete-system"/);
+  assert.doesNotMatch(page, /Make a new link|resume-system|confirm-system/);
+  await submit(ada, "/do/delete-system", { linkId });
+  await offer();
 });

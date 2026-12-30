@@ -45,6 +45,8 @@ export const writeGoneOfferPage = () =>
   );
 
 /**
+ * It leaves out the key that the server got for their system. Someone else may be answering at that
+ * address, and a key copied from here would then pass the check.
  * @param {Offer} offer
  * @param {{ hostName: string, confirmPath: string, rejectPath: string }} page
  */
@@ -53,7 +55,7 @@ export const writeOfferPage = (offer, { hostName, confirmPath, rejectPath }) =>
     "Is this your system?",
     html`<section>
         <p>You're signed in to GitHub as @${offer.otherAccount.username}.</p>
-        ${writeSystemFacts("Your system", offer.other)}
+        ${writeSystemFacts("Your system", { name: offer.other.name, address: offer.other.address })}
         <form method="post" action="${confirmPath}">
           <input type="hidden" name="shownHash" value="${offer.shownHash}" />
           <label>
@@ -67,8 +69,8 @@ export const writeOfferPage = (offer, { hostName, confirmPath, rejectPath }) =>
             />
           </label>
           <p class="muted">
-            Don't copy it from this page. Ask your coding agent for your system's key. The server
-            checks that both are the same.
+            Ask your coding agent for it. The server compares it with the key it got from your
+            system's address.
           </p>
           <h3>What you both agree to</h3>
           <ul>
@@ -78,6 +80,7 @@ export const writeOfferPage = (offer, { hostName, confirmPath, rejectPath }) =>
         </form>
         <div class="actions">
           <form method="post" action="${rejectPath}">
+            <input type="hidden" name="shownHash" value="${offer.shownHash}" />
             <button class="danger">The keys don't match</button>
           </form>
         </div>

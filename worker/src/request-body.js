@@ -1,7 +1,7 @@
 /**
- * Reads a request's body as text, or gives null once it is longer than allowed. It counts what
+ * Reads the body of a request or an answer as text, or gives null once it is longer than allowed. It counts what
  * arrives, because the sender writes Content-Length and may leave it out.
- * @param {Request} request
+ * @param {Pick<Request | Response, "body">} request
  * @param {number} maxBytes
  */
 export async function readBody(request, maxBytes) {

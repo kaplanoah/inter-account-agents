@@ -1,6 +1,7 @@
 import { DAY_MS, HOUR_MS } from "../core/limits.js";
 
-/** What the server allows each link. Every number is for one link, so no link uses up another's. */
+/** What the server allows each link. Every number is for one link, so no link uses up another's,
+ * and for one direction. */
 export const LINK_LIMITS = {
   textLength: 8000,
   messagesPerHour: 60,

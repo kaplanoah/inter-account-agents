@@ -1,9 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { setTimeout } from "node:timers/promises";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { writeReceipt } from "../../worker/src/link/a2a-requests.js";
 import { LINK_LIMITS } from "../../worker/src/link/link-limits.js";
-import { LINK_EXTENSION, makeLinkMessage } from "../../worker/src/link/link-messages.js";
+import {
+  LINK_EXTENSION,
+  makeLinkMessage,
+  openLinkMessage,
+} from "../../worker/src/link/link-messages.js";
 import { openSigningKey } from "../../worker/src/link/signed-json.js";
 import { COMPATIBILITY_DATE, buildTestWorker } from "./build-test-worker.js";
 
@@ -14,10 +20,24 @@ async function makeKey() {
   const { privateKey } = /** @type {CryptoKeyPair} */ (
     await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"])
   );
-  return openSigningKey(JSON.stringify(await crypto.subtle.exportKey("jwk", privateKey)));
+  const secret = JSON.stringify(await crypto.subtle.exportKey("jwk", privateKey));
+  return { ...(await openSigningKey(secret)), secret };
+}
+
+/** @param {() => Promise<boolean>} isTrue */
+async function waitUntil(isTrue) {
+  for (let tries = 0; tries < 100; tries += 1) {
+    if (await isTrue()) return;
+    await setTimeout(50);
+  }
+  assert.fail("It never happened.");
 }
 
 test("a linked system's messages go through the real store", async (context) => {
+  const samsKey = await makeKey();
+  const ownKey = await makeKey();
+  /** What Sam's system was sent. @type {any[]} */
+  const arrived = [];
   const worker = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
@@ -26,7 +46,18 @@ test("a linked system's messages go through the real store", async (context) => 
       compatibilityFlags: ["nodejs_compat"],
       durableObjects: { STORE: { className: "LinkStore", useSQLite: true } },
       kvNamespaces: ["OAUTH_KV"],
-      bindings: { HOST_GITHUB_ID: "1", HOST_NAME: "Ada", SERVER_SECRET: "x".repeat(32) },
+      bindings: {
+        HOST_GITHUB_ID: "1",
+        HOST_NAME: "Ada",
+        SERVER_SECRET: "x".repeat(32),
+        LINK_SIGNING_KEY: ownKey.secret,
+      },
+      outboundService: async (request) => {
+        const { id, params } = /** @type {any} */ (await request.json());
+        arrived.push({ url: request.url, message: params.message });
+        const { contextId: thread } = params.message;
+        return Response.json(writeReceipt(id, { receiptId: randomUUID(), contextId: thread }));
+      },
     }),
   );
   context.after(() => worker.dispose());
@@ -35,10 +66,9 @@ test("a linked system's messages go through the real store", async (context) => 
     const body = JSON.stringify({ method, input });
     return (await worker.dispatchFetch(ADDRESS, { method: "POST", body })).json();
   };
-  const samsKey = await makeKey();
   const contextId = await ask("linkSystem", {
     id: LINK_ID,
-    ownKey: (await makeKey()).publicKey,
+    ownKey: ownKey.publicKey,
     confirmation: {
       termsVersion: 1,
       address: "https://sams-system.example/a2a",
@@ -91,6 +121,26 @@ test("a linked system's messages go through the real store", async (context) => 
   const namespace = await worker.getKVNamespace("OAUTH_KV");
   assert.equal(await namespace.get("link-mark"), marks.at(-1).mark);
   assert.equal(log.filter((/** @type {any} */ row) => row.action.startsWith("refused_")).length, 1);
+
+  const written = await ask("writeLinkMessage", {
+    linkId: LINK_ID,
+    text: "Thursday works.",
+    kind: "say",
+    author: { type: "agent", id: "assistant" },
+    inReplyTo: message.messageId,
+  });
+  assert.equal(written.isAllowed, true, JSON.stringify(written));
+  await waitUntil(async () => (await ask("readTables")).sendings[0]?.status === "sent");
+  assert.equal(arrived.length, 1);
+  assert.equal(arrived[0].url, "https://sams-system.example/a2a");
+  const link = {
+    connectionId: LINK_ID,
+    sender: "adas-server",
+    receiver: "sams-system",
+    publicKey: ownKey.publicKey,
+  };
+  const opened = await openLinkMessage(arrived[0].message, { link, now: Date.now() });
+  assert.equal(opened.isAccepted && opened.message.text, "Thursday works.");
 
   const rest = LINK_LIMITS.messagesPerHour - 1 + 5;
   const many = await Promise.all(Array.from({ length: rest }, async () => send(await write())));

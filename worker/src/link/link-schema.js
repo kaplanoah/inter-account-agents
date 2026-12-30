@@ -56,6 +56,23 @@ const TABLES = [
   `CREATE INDEX IF NOT EXISTS link_messages_by_link ON link_messages (link_id, number)`,
   // Old rows are looked for often, and without an index every row would be read each time.
   `CREATE INDEX IF NOT EXISTS link_messages_by_age ON link_messages (stored_at)`,
+  // Messages on their way out. `confirmation` is what both owners had confirmed when it was signed.
+  `CREATE TABLE IF NOT EXISTS link_sendings (
+    number INTEGER PRIMARY KEY REFERENCES link_messages (number) ON DELETE CASCADE,
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    confirmation INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    reason TEXT,
+    attempts INTEGER NOT NULL,
+    due_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS link_sendings_by_status ON link_sendings (status, link_id, due_at)`,
+  // The last number this side gave a message. It stays when the messages go, or it would start over.
+  `CREATE TABLE IF NOT EXISTS link_sequences (
+    link_id TEXT PRIMARY KEY REFERENCES links (id) ON DELETE CASCADE,
+    last INTEGER NOT NULL
+  )`,
   // Which messages have come, for as long as each could come again.
   `CREATE TABLE IF NOT EXISTS link_message_ids (
     link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,

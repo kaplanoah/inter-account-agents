@@ -18,7 +18,8 @@ import { ConversationKeys } from "./conversation-keys.js";
 import { sendWakeup } from "./delivery.js";
 import { makeGitHubSignInId } from "./github-sign-in.js";
 import { deleteUnusedKeys, loadKeys, prepareConversation } from "./key-upkeep.js";
-import { finishLinkChanges, receiveLinkMessage } from "./link/link-upkeep.js";
+import { finishLinkChanges, receiveLinkMessage, sendDueLinkMessages } from "./link/link-upkeep.js";
+import { writeLinkMessage } from "./link/write-link-message.js";
 import { needsKeys, runOperation } from "./operations.js";
 import { hideDetails, logProblem } from "./problem-log.js";
 
@@ -171,6 +172,19 @@ export class ServerStore extends DurableObject {
   }
 
   /**
+   * Signs and stores a message for a linked system. The alarm sends it.
+   * @param {import("./link/write-link-message.js").Draft} draft
+   */
+  writeLinkMessage(draft) {
+    return hideDetails("Writing a link's message failed", async () => {
+      const outside = { keys: this.#linkKeys, signingKey: this.env.LINK_SIGNING_KEY };
+      const answer = await writeLinkMessage(this.#openLinks, outside, draft);
+      await this.#scheduleAlarm();
+      return answer;
+    });
+  }
+
+  /**
    * Answers as soon as a turn has something new to read, or after a while with nothing.
    * @param {import("./core/log.js").Actor} actor
    * @param {string} code
@@ -231,6 +245,11 @@ export class ServerStore extends DurableObject {
     await Promise.all([
       ...wakeups.map((wakeup) => this.#deliverWakeup(wakeup)),
       ...notices.map((notice) => this.#deliverNotice(notice)),
+      sendDueLinkMessages(this.#openLinks, {
+        namespace: this.env.OAUTH_KV,
+        keys: this.#linkKeys,
+        fetcher: fetch,
+      }),
     ]);
     await this.#scheduleAlarm();
   }

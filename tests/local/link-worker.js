@@ -29,7 +29,12 @@ export class LinkStore extends ServerStore {
   async readTables() {
     const read = (/** @type {string} */ table) =>
       this.ctx.storage.sql.exec(`SELECT * FROM ${table}`).toArray();
-    return { messages: read("link_messages"), marks: read("link_marks"), log: read("link_log") };
+    return {
+      messages: read("link_messages"),
+      marks: read("link_marks"),
+      sendings: read("link_sendings"),
+      log: read("link_log"),
+    };
   }
 }
 

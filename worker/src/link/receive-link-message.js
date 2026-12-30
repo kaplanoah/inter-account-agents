@@ -1,11 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { DAY_MS, HOUR_MS } from "../core/limits.js";
 import { checkPlainText } from "../core/plain-text.js";
 import { RuleError } from "../core/rule-error.js";
 import { writeCanonicalJson } from "./canonical-json.js";
 import { encryptLinkMessage } from "./link-content.js";
 import { LINK_LIMITS } from "./link-limits.js";
-import { recordLinkRefusal, recordOnLink } from "./link-log.js";
+import { findLimitWait, recordLinkRefusal, recordOnLink } from "./link-log.js";
 import { MAX_CLOCK_LEAD_MS, MESSAGE_LIFE_MS } from "./link-messages.js";
 import { findOpenLink } from "./links.js";
 
@@ -21,11 +20,6 @@ import { findOpenLink } from "./links.js";
 
 const RECEIVED = "receive_message";
 const UNAVAILABLE_RETRY_MS = 60_000;
-
-const COUNTED_WINDOWS = [
-  { most: LINK_LIMITS.messagesPerHour, windowMs: HOUR_MS },
-  { most: LINK_LIMITS.messagesPerDay, windowMs: DAY_MS },
-];
 
 /**
  * Stores a message whose signature was checked with `checkedLink`, or says why not. It has to run in a
@@ -101,31 +95,9 @@ function findProblem(context, open, message) {
   if (message.details.terms_version !== open.termsVersion) return { reason: "TERMS_CHANGED" };
   if (message.contextId !== open.threadId) return { reason: "WRONG_THREAD" };
   if (open.isPaused) return { reason: "PAUSED", retryAfterMs: LINK_LIMITS.pauseRetryMs };
-  const waitMs = findLimitWait(context, open.id);
+  const waitMs = findLimitWait(context, open.id, RECEIVED);
   if (waitMs !== null) return { reason: "LIMIT_REACHED", retryAfterMs: waitMs };
   return hasOnlyPlainText(message) ? null : { reason: "TEXT_REFUSED" };
-}
-
-/**
- * How long until the link may bring another message, or null if it may now.
- * @param {Context} context
- * @param {string} linkId
- */
-function findLimitWait({ sql, now }, linkId) {
-  const waits = COUNTED_WINDOWS.flatMap(({ most, windowMs }) =>
-    sql
-      .exec(
-        `SELECT at FROM link_log WHERE link_id = ? AND action = ? AND at > ?
-         ORDER BY at DESC LIMIT 1 OFFSET ?`,
-        linkId,
-        RECEIVED,
-        now - windowMs,
-        most - 1,
-      )
-      .toArray()
-      .map(({ at }) => at + windowMs - now),
-  );
-  return waits.length === 0 ? null : Math.max(...waits);
 }
 
 /** @param {LinkMessage} message */

@@ -19,6 +19,16 @@ const HEADER_NAMES = "alg,kid,typ";
 // 32 bytes in base64url.
 const KEY_PART = /^[A-Za-z0-9_-]{43}$/;
 
+// The points of small order, by their first 255 bits. With one of these as the key, a signature
+// that anyone can make up fits every document.
+const WEAK_KEYS = new Set([
+  "00".repeat(32),
+  `01${"00".repeat(31)}`,
+  "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+  "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+  `ec${"ff".repeat(30)}7f`,
+]);
+
 /** @param {unknown} document */
 const encodeDocument = (document) => new TextEncoder().encode(writeCanonicalJson(document));
 
@@ -31,8 +41,21 @@ export function readPublicKey(value) {
   if (typeof value !== "object" || value === null) return null;
   const { kty, crv, x } = /** @type {Record<string, unknown>} */ (value);
   if (kty !== "OKP" || crv !== "Ed25519") return null;
-  return typeof x === "string" && KEY_PART.test(x) ? { kty, crv, x } : null;
+  if (typeof x !== "string" || !KEY_PART.test(x)) return null;
+  const bytes = Buffer.from(x, "base64url");
+  // Another spelling of the same key would have another fingerprint, and people compare those.
+  if (bytes.toString("base64url") !== x) return null;
+  bytes[31] &= 0x7f;
+  return isTooLarge(bytes) || WEAK_KEYS.has(bytes.toString("hex")) ? null : { kty, crv, x };
 }
+
+/**
+ * Whether the number in a key isn't below the curve's prime, 2^255 - 19. Such a number is a second
+ * spelling of a smaller one.
+ * @param {Buffer} bytes The number, lowest byte first, without the sign in its last bit.
+ */
+const isTooLarge = (bytes) =>
+  bytes[0] >= 0xed && bytes[31] === 0x7f && bytes.subarray(1, 31).every((byte) => byte === 0xff);
 
 /**
  * A short name for a key that nobody can make another key fit: its SHA-256 thumbprint (RFC 7638).

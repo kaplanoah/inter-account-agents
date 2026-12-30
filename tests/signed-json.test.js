@@ -116,6 +116,53 @@ test("only the public half of a key is read, and only of the right sort", async 
   }
 });
 
+/** @param {string} hex */
+const readKeyFromHex = (hex) =>
+  readPublicKey({ kty: "OKP", crv: "Ed25519", x: Buffer.from(hex, "hex").toString("base64url") });
+
+test("a weak key, which any made-up signature fits, is refused", async () => {
+  // Node takes this one: the signature below fits both documents without anyone having signed.
+  const weak = { kty: "OKP", crv: "Ed25519", x: `AQ${"A".repeat(41)}` };
+  const key = await importJWK(weak, "EdDSA");
+  const forged = new Uint8Array(64);
+  forged[0] = 1;
+  for (const text of ["one", "two"]) {
+    const data = new TextEncoder().encode(text);
+    assert.ok(await crypto.subtle.verify("Ed25519", /** @type {CryptoKey} */ (key), forged, data));
+  }
+  assert.equal(readPublicKey(weak), null);
+  for (const last of ["00", "80"]) {
+    assert.equal(readKeyFromHex(`00${"00".repeat(30)}${last}`), null);
+    assert.equal(readKeyFromHex(`01${"00".repeat(30)}${last}`), null);
+  }
+  for (const last of ["7f", "ff"])
+    assert.equal(readKeyFromHex(`ec${"ff".repeat(30)}${last}`), null);
+  for (const last of ["05", "85"]) {
+    const start = "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc";
+    assert.equal(readKeyFromHex(start + last), null);
+  }
+  for (const last of ["7a", "fa"]) {
+    const start = "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03";
+    assert.equal(readKeyFromHex(start + last), null);
+  }
+});
+
+test("each key has one spelling, so it has one fingerprint", async () => {
+  const { x } = JSON.parse(await makeSecret());
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  // The last letter holds two bits that belong to no byte.
+  const other = x.slice(0, -1) + letters[letters.indexOf(x.at(-1)) + 1];
+  assert.deepEqual(Buffer.from(other, "base64url"), Buffer.from(x, "base64url"));
+  const read = (/** @type {string} */ part) =>
+    readPublicKey({ kty: "OKP", crv: "Ed25519", x: part });
+  assert.ok(read(x));
+  assert.equal(read(other), null);
+  // The curve's prime plus 3 is another way to write 3.
+  for (const last of ["7f", "ff"])
+    assert.equal(readKeyFromHex(`f0${"ff".repeat(30)}${last}`), null);
+  assert.ok(readKeyFromHex(`03${"00".repeat(31)}`));
+});
+
 test("a broken signing key is refused without repeating it", async () => {
   const secret = JSON.parse(await makeSecret());
   const broken = ["not JSON", "null", "{}", { ...secret, d: undefined }, { ...secret, d: "short" }];

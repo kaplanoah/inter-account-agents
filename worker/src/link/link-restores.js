@@ -1,91 +1,140 @@
+import { randomUUID } from "node:crypto";
+import { DAY_MS, HOUR_MS } from "../core/limits.js";
 import { pauseLink } from "./links.js";
 
 /**
  * Notices when the database was put back to an earlier time, which Cloudflare can do for 30 days. It
- * would bring back a replaced key, a pause that had not started yet, and removed text.
+ * would bring back a replaced key, undo a pause, and return removed text.
  *
- * A number goes up with each change that must not be undone, in the database and in KV, which isn't put
- * back. A higher number in KV means that the database is from before. Then every link waits for its owner.
+ * Each change that must not be undone gets a random mark. The database lists the marks, and KV, which
+ * isn't put back, holds the newest. If the database doesn't know the one in KV, it's from before that
+ * change. Then every link waits for its owner. A count wouldn't do, because changes made after the
+ * database was put back would catch up with it.
  * @typedef {import("../core/log.js").Context} Context
+ * @typedef {Context & { transact: (run: () => void) => void }} WritableContext
  * @typedef {Pick<import("../conversation-keys.js").KeyNamespace, "get" | "put">} MarkNamespace
  */
 
-const MARK = "link-changes";
+const NEWEST_MARK = "link-mark";
+
+/** KV can show the mark before for a minute or so, so each stays for a while once another follows. */
+const MARK_LIFE_MS = DAY_MS;
+
+/**
+ * @param {Context} context
+ * @returns {{ mark: string, made_at: number } | null}
+ */
+function findNewestMark({ sql }) {
+  const [row] = sql
+    .exec("SELECT mark, made_at FROM link_marks ORDER BY number DESC LIMIT 1")
+    .toArray();
+  return /** @type {{ mark: string, made_at: number } | undefined} */ (row) ?? null;
+}
 
 /** @param {Context} context */
-export function readMark({ sql }) {
-  const [row] = sql.exec("SELECT value FROM link_marks WHERE name = ?", MARK).toArray();
-  return /** @type {number} */ (row?.value ?? 0);
+export const readNewestMark = (context) => findNewestMark(context)?.mark ?? null;
+
+/**
+ * @param {Context} context
+ * @param {string} mark
+ */
+function saveMark({ sql, now }, mark) {
+  sql.exec("INSERT INTO link_marks (mark, made_at) VALUES (?, ?)", mark, now);
 }
 
 /**
  * @param {Context} context
- * @param {number} value
+ * @param {string} mark
  */
-function saveMark({ sql }, value) {
-  sql.exec("INSERT OR REPLACE INTO link_marks (name, value) VALUES (?, ?)", MARK, value);
-}
+const isKnown = ({ sql }, mark) =>
+  sql.exec("SELECT 1 FROM link_marks WHERE mark = ?", mark).toArray().length > 0;
 
 /** @param {MarkNamespace} namespace */
-async function readSavedMark(namespace) {
-  const value = Number((await namespace.get([MARK])).get(MARK) ?? 0);
-  if (!Number.isSafeInteger(value) || value < 0) throw new Error("The mark in KV isn't a number.");
-  return value;
-}
+const readMarkOutside = async (namespace) =>
+  (await namespace.get([NEWEST_MARK])).get(NEWEST_MARK) ?? null;
 
 /**
- * Compares both numbers, and pauses every link if the database was put back. It has to come before
- * anything that raises the number, or that would hide it. It throws when KV can't be read.
- * @param {Context & { transact: (run: () => void) => void }} context
+ * Pauses every link if the database was put back. It throws when KV can't be read.
+ * @param {WritableContext} context
  * @param {MarkNamespace} namespace
+ * @returns {Promise<string | null>} The mark in KV.
  */
 export async function pauseAfterRestore(context, namespace) {
-  const saved = await readSavedMark(namespace);
+  const outside = await readMarkOutside(namespace);
   context.transact(() => {
-    if (saved <= readMark(context)) return;
+    if (outside === null || isKnown(context, outside)) return;
     const links = context.sql.exec("SELECT id FROM links WHERE ended_at IS NULL").toArray();
     for (const { id } of links) pauseLink(context, id, "restored");
-    saveMark(context, saved);
+    // Known from now on, so that a link its owner has resumed isn't paused again.
+    saveMark(context, outside);
   });
+  return outside;
 }
 
 /**
  * Makes a change that lets less through, such as a pause or an end. It holds at once, whether KV
  * answers or not. `saveMarkOutside` has to follow, and to be tried again until it works.
- * @param {Context & { transact: (run: () => void) => void }} context
+ * @param {WritableContext} context
  * @param {() => void} change
  */
 export function restrictLinks(context, change) {
   context.transact(() => {
     change();
-    saveMark(context, readMark(context) + 1);
+    saveMark(context, randomUUID());
   });
 }
 
 /**
- * Brings KV up to the database's number, after checking that the database is the newer one.
- * @param {Context & { transact: (run: () => void) => void }} context
+ * Makes a new mark while messages come in, but at most once an hour, because KV takes only so many
+ * changes a day. So a database put back by an hour or more shows, even if nothing else has changed.
+ * @param {WritableContext} context
+ */
+export function markNewMessage(context) {
+  const newest = findNewestMark(context);
+  if (newest === null || context.now - newest.made_at >= HOUR_MS) restrictLinks(context, () => {});
+}
+
+/**
+ * Puts the database's newest mark in KV, once it's certain that the database wasn't put back.
+ * @param {WritableContext} context
  * @param {MarkNamespace} namespace
  */
 export async function saveMarkOutside(context, namespace) {
-  await pauseAfterRestore(context, namespace);
-  const mark = readMark(context);
-  if (mark > (await readSavedMark(namespace))) await namespace.put(MARK, String(mark));
+  const outside = await pauseAfterRestore(context, namespace);
+  const newest = readNewestMark(context);
+  if (newest !== null && newest !== outside) await namespace.put(NEWEST_MARK, newest);
+  deleteOldMarks(context, outside);
+}
+
+/**
+ * Deletes marks that KV can no longer show: those from before the mark that it held just now, once a
+ * newer one has been there for long enough.
+ * @param {Context} context
+ * @param {string | null} outside
+ */
+function deleteOldMarks({ sql, now }, outside) {
+  sql.exec(
+    `DELETE FROM link_marks
+     WHERE number < (SELECT MAX(number) FROM link_marks WHERE made_at <= ?)
+       AND number < (SELECT number FROM link_marks WHERE mark = ?)`,
+    now - MARK_LIFE_MS,
+    outside,
+  );
 }
 
 /**
  * Makes a change that lets more through, such as confirming a key or ending a pause. KV comes first, so
  * that stopping halfway looks like a restore, which pauses.
- * @param {Context & { transact: (run: () => void) => void }} context
+ * @param {WritableContext} context
  * @param {MarkNamespace} namespace
  * @param {() => void} change
  */
 export async function widenLinks(context, namespace, change) {
   await pauseAfterRestore(context, namespace);
-  const mark = readMark(context) + 1;
-  await namespace.put(MARK, String(mark));
+  const mark = randomUUID();
+  await namespace.put(NEWEST_MARK, mark);
   context.transact(() => {
     change();
-    saveMark(context, Math.max(mark, readMark(context)));
+    saveMark(context, mark);
   });
 }

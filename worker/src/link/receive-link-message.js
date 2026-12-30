@@ -134,6 +134,8 @@ function hasOnlyPlainText({ text, details }) {
   const names = [author, asker].flatMap((writer) =>
     writer?.type === "person" ? [writer.name] : [],
   );
+  // The check leaves out spaces around the text, but they are stored too.
+  if (text.length > LINK_LIMITS.textLength) return false;
   try {
     checkPlainText(text, { name: "message", maxLength: LINK_LIMITS.textLength });
     for (const name of names) {

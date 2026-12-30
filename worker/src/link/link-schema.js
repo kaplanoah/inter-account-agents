@@ -54,6 +54,8 @@ const TABLES = [
     UNIQUE (link_id, direction, message_id)
   )`,
   `CREATE INDEX IF NOT EXISTS link_messages_by_link ON link_messages (link_id, number)`,
+  // Old rows are looked for often, and without an index every row would be read each time.
+  `CREATE INDEX IF NOT EXISTS link_messages_by_age ON link_messages (stored_at)`,
   // Which messages have come, for as long as each could come again.
   `CREATE TABLE IF NOT EXISTS link_message_ids (
     link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
@@ -63,6 +65,7 @@ const TABLES = [
     keep_until INTEGER NOT NULL,
     PRIMARY KEY (link_id, message_id)
   )`,
+  `CREATE INDEX IF NOT EXISTS link_message_ids_by_age ON link_message_ids (keep_until)`,
   // What happened on each link, never any words. It outlives the link, and limits are counted from it.
   `CREATE TABLE IF NOT EXISTS link_log (
     number INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -72,6 +75,7 @@ const TABLES = [
     action TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS link_log_by_link ON link_log (link_id, action, at)`,
+  `CREATE INDEX IF NOT EXISTS link_log_by_age ON link_log (at)`,
   // Keys to delete, which live outside this database.
   `CREATE TABLE IF NOT EXISTS link_unused_keys (
     link_id TEXT PRIMARY KEY,
@@ -80,8 +84,12 @@ const TABLES = [
   `CREATE TRIGGER IF NOT EXISTS link_deleted AFTER DELETE ON links BEGIN
     INSERT OR REPLACE INTO link_unused_keys (link_id, delete_at) VALUES (OLD.id, 0);
   END`,
-  // Numbers that show whether the database was put back to an earlier time: see link-restores.js.
-  `CREATE TABLE IF NOT EXISTS link_marks (name TEXT PRIMARY KEY, value INTEGER NOT NULL)`,
+  // Marks that show whether the database was put back to an earlier time: see link-restores.js.
+  `CREATE TABLE IF NOT EXISTS link_marks (
+    number INTEGER PRIMARY KEY AUTOINCREMENT,
+    mark TEXT NOT NULL UNIQUE,
+    made_at INTEGER NOT NULL
+  )`,
 ];
 
 /** @param {Sql} sql */

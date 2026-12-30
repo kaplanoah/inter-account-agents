@@ -23,21 +23,21 @@ export function recordOnLink({ sql, now }, linkId, via, action) {
 }
 
 /**
- * Records a refused message, unless the same refusal was recorded a moment ago. Otherwise the other
- * system could use up the rows that the server may change in a day.
+ * Records a refused message, unless another was recorded a moment ago. Otherwise the other system could
+ * use up the rows that the server may change in a day.
  * @param {Context} context
  * @param {string} linkId
  * @param {string} reason
  */
 export function recordLinkRefusal(context, linkId, reason) {
-  const action = `refused_${reason}`;
   const recent = context.sql
     .exec(
-      "SELECT 1 FROM link_log WHERE link_id = ? AND action = ? AND at > ? LIMIT 1",
+      // Every action that starts with "refused_".
+      `SELECT 1 FROM link_log WHERE link_id = ? AND action >= 'refused_' AND action < 'refused\`'
+         AND at > ? LIMIT 1`,
       linkId,
-      action,
       context.now - LIMITS.refusalLogGapMs,
     )
     .toArray();
-  if (recent.length === 0) recordOnLink(context, linkId, "link", action);
+  if (recent.length === 0) recordOnLink(context, linkId, "link", `refused_${reason}`);
 }

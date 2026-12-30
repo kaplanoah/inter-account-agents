@@ -13,7 +13,8 @@ import {
 } from "../worker/src/link/link-messages.js";
 import {
   pauseAfterRestore,
-  readMark,
+  markNewMessage,
+  readNewestMark,
   restrictLinks,
   saveMarkOutside,
   widenLinks,
@@ -170,6 +171,7 @@ test("a message outside what both owners confirmed is refused", async () => {
   assert.equal((await send({ thread: randomUUID() })).reason, "WRONG_THREAD");
   assert.equal((await send({ text: "a\u200bb" })).reason, "TEXT_REFUSED");
   assert.equal((await send({ text: "x".repeat(8001) })).reason, "TEXT_REFUSED");
+  assert.equal((await send({ text: `${" ".repeat(8000)}x` })).reason, "TEXT_REFUSED");
   assert.equal((await send({ text: `sk-${"a".repeat(40)}` })).reason, "TEXT_REFUSED");
   for (const name of ["author", "on_behalf_of"]) {
     const from = { orchestration: "sams-system", author: SAM, [name]: { ...SAM, name: "S\nam" } };
@@ -243,7 +245,10 @@ test("no two links share a key or a name, and no link has the server's own", () 
   assert.throws(() => confirmLink(context, "b", own, ownKey.publicKey), /own key/);
   const sameName = { ...confirmation, publicKey: newKey.publicKey, sender: "adas-server" };
   assert.throws(() => confirmLink(context, "b", sameName, ownKey.publicKey), /same name/);
+  const newOwner = { ...confirmation, publicKey: newKey.publicKey, otherSignInId: "github:3" };
+  assert.throws(() => confirmLink(context, LINK_ID, newOwner, ownKey.publicKey), /another owner/);
   endLink(context, LINK_ID, "page");
+  assert.throws(() => confirmLink(context, LINK_ID, confirmation, ownKey.publicKey), /has ended/);
   confirmLink(context, "b", confirmation, ownKey.publicKey);
 });
 
@@ -273,7 +278,10 @@ test("refused messages write one line a minute, and none without the right signa
   const before = count("link_log");
   for (let index = 0; index < 5; index++) await send({ key: newKey });
   assert.equal(count("link_log"), before);
-  for (let index = 0; index < 5; index++) await send({ thread: randomUUID() });
+  for (let index = 0; index < 5; index++) {
+    await send({ thread: randomUUID() });
+    await send({ text: "a\u200bb" });
+  }
   assert.equal(count("link_log"), before + 1);
   passTime(60_000);
   await send({ thread: randomUUID() });
@@ -342,8 +350,9 @@ function createMarkedServer() {
   const { context, sql } = server;
   const namespace = createFakeKeyNamespace();
   const isOpen = () => findOpenLink(context, LINK_ID) !== null;
-  const putBack = (/** @type {number} */ value) =>
-    sql.exec("INSERT OR REPLACE INTO link_marks (name, value) VALUES ('link-changes', ?)", value);
+  /** Forgets every mark after the first few, as a database from before them would. */
+  const putBack = (/** @type {number} */ kept) =>
+    sql.exec("DELETE FROM link_marks WHERE number > ?", kept);
   return { ...server, namespace, isOpen, putBack };
 }
 
@@ -354,7 +363,7 @@ test("a database that was put back pauses every link until its owner resumes it"
   restrictLinks(context, () => {});
   await saveMarkOutside(context, namespace);
   await pauseAfterRestore(context, namespace);
-  assert.equal(isOpen(), true, "both have the same number");
+  assert.equal(isOpen(), true, "the database knows the mark in KV");
   putBack(0);
   await pauseAfterRestore(context, namespace);
   assert.equal(isOpen(), false);
@@ -364,7 +373,7 @@ test("a database that was put back pauses every link until its owner resumes it"
 });
 
 test("no change hides that the database was put back", async () => {
-  for (const change of ["widen", "restrict"]) {
+  for (const change of ["widen", "restrict", "restrict twice"]) {
     const { context, namespace, isOpen, putBack } = createMarkedServer();
     for (let index = 0; index < 3; index++) restrictLinks(context, () => {});
     await saveMarkOutside(context, namespace);
@@ -372,17 +381,17 @@ test("no change hides that the database was put back", async () => {
     if (change === "widen") await widenLinks(context, namespace, () => {});
     else {
       restrictLinks(context, () => {});
+      if (change === "restrict twice") restrictLinks(context, () => {});
       await saveMarkOutside(context, namespace);
     }
     assert.equal(isOpen(), false, change);
-    assert.equal(Number(namespace.stored.get("link-changes")) >= 3, true, change);
   }
 });
 
 test("a pause holds without KV, and letting more through doesn't happen without it", async () => {
   const { context, isOpen } = createMarkedServer();
   const broken = {
-    get: async () => new Map([["link-changes", null]]),
+    get: async () => new Map([["link-mark", null]]),
     put: async () => {
       throw new Error("KV is down.");
     },
@@ -392,7 +401,7 @@ test("a pause holds without KV, and letting more through doesn't happen without 
   assert.equal(isWidened, false);
   restrictLinks(context, () => endLink(context, LINK_ID, "page"));
   assert.equal(isOpen(), false);
-  assert.equal(readMark(context), 1);
+  assert.notEqual(readNewestMark(context), null);
   await assert.rejects(saveMarkOutside(context, broken));
 });
 
@@ -405,4 +414,39 @@ test("stopping halfway through letting more in looks like a database that was pu
   );
   await pauseAfterRestore(context, namespace);
   assert.equal(isOpen(), false);
+});
+
+test("a mark goes once KV can't show it anymore, and never the one that KV holds", async () => {
+  const { context, passTime, namespace, isOpen, count } = createMarkedServer();
+  for (let index = 0; index < 3; index++) restrictLinks(context, () => {});
+  await saveMarkOutside(context, namespace);
+  assert.equal(count("link_marks"), 3, "KV may still show an older one for a while");
+  passTime(DAY_MS);
+  restrictLinks(context, () => {});
+  const broken = { ...namespace, put: () => Promise.reject(new Error("KV is down.")) };
+  await assert.rejects(saveMarkOutside(context, broken));
+  await pauseAfterRestore(context, namespace);
+  assert.equal(isOpen(), true);
+  const before = new Map(namespace.stored);
+  await saveMarkOutside(context, namespace);
+  assert.equal(count("link_marks"), 2);
+  restrictLinks(context, () => {});
+  await saveMarkOutside(context, namespace);
+  const late = {
+    ...namespace,
+    get: async () => new Map([["link-mark", before.get("link-mark") ?? null]]),
+  };
+  await pauseAfterRestore(context, late);
+  assert.equal(isOpen(), true, "the mark before the newest two is still known");
+});
+
+test("messages make a new mark at most once an hour", () => {
+  const { context, passTime, count } = createMarkedServer();
+  markNewMessage(context);
+  passTime(HOUR_MS - 1);
+  markNewMessage(context);
+  assert.equal(count("link_marks"), 1);
+  passTime(1);
+  markNewMessage(context);
+  assert.equal(count("link_marks"), 2);
 });

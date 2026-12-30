@@ -43,6 +43,18 @@ export function confirmLink(context, linkId, confirmation, ownKey) {
   // Otherwise this server's own messages would count as theirs.
   if (publicKey.x === ownKey.x) throw new Error("The other system has the server's own key.");
   if (sender === receiver) throw new Error("Both systems have the same name.");
+  const [current] = context.sql
+    .exec(
+      `SELECT ended_at, (SELECT other_sign_in_id FROM link_confirmations
+         WHERE link_id = links.id LIMIT 1) AS other FROM links WHERE id = ?`,
+      linkId,
+    )
+    .toArray();
+  if (current === undefined || current.ended_at !== null) throw new Error("The link has ended.");
+  // Someone else must not get the thread, so another owner needs another link.
+  if (current.other !== null && current.other !== otherSignInId) {
+    throw new Error("The link belongs to another owner on the other side.");
+  }
   endConfirmation(context, linkId);
   context.sql.exec(
     `INSERT INTO link_confirmations (link_id, terms_version, address, sender, receiver, public_key,

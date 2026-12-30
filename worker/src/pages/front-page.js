@@ -1,6 +1,7 @@
 import { nameSetupButton } from "../setup-steps.js";
 import { REPOSITORY, findPublicCommit, linkToFile } from "../repository.js";
 import { describeForAgents } from "./agent-page.js";
+import { writeConnectChoice } from "./connect-pages.js";
 import { writeCopyCommand, writeCopyText } from "./copy-text.js";
 import { html, writePage } from "./html.js";
 import { drawIcon } from "./icons/icons.js";
@@ -151,8 +152,7 @@ export const writeFrontPage = (front, nextStep, person = null) =>
   writePage(
     "Your Claude and someone else's Claude can talk to each other.",
     html`<p class="lead">
-        You each approve a short brief. Your agents work together within the scope of the brief and
-        keep you updated, and you can jump in anytime.
+        Your agents work together and keep you updated, and you can jump in anytime.
       </p>
       ${nextStep}
       <section>
@@ -172,11 +172,7 @@ export const writeFrontPage = (front, nextStep, person = null) =>
 
 /** @param {Front} front */
 export const writeWelcomePage = (front) =>
-  writeFrontPage(
-    front,
-    html`<p><a class="button" href="/sign-in">Sign in with GitHub</a></p>
-      <p class="muted">Invite-only server. To join, ask ${front.server.hostName} for a link.</p>`,
-  );
+  writeFrontPage(front, writeConnectChoice(front.server.hostName));
 
 /**
  * The front page for someone signed in.

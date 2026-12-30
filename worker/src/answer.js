@@ -2,11 +2,12 @@ import { runAction } from "./actions.js";
 import { finishConsent, showConsent } from "./authorize.js";
 import { RuleError } from "./core/rule-error.js";
 import { DOORS, answerDoor, answerOAuth } from "./doors/oauth.js";
-import { askStore } from "./env.js";
+import { askStore, openStore } from "./env.js";
 import { answerFront, answerJoin, findVisitorStage } from "./join.js";
 import { LINK_PATH, answerLink } from "./link/link-door.js";
 import { linkToFile } from "./repository.js";
 import { writeAgentPage } from "./pages/agent-page.js";
+import { CONNECT_PATHS, writeLinkSystemPage, writeUseClaudePage } from "./pages/connect-pages.js";
 import { makeTimeWriter } from "./pages/html.js";
 import {
   writeActionPage,
@@ -245,6 +246,9 @@ async function answerWebsite(request, env, surroundings) {
   const visit = { now: surroundings.now, person };
   if (url.pathname === "/") return answerFront(request, env, visit);
   if (url.pathname === "/join") return answerJoin(request, env, visit);
+  if (url.pathname === CONNECT_PATHS.claude || url.pathname === CONNECT_PATHS.system) {
+    return answerConnect(request, env, person);
+  }
   if (person === null) {
     const hasAsked =
       url.pathname === "/setup" && (await findVisitorStage(request, env)) === "asked";
@@ -270,6 +274,20 @@ async function answerWebsite(request, env, surroundings) {
     person,
   );
   return answerHtml(request, missing, { status: 404 });
+}
+
+/**
+ * Answers the first page of each way to connect. Someone who has joined already goes on with setup.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {Person | null} person
+ */
+async function answerConnect(request, env, person) {
+  const hostName = await openStore(env).readHostName();
+  if (new URL(request.url).pathname === CONNECT_PATHS.system) {
+    return answerHtml(request, writeLinkSystemPage(hostName, describeSite(request, env), person));
+  }
+  return person === null ? answerHtml(request, writeUseClaudePage(hostName)) : redirectTo("/setup");
 }
 
 const SETUP_CHECK_SECONDS = 10;

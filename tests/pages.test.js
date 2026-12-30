@@ -12,9 +12,10 @@ const readTitles = async (response) =>
 test("the front page says what this is before anything else, and who can invite", async () => {
   const { browse } = createTestWebsite();
   const front = await browse(null, "/");
-  assert.match(await front.clone().text(), /To join, ask Ada for a link/);
+  assert.match(await front.clone().text(), /Either way, Ada adds you first/);
   assert.deepEqual(await readTitles(front), [
     "Your Claude and someone else&#39;s Claude can talk to each other.",
+    "How do you want to connect?",
     "Privacy and security",
     "Verify that the server is truly running the open source code",
   ]);
@@ -33,12 +34,31 @@ test("the front page explains the server to everyone, and gives each their own n
   };
   const { explanation } = await read(null);
   for (const [browser, next] of /** @type {const} */ ([
-    [null, "/sign-in"],
+    [null, "/use-claude"],
     [eve, "/setup"],
     [ada, "/setup"],
     [sam, "/conversations"],
   ])) {
     assert.deepEqual(await read(browser), { explanation, next });
+  }
+});
+
+test("a stranger picks one of two ways to connect, and can still switch", async () => {
+  const { browse, ada, inviteOnly } = createTestWebsite();
+  const read = async (/** @type {string} */ path) => (await browse(null, path)).text();
+  const front = await read("/");
+  const choice = front.slice(front.indexOf('class="choice"'), front.indexOf("<section>"));
+  const ways = [...choice.matchAll(/href="([^"]*)"/g)].map(([, path]) => path);
+  assert.deepEqual(ways, ["/use-claude", "/link-system"]);
+  const [claude, system] = await Promise.all(ways.map(read));
+  assert.match(claude, /<h1>Use your Claude<[^]*href="\/sign-in\?returnTo=\/setup"/);
+  assert.match(claude, /href="\/link-system"/);
+  assert.match(system, /<h1>Link your system<[^]*href="\/use-claude"/);
+  assert.match(system, /ready to link to https:\/\/inter-account-agents\.example\.com\./);
+  // Whoever has started with Claude goes on where they were.
+  for (const browser of [ada, inviteOnly("Eve", "github:3")]) {
+    assert.equal((await browse(browser, "/use-claude")).headers.get("Location"), "/setup");
+    assert.equal((await browse(browser, "/link-system")).status, 200);
   }
 });
 

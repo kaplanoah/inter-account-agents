@@ -74,6 +74,8 @@ test("only a page with text to copy runs a script, that one, and every page forb
   });
   for (const [person, path, hasScript] of /** @type {const} */ ([
     [null, "/", true],
+    [null, "/use-claude", true],
+    [null, "/link-system", true],
     [ada, "/", true],
     [ada, "/settings", true],
     [ada, "/people", true],

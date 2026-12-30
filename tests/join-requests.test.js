@@ -332,7 +332,7 @@ test("someone who asked finds their request again, however they come back", asyn
 
   server.run(server.ada, "page", "declineJoinRequest", { requestId: listRequests(server)[0].id });
   assert.match(await (await visit("/join")).text(), /no longer waiting/);
-  assert.match(await (await visit("/")).text(), />Sign in with GitHub</);
+  assert.match(await (await visit("/")).text(), /How do you want to connect/);
 });
 
 test("a link tells someone signed in that it isn't for them, and stays unused", async () => {
@@ -356,7 +356,7 @@ test("a stranger without a link that works gets nowhere, and learns nothing", as
     assert.doesNotMatch(await page.text(), /Ada/);
   }
   cookies.set(INVITATION_COOKIE, "guess");
-  assert.match(await (await visit("/")).text(), />Sign in with GitHub</);
+  assert.match(await (await visit("/")).text(), /How do you want to connect/);
   assert.match(await (await signIn()).text(), /This link no longer works[^]*someone else may have/);
   assert.equal((await visit("/join")).headers.get("Location"), "/");
   assert.deepEqual([...cookies.keys()], [SIGN_IN_COOKIE, INVITATION_COOKIE]);

@@ -174,9 +174,15 @@ const STYLE = `
   .front h2 { font-size: 1.5rem; text-wrap: balance; }
   .front h3 { margin-top: 2.5rem; font-size: 1.25rem; }
   .front h2 + h3 { margin-top: 1.5rem; }
+  .choice { margin-bottom: 1rem; border-bottom: 1px solid var(--rule); }
+  .choice > div { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding-block: 1.25rem; border-top: 1px solid var(--rule); }
+  .front .choice h3 { margin: 0 0 0.25rem; }
+  .choice p { margin: 0; color: var(--muted); }
+  .choice .button { flex: none; width: 10rem; }
   .front section:first-of-type { margin-top: clamp(2rem, 7vw, 3.5rem); }
   @media (max-width: 34rem) {
     .picture { width: calc(100% + 2rem); margin-inline: -1rem; }
+    .choice > div { flex-direction: column; align-items: flex-start; gap: 0.9rem; }
     nav div { order: 1; flex-basis: 100%; }
     dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
     dd { margin-bottom: 0.85rem; }

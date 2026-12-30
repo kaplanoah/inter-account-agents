@@ -42,7 +42,7 @@ import { holdUnguardedTask, queueWakeup, resumeTask } from "./wakeups.js";
 
 /** For a Claude whose owner may have just replied to a question in its chat. */
 const IF_OWNER_REPLIED =
-  "If your account owner just replied here, tell them that nothing was sent, and that they can tell another chat to share the answer, or answer on the server's website.";
+  "If your account owner just replied here, tell them that nothing was sent, and that they can answer on the server's website.";
 
 /**
  * @param {Context} context

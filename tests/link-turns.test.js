@@ -9,6 +9,7 @@ import { saveInstructions } from "../worker/src/link/instructions.js";
 import {
   describeAnswering,
   letClaudeAnswer,
+  noteOwnerWrote,
   stopAnswering,
 } from "../worker/src/link/link-answering.js";
 import { encryptLinkMessage } from "../worker/src/link/link-content.js";
@@ -205,6 +206,7 @@ test("what stops a link is checked again right before a message is saved", async
     "the owner's switch": ({ run, ada }) => run(ada, "page", "pause"),
     "a pause": ({ context }) => pauseLink(context, LINK_ID, "owner"),
     "its end": ({ context }) => endLink(context, LINK_ID, "page"),
+    "the owner's own message": ({ context }) => noteOwnerWrote(context, LINK_ID),
     "stopping the answers": ({ context }) => stopAnswering(context, LINK_ID),
     "a new key": ({ context }) =>
       confirmLink(
@@ -282,7 +284,7 @@ test("a turn sends only so many messages", async () => {
 });
 
 test("a wait gives only what's new from the other side, and ends after a while", async () => {
-  const { receive, openTurn, take, writeAsOwner } = await createTurnServer();
+  const { receive, openTurn, take } = await createTurnServer();
   receive("Is Thursday free?");
   const { code } = await openTurn();
   await take("sendLinkTurnMessage", say(code));
@@ -294,11 +296,29 @@ test("a wait gives only what's new from the other side, and ends after a while",
     ["At four?"],
   );
   assert.equal(news.hasEarlierMessages, false);
-  await writeAsOwner("I'll take it from here.");
   for (let waits = 1; waits <= LIMITS.maxEmptyWaitsPerTurn; waits += 1) {
     const { canWaitAgain } = await take("readLinkNews", { code, isLast: true });
     assert.equal(canWaitAgain, waits < LIMITS.maxEmptyWaitsPerTurn);
   }
+});
+
+test("an open chat can't go on once the owner has written on the website", async () => {
+  const ended = await createTurnServer();
+  ended.receive("Is Thursday free?");
+  const { code } = await ended.openTurn();
+  await ended.writeAsOwner("No, I can't do Thursday.");
+  for (const [name, input] of /** @type {const} */ ([
+    ["readLinkNews", { code, isLast: false }],
+    ["sendLinkTurnMessage", say(code, "Yes, Thursday works.")],
+    ["finishLinkTurn", { code, outcome: "done", ...REPORT, hasAction: false }],
+  ])) {
+    assert.equal((await ended.step(name, input)).code, "link_turn_over", name);
+  }
+  assert.equal(readLinkReport(ended.open(), LINK_ID), null);
+  assert.equal(ended.countSent(), 1);
+  ended.receive("Friday, then?");
+  const { turn } = await ended.openTurn();
+  assert.equal(turn.messages.at(-2).text, "No, I can't do Thursday.");
 });
 
 /** @param {{ context: import("../worker/src/core/log.js").Context }} server */

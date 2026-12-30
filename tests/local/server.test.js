@@ -886,6 +886,9 @@ async function answerSystem(linkId, contextId) {
   });
   assert.match(finished.next, /PushNotification[^]*May I say when you're in\?/);
   assert.ok(finished.next.includes(`${ORIGIN}/systems/${linkId}/messages`));
+  const { next } = await task.call("wait_for_message", { turn_code: code });
+  assert.match(next, /they can answer on the server's website/);
+  assert.doesNotMatch(next, /another chat/, "that can't work for a linked system");
   const page = await (await ada.visit(`/systems/${linkId}/messages`)).text();
   assert.match(page, /Your Claude asks[^]*May I say when you(&#39;|')re in\?/);
   assert.match(page, /“assistant”/);

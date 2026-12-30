@@ -67,14 +67,13 @@ export function stopAnswering(context, linkId) {
 }
 
 /**
- * Notes that the owner wrote on the link. That answers what came before, so nothing starts for it.
+ * Notes that the owner wrote on the link. That answers what came before, so nothing starts for it, and
+ * an open chat, which hasn't read it, can't go on to say something else.
  * @param {Context} context
  * @param {string} linkId
  */
 export function noteOwnerWrote({ sql }, linkId) {
-  sql.exec("DELETE FROM link_turns WHERE link_id = ? AND is_opened = 0", linkId);
-  // Or an open chat that is cut short later would give back what the owner has answered.
-  sql.exec(`UPDATE link_turns SET read_from = (${NEWEST}) WHERE link_id = ?1`, linkId);
+  sql.exec("DELETE FROM link_turns WHERE link_id = ?", linkId);
   // The next chat reads what they wrote, so what it last asked them is settled.
   sql.exec("DELETE FROM link_reports WHERE link_id = ?", linkId);
   sql.exec(

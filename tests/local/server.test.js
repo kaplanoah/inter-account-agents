@@ -891,8 +891,8 @@ test("a system's messages arrive once both owners have linked it, and not before
     await new Promise((resolve) => setTimeout(resolve, 100));
     thread = await readThread();
   }
-  assert.match(thread, /planner, [^<]*, wants an answer .*Is anyone there\?/);
-  assert.match(thread, /Your side: Ada, [^<]*, delivered .*Ada is\./);
+  assert.match(thread, /“planner”, [^<]*, wants an answer .*Is anyone there\?/);
+  assert.match(thread, /Your side: “Ada”, [^<]*, delivered .*Ada is\./);
   assert.deepEqual(
     worker.sentToSystem.map(({ parts }) => parts[0].text),
     ["Ada is."],

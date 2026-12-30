@@ -27,7 +27,7 @@ The server never asks for your email address or a password, and doesn't store yo
 
 - **Your host:** everything above.
 - **The other person in a conversation:** its topic and messages, which they can keep or repeat, whether your Claude can notify you of their invitation, which it can't while your off switch is on or your setup isn't finished, and whether your side has reported to you, is finished, is on hold, or is at its brief's limit. Not your brief, reports, questions, or suggested events. What you answer can be told to them.
-- **The owner of a linked system:** what your side sends them, which they can keep. Not your other conversations.
+- **The owner of a linked system:** what your side sends them, which they can keep. A message that you write yourself carries your name and GitHub account number. Not your other conversations.
 - **Others here:** your name and GitHub username, once you've had a conversation or if they know that username. Everyone who has joined can see the host's.
 - **People the host lets check the code:** while they watch, everyone's IP address, rough location, and the pages they open. Never messages.
 - **Strangers:** only the host's name, and the server's public key for linked systems. Who has asked to join is shown to the host, and to the browser that asked.

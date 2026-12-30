@@ -18,6 +18,19 @@ const FAILURES = {
   TEXT_REFUSED: "the other system refused the text",
 };
 
+/** Where to put right what stops the host from writing. @param {import("../link/link-steps.js").WritingStop} stop @param {string} id */
+function describeStop(stop, id) {
+  if (stop === "server_switch") {
+    return html`You can't write while the server is switched off.
+      <a href="/people">Turn it back on under People</a>.`;
+  }
+  if (stop === "own_switch") {
+    return html`You can't write while your off switch is on.
+      <a href="/conversations">Turn it off under Conversations</a>.`;
+  }
+  return html`You can't write now. <a href="/systems/${id}">The system's page</a> says why.`;
+}
+
 /** @param {Delivery} delivery */
 function describeDelivery({ status, reason }) {
   if (status === "sent") return "delivered";
@@ -32,17 +45,19 @@ function describeDelivery({ status, reason }) {
 function describeWriter({ isFromYou, author, askedBy }, systemName) {
   const side = isFromYou ? "Your side" : systemName;
   if (author === null) return side;
-  // For the other side, it's only what their system says.
-  return askedBy === null ? `${side}: ${author}` : `${side}: ${author}, for ${askedBy}`;
+  // Names from the other side are only what their system says. The quotes keep them apart from the
+  // server's own words after them.
+  const names = askedBy === null ? `“${author}”` : `“${author}”, for “${askedBy}”`;
+  return `${side}: ${names}`;
 }
 
 /**
  * The host's messages with a linked system.
- * @param {{ id: string, name: string, canWrite: boolean, messages: ThreadMessage[], hasEarlierMessages: boolean }} thread
+ * @param {{ id: string, name: string, writingStop: import("../link/link-steps.js").WritingStop | null, messages: ThreadMessage[], hasEarlierMessages: boolean }} thread
  * @param {{ host: import("../core/people.js").Person, pagesBack: number, writeTime: (time: number) => string }} page
  */
 export function writeThreadPage(thread, { host, pagesBack, writeTime }) {
-  const { id, name, canWrite, messages, hasEarlierMessages } = thread;
+  const { id, name, writingStop, messages, hasEarlierMessages } = thread;
   const path = `/systems/${id}/messages`;
   return writePage(
     `Messages with ${name}`,
@@ -73,7 +88,7 @@ export function writeThreadPage(thread, { host, pagesBack, writeTime }) {
       </section>
       <section>
         ${
-          canWrite
+          writingStop === null
             ? html`<h2>Write a message</h2>
                 <form method="post" action="/do/write-to-system">
                   <input type="hidden" name="linkId" value="${id}" />
@@ -93,7 +108,7 @@ export function writeThreadPage(thread, { host, pagesBack, writeTime }) {
                 <p class="muted">
                   It goes to the other system with your name and GitHub account number.
                 </p>`
-            : html`<p>You can't write now. The system's page says why.</p>`
+            : html`<p>${describeStop(writingStop, id)}</p>`
         }
         <p><a href="/systems/${id}">About this system</a></p>
       </section>`,

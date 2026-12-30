@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { LIMITS } from "../core/limits.js";
 import { recordRefusal } from "../core/log.js";
-import { requireActivePerson, requireHost } from "../core/people.js";
+import { isServerPaused, requireActivePerson, requireHost } from "../core/people.js";
 import { RuleError } from "../core/rule-error.js";
 import { logProblem } from "../problem-log.js";
 import { listSystems, readSystem, requireOwnLink, resumeSystem } from "./link-control.js";
@@ -106,6 +106,22 @@ const widen = (openContext, { namespace }, change) =>
   askOutside(() => widenLinks(openContext(), namespace, () => change(openContext())));
 
 /**
+ * What keeps the host from writing on a link: a switch, or something about the link itself. Each is
+ * put right on another page.
+ * @typedef {"server_switch" | "own_switch" | "link"} WritingStop
+ * @param {LinkContext} context
+ * @param {Actor} actor
+ * @param {string} linkId
+ * @returns {WritingStop | null}
+ */
+function findWritingStop(context, { personId }, linkId) {
+  if (isServerPaused(context)) return "server_switch";
+  if (requireActivePerson(context, personId).isPaused) return "own_switch";
+  const open = findOpenLink(context, linkId);
+  return open === null || open.isPaused ? "link" : null;
+}
+
+/**
  * @param {OpenContext} openContext
  * @param {Outside} outside
  * @param {Actor} actor
@@ -119,11 +135,10 @@ async function readSystemThread(openContext, { namespace, keys }, actor, { linkI
   });
   const context = openContext();
   const { name } = requireOwnLink(context, actor, linkId);
-  const open = findOpenLink(context, linkId);
   return {
     id: linkId,
     name: /** @type {string} */ (name),
-    canWrite: open !== null && !open.isPaused,
+    writingStop: findWritingStop(context, actor, linkId),
     ...readThread(context, linkId, pagesBack),
   };
 }
@@ -143,6 +158,21 @@ async function writeToSystem(openContext, outside, actor, { linkId, text, kind }
     await pauseAfterRestore(starting, outside.namespace);
     await outside.keys.load([linkId], openContext().now);
   });
+  const stop = findWritingStop(openContext(), actor, linkId);
+  if (stop === "server_switch") {
+    throw new RuleError(
+      "server_switch",
+      "The server is switched off. Nothing was sent.",
+      "Turn sending back on under People, then write again.",
+    );
+  }
+  if (stop === "own_switch") {
+    throw new RuleError(
+      "own_switch",
+      "Your off switch is on. Nothing was sent.",
+      "Turn it off under Conversations, then write again.",
+    );
+  }
   const signingKey = await outside.openOwnKey();
   const written = await writeLinkMessage(
     openContext,

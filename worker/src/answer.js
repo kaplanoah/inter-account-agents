@@ -105,6 +105,8 @@ const WAYS_ON = {
   other_key: { label: "Back to the two keys", href: OFFER_PATH },
   offer_changed: { label: "Start again", href: "/" },
   bad_fire_url: { label: "Connect the task", href: CONNECT_TASK_PATH },
+  own_switch: { label: "Go to Conversations", href: "/conversations" },
+  server_switch: { label: "Go to People", href: "/people" },
   bad_key: { label: "Connect the task", href: CONNECT_TASK_PATH },
   ...Object.fromEntries(
     ["no_task", "hourly_limit", "daily_limit", "bad_authorization", "bad_app", "unknown_app"].map(

@@ -358,14 +358,14 @@ test("the host reads what a system sent, and writes back under their own name", 
   });
   const received = await readHost(path);
   assert.match(received, /&lt;b&gt;Is Thursday free\?&lt;\/b&gt;/);
-  assert.match(received, /Sam&#39;s system: helper, for Sam &lt;i&gt;/);
+  assert.match(received, /Sam&#39;s system: “helper”, for “Sam &lt;i&gt;”/);
   assert.doesNotMatch(received, /<script/);
 
   const fields = { linkId, text: "Yes, after four.", kind: "ask" };
   const answer = await submit(ada, "/do/write-to-system", fields);
   assert.equal(answer.headers.get("Location"), path);
   const sent = await readHost(path);
-  assert.match(sent, /Your side: Ada,[^]*?wants an answer, not delivered yet/);
+  assert.match(sent, /Your side: “Ada”,[^]*?wants an answer, not delivered yet/);
   assert.ok(sent.indexOf("Thursday") < sent.indexOf("after four"), "oldest first");
 
   const [{ body, message_id: messageId }] = server.sql
@@ -407,6 +407,28 @@ test("nothing is written to a paused system, and its messages stay readable", as
   const refused = await submit(ada, "/do/write-to-system", { linkId, text: "Yes.", kind: "say" });
   assert.equal(refused.status, 400);
   assert.match(await refused.text(), /That connection is paused/);
+  assert.equal(server.sql.exec("SELECT 1 FROM link_sendings").toArray().length, 0);
+});
+
+test("a switch that stops writing is named, with a way to it", async () => {
+  const website = createLinkingWebsite();
+  const { submit, ada, readHost, server } = website;
+  const linkId = await linkSystems(website);
+  const fields = { linkId, text: "Yes.", kind: "say" };
+  const cases = /** @type {const} */ ([
+    ["pause", undefined, /your off switch is on/i, "/conversations"],
+    ["setServerPaused", { isPaused: true }, /the server is switched off/i, "/people"],
+  ]);
+  for (const [name, input, words, href] of cases) {
+    /** @type {Function} */ (server.run)(server.ada, "page", name, input);
+    const page = (await readHost(`/systems/${linkId}/messages`)).replace(/\s+/g, " ");
+    assert.match(page, words);
+    assert.match(page, new RegExp(`<a href="${href}">Turn it`));
+    assert.doesNotMatch(page, /<textarea/);
+    const refusal = await (await submit(ada, "/do/write-to-system", fields)).text();
+    assert.match(refusal, words);
+    assert.match(refusal, new RegExp(`href="${href}">Go to `));
+  }
   assert.equal(server.sql.exec("SELECT 1 FROM link_sendings").toArray().length, 0);
 });
 

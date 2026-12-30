@@ -182,7 +182,7 @@ test("off switches and leaving are marked, so that a restore can't undo them uns
 test("a pause made while KV saves an earlier mark is saved too, even if KV fails", async () => {
   const { server, context, finish, env } = await createLinkedWebsite();
   const { get, put } = env.OAUTH_KV;
-  const readSaved = async () => (await get(["link-mark"])).get("link-mark");
+  const readSaved = async () => (await get(["link-mark"])).get("link-mark") ?? null;
   const saved = await finish(null);
   server.run(server.ada, "page", "pause");
   env.OAUTH_KV.put = async (name, value) => {

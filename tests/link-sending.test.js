@@ -366,6 +366,15 @@ test("messages that can't be written say why", async () => {
   assert.equal(last, LINK_LIMITS.messagesPerHour + 1);
 });
 
+test("messages written at the same time don't pass the limit together", async () => {
+  const { write, readSendings } = await createSendingServer();
+  const extra = 20;
+  const tries = Array.from({ length: LINK_LIMITS.messagesPerHour + extra }, () => write());
+  const codes = (await Promise.all(tries)).filter((one) => !one.isAllowed).map(readCode);
+  assert.deepEqual(codes, Array(extra).fill("sending_limit"));
+  assert.equal(readSendings().length, LINK_LIMITS.messagesPerHour);
+});
+
 test("deleting a link takes its waiting messages along", async () => {
   const { write, runAlarm, readSendings, sam, context } = await createSendingServer();
   await write();

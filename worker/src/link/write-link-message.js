@@ -80,7 +80,8 @@ async function write(openContext, keys, signingKey, draft) {
   );
   const storing = openContext();
   storing.transact(() => {
-    // Signing takes a moment, in which the link may have been paused, ended, or confirmed again.
+    // Signing takes a moment, in which the link may have been paused, ended, or confirmed again, or
+    // other messages may have used up the limit.
     const current = requireSendingLink(storing, linkId, inReplyTo);
     if (current.confirmation !== open.confirmation) throw refuseUnusableLink();
     save(storing, current, { messageId, body: writeCanonicalJson(message), sentAt: starting.now });

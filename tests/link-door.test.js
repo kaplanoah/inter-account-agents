@@ -179,6 +179,30 @@ test("off switches and leaving are marked, so that a restore can't undo them uns
   assert.equal(link.ended_at, context.now);
 });
 
+test("a pause made while KV saves an earlier mark is saved too, even if KV fails", async () => {
+  const { server, context, finish, env } = await createLinkedWebsite();
+  const { get, put } = env.OAUTH_KV;
+  const readSaved = async () => (await get(["link-mark"])).get("link-mark");
+  const saved = await finish(null);
+  server.run(server.ada, "page", "pause");
+  env.OAUTH_KV.put = async (name, value) => {
+    env.OAUTH_KV.put = put;
+    await put(name, value);
+    server.run(server.ada, "page", "setServerPaused", { isPaused: true });
+  };
+  assert.equal(await finish(saved), readNewestMark(context));
+  assert.equal(await readSaved(), readNewestMark(context));
+
+  server.run(server.ada, "page", "setServerPaused", { isPaused: false });
+  const before = await finish(await readSaved());
+  server.run(server.ada, "page", "setServerPaused", { isPaused: true });
+  env.OAUTH_KV.put = () => Promise.reject(new Error("KV is down."));
+  await assert.rejects(finish(before));
+  env.OAUTH_KV.put = put;
+  await finish(before);
+  assert.equal(await readSaved(), readNewestMark(context));
+});
+
 test("a server without links keeps no marks", () => {
   const { server } = createTestWebsite();
   server.run(server.ada, "page", "pause");

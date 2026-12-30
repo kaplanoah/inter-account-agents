@@ -66,6 +66,19 @@ const PARAMETERS = z.strictObject({
 /** @param {unknown} value */
 const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** Far more than any message needs. Without a limit, a stranger could make the server run out of stack. */
+const MOST_LEVELS = 20;
+
+/**
+ * @param {unknown} value
+ * @param {number} levels
+ * @returns {boolean}
+ */
+const isDeeperThan = (value, levels) =>
+  typeof value === "object" &&
+  value !== null &&
+  (levels === 0 || Object.values(value).some((inner) => isDeeperThan(inner, levels - 1)));
+
 /** @param {string | null} header */
 const splitHeader = (header) => (header ?? "").split(",").map((part) => part.trim());
 
@@ -108,6 +121,9 @@ export function readSendRequest(body, { headers, extension }) {
   if (!splitHeader(headers.get("A2A-Extensions")).includes(extension)) {
     const message = `Send the header A2A-Extensions: ${extension}.`;
     return refuse(id, "extensionNeeded", "EXTENSION_SUPPORT_REQUIRED", message);
+  }
+  if (isDeeperThan(request.params, MOST_LEVELS)) {
+    return refuse(id, "badParameters", "INVALID_PARAMS", "The params have too many levels.");
   }
   if (holdsOtherContent(request.params)) {
     const message = "Send text only, without files or data.";

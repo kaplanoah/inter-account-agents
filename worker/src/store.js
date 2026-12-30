@@ -44,6 +44,8 @@ export class ServerStore extends DurableObject {
   #linkKeys;
   /** The last mark known to be in KV: see `link-restores.js`. @type {string | null} */
   #savedMark = null;
+  /** The changes of links being finished, one after another. */
+  #finishing = Promise.resolve();
   /** When to try again what a link needs outside the database. */
   #retryLinksAt = Infinity;
 
@@ -93,7 +95,12 @@ export class ServerStore extends DurableObject {
     }
   }
 
-  async #finishLinkChanges() {
+  #finishLinkChanges() {
+    this.#finishing = this.#finishing.then(() => this.#finishNextLinkChanges());
+    return this.#finishing;
+  }
+
+  async #finishNextLinkChanges() {
     try {
       this.#savedMark = await finishLinkChanges(this.#openLinks(), {
         namespace: this.env.OAUTH_KV,

@@ -61,10 +61,8 @@ export async function receiveLinkMessage(openContext, { namespace, keys }, recei
  */
 export async function finishLinkChanges(context, { namespace, keys, savedMark }) {
   await deleteUnusedLinkKeys(context, keys);
-  const mark = readNewestMark(context);
-  if (mark === savedMark) return savedMark;
-  await saveMarkOutside(context, namespace);
-  return readNewestMark(context);
+  if (readNewestMark(context) === savedMark) return savedMark;
+  return saveMarkOutside(context, namespace);
 }
 
 /**

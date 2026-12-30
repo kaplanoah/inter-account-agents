@@ -105,15 +105,24 @@ export function markNewMessage(context) {
 }
 
 /**
- * Puts the database's newest mark in KV, once it's certain that the database wasn't put back.
+ * Puts the database's newest mark in KV, once it's certain that the database wasn't put back. Only one
+ * may run at a time, or an older mark could replace a newer one.
  * @param {WritableContext} context
  * @param {MarkNamespace} namespace
+ * @returns {Promise<string | null>} The mark that is in KV now.
  */
 export async function saveMarkOutside(context, namespace) {
   const outside = await pauseAfterRestore(context, namespace);
-  const newest = readNewestMark(context);
-  if (newest !== null && newest !== outside) await namespace.put(NEWEST_MARK, newest);
+  let saved = outside;
+  let newest = readNewestMark(context);
+  while (newest !== null && newest !== saved) {
+    await namespace.put(NEWEST_MARK, newest);
+    saved = newest;
+    // Another change may have been made while KV was saving this one.
+    newest = readNewestMark(context);
+  }
   deleteOldMarks(context, outside);
+  return saved;
 }
 
 /**

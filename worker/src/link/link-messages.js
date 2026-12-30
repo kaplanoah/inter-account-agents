@@ -30,9 +30,16 @@ const MINUTE_MS = 60_000;
 export const MESSAGE_LIFE_MS = 24 * 60 * MINUTE_MS;
 export const MAX_CLOCK_LEAD_MS = 5 * MINUTE_MS;
 
+/** @param {number} time */
+const writeTime = (time) => `${new Date(time).toISOString().slice(0, 19)}Z`;
+
 const ID = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
 const NAME = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/);
-const TIME = z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+// Written back, a time has to be the same, because Date.parse reads February 30 as March 2.
+const TIME = z.string().refine((text) => {
+  const time = Date.parse(text);
+  return !Number.isNaN(time) && writeTime(time) === text;
+});
 const COUNT = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 
 // The id decides who someone is. A name can change or repeat, so it's only for showing.
@@ -64,9 +71,6 @@ const DETAILS = z.strictObject({
     signature: z.string().max(100),
   }),
 });
-
-/** @param {number} time */
-const writeTime = (time) => `${new Date(time).toISOString().slice(0, 19)}Z`;
 
 /**
  * A message ready to send. It's stored as it is, and sent again as it is, so that the other side can
@@ -137,12 +141,11 @@ export async function openLinkMessage(message, { link, now }) {
     details.connection_id === link.connectionId &&
     details.from.orchestration === link.sender &&
     details.to === link.receiver &&
-    writeCanonicalJson(removeSignature(message)) === writeCanonicalJson(signed) &&
+    hasSameJson(removeSignature(message), signed) &&
     (await isSignedJson(signed, signature, { kind: MESSAGE_KIND, publicKey: link.publicKey }));
   if (!isExpected) return refuse("NOT_ACCEPTED");
   const age = now - Date.parse(details.sent_at);
-  // A date that doesn't exist, such as February 30, has no age.
-  if (!(age <= MESSAGE_LIFE_MS)) return refuse("EXPIRED");
+  if (age > MESSAGE_LIFE_MS) return refuse("EXPIRED");
   if (age < -MAX_CLOCK_LEAD_MS) return refuse("DATED_AHEAD");
   const { messageId, contextId } = message;
   return {
@@ -150,6 +153,20 @@ export async function openLinkMessage(message, { link, now }) {
     message: { messageId, contextId, text: message.parts[0].text, details },
     hash: createHash("sha256").update(writeCanonicalJson(signed)).digest("base64url"),
   };
+}
+
+/**
+ * False for what can't be written as canonical JSON, such as half a character. Nobody can have signed
+ * that, and an error here would show a stranger that the connection exists.
+ * @param {unknown} received
+ * @param {unknown} signed
+ */
+function hasSameJson(received, signed) {
+  try {
+    return writeCanonicalJson(received) === writeCanonicalJson(signed);
+  } catch {
+    return false;
+  }
 }
 
 /** @param {A2AMessage} message */

@@ -166,16 +166,40 @@ test("a message is valid for a day, with a little room for a clock that runs ahe
   }
 });
 
-test("a date that doesn't exist never counts as new", async () => {
-  const sent = await makeMessage();
-  const details = /** @type {any} */ (sent.metadata[LINK_EXTENSION]);
-  delete details.signature;
-  details.sent_at = "2027-13-45T12:00:00Z";
-  details.signature = await signJson(sent, {
-    kind: "agent-link.message.v1",
-    signingKey,
-  });
-  assert.equal((await open(sent)).reason, "EXPIRED");
+test("a time that doesn't exist, or is written another way, is refused", async () => {
+  for (const time of [
+    "2027-13-45T12:00:00Z",
+    "2027-02-30T12:00:00Z",
+    "2027-01-03T24:00:00Z",
+    "2027-01-04T12:00:00.000Z",
+    "2027-01-04T12:00:00+00:00",
+    "+012027-01-04T12:00:00Z",
+    "today",
+  ]) {
+    const sent = await makeMessage();
+    const details = /** @type {any} */ (sent.metadata[LINK_EXTENSION]);
+    delete details.signature;
+    details.sent_at = time;
+    details.signature = await signJson(sent, { kind: "agent-link.message.v1", signingKey });
+    assert.equal((await open(sent)).reason, "NOT_ACCEPTED", time);
+  }
+});
+
+test("what nobody can sign is refused, the same as for an unknown connection", async () => {
+  const sent = await makeMessage({ key: await makeKey() });
+  const tooDeep = JSON.parse("[".repeat(20) + "]".repeat(20));
+  /** @type {((copy: any) => void)[]} */
+  const edits = [
+    (copy) => (copy.parts[0].text = "\ud800"),
+    (copy) => (copy.metadata[LINK_EXTENSION].from.author = { ...SAM, name: "\ud800" }),
+    (copy) => (copy.metadata["https://example.com/other"] = tooDeep),
+  ];
+  for (const edit of edits) {
+    const message = change(sent, edit);
+    const answer = await open(message);
+    assert.deepEqual(answer, { isAccepted: false, reason: "NOT_ACCEPTED" }, String(edit));
+    assert.deepEqual(answer, await open(message, { link: null }));
+  }
 });
 
 test("the hash is the same for a second try, and differs for anything else", async () => {

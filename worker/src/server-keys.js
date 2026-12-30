@@ -2,7 +2,7 @@ import { Buffer } from "node:buffer";
 
 /**
  * What each derived key is for. A value sealed for one use can't be opened for another.
- * @typedef {"wake-key" | "sign-in" | "conversation-key" | "link-key" | "link-account" | "link-signing-key 1"} KeyUse
+ * @typedef {"wake-key" | "sign-in" | "conversation-key" | "link-key" | "instructions-key" | "link-account" | "link-signing-key 1"} KeyUse
  */
 
 /**

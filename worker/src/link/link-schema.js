@@ -133,6 +133,23 @@ const TABLES = [
     mark TEXT NOT NULL UNIQUE,
     made_at INTEGER NOT NULL
   )`,
+  // Each person's own Instructions: see instructions.js. Every version has a key of its own.
+  `CREATE TABLE IF NOT EXISTS instructions (
+    person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,
+    key_id TEXT NOT NULL UNIQUE,
+    body TEXT NOT NULL,
+    changed_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS instruction_unused_keys (
+    key_id TEXT PRIMARY KEY,
+    delete_at INTEGER NOT NULL
+  )`,
+  `CREATE TRIGGER IF NOT EXISTS instructions_changed AFTER UPDATE OF key_id ON instructions BEGIN
+    INSERT OR REPLACE INTO instruction_unused_keys (key_id, delete_at) VALUES (OLD.key_id, 0);
+  END`,
+  `CREATE TRIGGER IF NOT EXISTS instructions_deleted AFTER DELETE ON instructions BEGIN
+    INSERT OR REPLACE INTO instruction_unused_keys (key_id, delete_at) VALUES (OLD.key_id, 0);
+  END`,
 ];
 
 /** @param {Sql} sql */

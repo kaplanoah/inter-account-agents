@@ -18,6 +18,7 @@ import { ConversationKeys } from "./conversation-keys.js";
 import { sendWakeup } from "./delivery.js";
 import { makeGitHubSignInId } from "./github-sign-in.js";
 import { deleteUnusedKeys, loadKeys, prepareConversation } from "./key-upkeep.js";
+import { deleteOldInstructionKeys } from "./link/instructions.js";
 import { runHostStep, runOtherOwnerStep } from "./link/link-steps.js";
 import { finishLinkChanges, receiveLinkMessage, sendDueLinkMessages } from "./link/link-upkeep.js";
 import { openOwnKey } from "./link/own-system.js";
@@ -45,6 +46,7 @@ export class ServerStore extends DurableObject {
   #waiting = new Set();
   #keys;
   #linkKeys;
+  #instructionKeys;
   /** The last mark known to be in KV: see `link-restores.js`. @type {string | null} */
   #savedMark = null;
   /** The changes of links being finished, one after another. */
@@ -60,6 +62,11 @@ export class ServerStore extends DurableObject {
     super(ctx, env);
     this.#keys = new ConversationKeys(env.OAUTH_KV, env.SERVER_SECRET);
     this.#linkKeys = new ConversationKeys(env.OAUTH_KV, env.SERVER_SECRET, "link-key");
+    this.#instructionKeys = new ConversationKeys(
+      env.OAUTH_KV,
+      env.SERVER_SECRET,
+      "instructions-key",
+    );
     ctx.storage.transactionSync(() => {
       createTables(ctx.storage.sql);
       ensureHost(this.#open(), {
@@ -105,6 +112,7 @@ export class ServerStore extends DurableObject {
 
   async #finishNextLinkChanges() {
     try {
+      await deleteOldInstructionKeys(this.#open(), this.#instructionKeys);
       this.#savedMark = await finishLinkChanges(this.#openLinks(), {
         namespace: this.env.OAUTH_KV,
         keys: this.#linkKeys,
@@ -180,6 +188,7 @@ export class ServerStore extends DurableObject {
       const outside = {
         namespace: this.env.OAUTH_KV,
         keys: this.#linkKeys,
+        instructionKeys: this.#instructionKeys,
         openOwnKey: () => openOwnKey(this.env.SERVER_SECRET),
       };
       const run = () => runHostStep(this.#openLinks, outside, actor, name, input);

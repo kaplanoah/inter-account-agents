@@ -251,6 +251,10 @@ const ACTIONS = {
     await askAboutSystems(env, actor, "resumeSystem", { linkId, reason: readField("reason") });
     return `/systems/${linkId}`;
   },
+  "save-instructions": async ({ env, actor, readField }) => {
+    await askAboutSystems(env, actor, "saveInstructions", { text: readField("text") });
+    return "/instructions";
+  },
   "write-to-system": async ({ env, actor, readField }) => {
     const input = { linkId: readField("linkId"), text: readField("text"), kind: readField("kind") };
     await askAboutSystems(env, actor, "writeToSystem", input);

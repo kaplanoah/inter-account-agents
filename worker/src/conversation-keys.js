@@ -20,7 +20,7 @@ const MISSING_KEY_RETRY_MS = 60_000;
  * to any moment of its last 30 days, so a key in it would come back with what it opens. Each key
  * is itself encrypted with the server's secret, so a copy of KV opens nothing either.
  *
- * Links to other systems have keys of the same sort, under another name, so that an earlier version of
+ * Links to other systems and Instructions have keys of the same sort, under other names, so that an earlier version of
  * the server leaves them alone.
  */
 export class ConversationKeys {
@@ -35,7 +35,7 @@ export class ConversationKeys {
   /**
    * @param {KeyNamespace} namespace
    * @param {string} serverSecret
-   * @param {"conversation-key" | "link-key"} [kind]
+   * @param {"conversation-key" | "link-key" | "instructions-key"} [kind]
    */
   constructor(namespace, serverSecret, kind = "conversation-key") {
     this.#namespace = namespace;

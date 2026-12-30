@@ -4,6 +4,7 @@ import { recordRefusal } from "../core/log.js";
 import { isServerPaused, requireActivePerson, requireHost } from "../core/people.js";
 import { RuleError } from "../core/rule-error.js";
 import { logProblem } from "../problem-log.js";
+import { readInstructions, saveInstructions } from "./instructions.js";
 import { listSystems, readSystem, requireOwnLink, resumeSystem } from "./link-control.js";
 import {
   acceptOffer,
@@ -25,7 +26,7 @@ import { pauseAfterRestore, restrictLinks, widenLinks } from "./link-restores.js
  * @typedef {import("../core/log.js").Actor} Actor
  * @typedef {import("./link-upkeep.js").LinkContext} LinkContext
  * @typedef {() => LinkContext} OpenContext Gives the time as it is then, since every wait takes some.
- * @typedef {{ namespace: import("./link-upkeep.js").KeyNamespace, keys: import("./link-upkeep.js").Keys, openOwnKey: () => Promise<import("./signed-json.js").SigningKey> }} Outside
+ * @typedef {{ namespace: import("./link-upkeep.js").KeyNamespace, keys: import("./link-upkeep.js").Keys, instructionKeys: import("./link-upkeep.js").Keys, openOwnKey: () => Promise<import("./signed-json.js").SigningKey> }} Outside
  * @typedef {{ code: string, message: string, next: string }} Refusal
  */
 
@@ -192,6 +193,17 @@ async function writeToSystem(openContext, outside, actor, { linkId, text, kind }
  * What the host can ask for, and only on the website.
  */
 const HOST_STEPS = {
+  readInstructions: (
+    /** @type {OpenContext} */ openContext,
+    /** @type {Outside} */ { instructionKeys },
+    /** @type {Actor} */ { personId },
+  ) => askOutside(() => readInstructions(openContext(), instructionKeys, personId)),
+  saveInstructions: (
+    /** @type {OpenContext} */ openContext,
+    /** @type {Outside} */ { instructionKeys },
+    /** @type {Actor} */ actor,
+    /** @type {{ text: string }} */ { text },
+  ) => askOutside(() => saveInstructions(openContext, instructionKeys, actor, text)),
   offerLink,
   readSystemThread,
   writeToSystem,

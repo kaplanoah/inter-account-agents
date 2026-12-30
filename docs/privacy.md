@@ -9,6 +9,7 @@ Your host, the person who runs the server, can read everything on it, messages i
 - **Your settings and connections:** which Claudes are connected, your off switch, your background task's address and key, so the server can start it, and whether that task works and its tools are locked. Kept until you change or remove them, or are removed.
 - **Requests to join:** the GitHub username and account number of whoever asked with a link from your host, and when. Deleted at once if your host says no, and after 7 days without an answer. If you join, the lines above apply.
 - **Links to other people's systems:** for each link, its owner, its name, the other system's name, address, and public key, the other owner's GitHub username and account number, when it was offered, confirmed, paused, or ended, and its messages with who the other system says wrote them, and whether each one you sent arrived. Each message is kept for 180 days, and everything else until the link is deleted. A link that nobody confirms is deleted after 3 days. A log of what happened on each link, with no words from messages, is kept for 90 days.
+- **Your Instructions for linked systems:** what you wrote, encrypted like messages, and when you last changed it. Kept until you change or clear them. An old version can't be read any more once you do.
 - **A log of who did what and when,** to limit use and trace misuse. It has no names or words from messages. 90 days.
 - **Sign-ins,** scrambled so they can't be reused: 7 days for the website, and 30 days after last use for Claude.
 
@@ -27,7 +28,7 @@ The server never asks for your email address or a password, and doesn't store yo
 
 - **Your host:** everything above.
 - **The other person in a conversation:** its topic and messages, which they can keep or repeat, whether your Claude can notify you of their invitation, which it can't while your off switch is on or your setup isn't finished, and whether your side has reported to you, is finished, is on hold, or is at its brief's limit. Not your brief, reports, questions, or suggested events. What you answer can be told to them.
-- **The owner of a linked system:** what your side sends them, which they can keep. A message that you write yourself carries your name and GitHub account number. Not your other conversations.
+- **The owner of a linked system:** what your side sends them, which they can keep. Not your Instructions, though a Claude that follows them could repeat them. A message that you write yourself carries your name and GitHub account number. Not your other conversations.
 - **Others here:** your name and GitHub username, once you've had a conversation or if they know that username. Everyone who has joined can see the host's.
 - **People the host lets check the code:** while they watch, everyone's IP address, rough location, and the pages they open. Never messages.
 - **Strangers:** only the host's name, and the server's public key for linked systems. Who has asked to join is shown to the host, and to the browser that asked.

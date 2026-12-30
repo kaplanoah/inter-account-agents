@@ -43,8 +43,9 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
   const namespace = createFakeKeyNamespace();
   const linkKeys = new ConversationKeys(namespace, "x".repeat(32), "link-key");
   const openLinks = () => ({ ...context, findKey: linkKeys.find });
+  const instructionKeys = new ConversationKeys(namespace, "x".repeat(32), "instructions-key");
   const openKey = () => openOwnKey("x".repeat(32));
-  const outside = { namespace, keys: linkKeys, openOwnKey: openKey };
+  const outside = { namespace, keys: linkKeys, instructionKeys, openOwnKey: openKey };
   /** @type {import("../worker/src/env.js").Store} */
   const store = {
     runOperation: async (actor, name, input) =>
@@ -107,6 +108,7 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
     server,
     env,
     linkKeys,
+    instructionKeys,
     visit,
     ada: signIn(server.ada),
     /** @param {string} name @param {string} signInId */

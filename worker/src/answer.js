@@ -11,6 +11,7 @@ import { LINK_PATH, readOwnSystem } from "./link/own-system.js";
 import { linkToFile } from "./repository.js";
 import { writeAgentPage } from "./pages/agent-page.js";
 import { makeTimeWriter } from "./pages/html.js";
+import { writeInstructionsPage } from "./pages/instructions-page.js";
 import { writeThreadPage } from "./pages/thread-page.js";
 import { writeSystemPage, writeSystemsPage } from "./pages/system-pages.js";
 import {
@@ -394,6 +395,10 @@ async function writeMemberPage(request, env, { person, now }) {
       person,
       now,
     );
+  }
+  if (section === "instructions") {
+    const instructions = await askAboutSystems(env, actor, "readInstructions", undefined);
+    return writeInstructionsPage(instructions, { person, writeTime });
   }
   if (section === "settings") {
     return writeSettingsPage(await askStore(env, actor, "readOverview"), origin);

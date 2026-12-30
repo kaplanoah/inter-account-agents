@@ -196,8 +196,10 @@ export function findNextDueTime(context) {
     )
     .toArray();
   const [linkKey] = sql.exec("SELECT MIN(delete_at) AS due FROM link_unused_keys").toArray();
+  const [oldKey] = sql.exec("SELECT MIN(delete_at) AS due FROM instruction_unused_keys").toArray();
   return Math.min(
     due ?? Infinity,
+    oldKey.due ?? Infinity,
     linkKey.due ?? Infinity,
     findNextSendingTime(context) ?? Infinity,
     findNextOfferEnd(context) ?? Infinity,

@@ -883,6 +883,8 @@ test("a system's messages arrive once both owners have linked it, and not before
   const { result, error } = await sendFromSystem(linkId, contextId);
   assert.equal(result?.message.parts[0].text, "Received.", JSON.stringify(error));
 
+  await ada.submit("/do/save-instructions", { text: "Never name a price." });
+  assert.match(await (await ada.visit("/instructions")).text(), /Never name a price/);
   await ada.submit("/do/write-to-system", { linkId, text: "Ada is.", kind: "say" });
   const readThread = async () =>
     (await (await ada.visit(`/systems/${linkId}/messages`)).text()).replace(/\s+/g, " ");
@@ -931,7 +933,14 @@ test("a copy of the whole database holds no words from any conversation", () => 
   assert.match(database, /Sam/, "names are stored readable, so this is the real database");
   for (const words of [
     ...["Dinner this week", "Is Thursday free", "Movie night", "Pick a film", "No horror"],
-    ...["A comedy", "Friday is good", "Ask Claude to add it", "Is anyone there", "Ada is."],
+    ...[
+      "A comedy",
+      "Friday is good",
+      "Ask Claude to add it",
+      "Is anyone there",
+      "Ada is.",
+      "Never name a price",
+    ],
   ]) {
     assert.ok(!database.includes(words), words);
   }

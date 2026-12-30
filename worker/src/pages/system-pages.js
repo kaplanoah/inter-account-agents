@@ -68,6 +68,12 @@ export const writeSystemsPage = (systems, host, now) =>
           </ul>
         </section>`
       }
+      ${
+        systems.length > 0 &&
+        html`<p>
+          <a href="/instructions">Your Instructions</a> tell your Claude how to talk with them.
+        </p>`
+      }
       <section>
         <h2>Link a system</h2>
         <p>

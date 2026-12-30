@@ -1,8 +1,12 @@
 import { RuleError } from "./core/rule-error.js";
 import { isFireUrl, sendWakeup } from "./delivery.js";
 import { revokeEveryGrant } from "./doors/oauth.js";
-import { askStore, openStore } from "./env.js";
+import { askAboutSystems, askStore, openStore } from "./env.js";
+import { fetchSystemFacts } from "./link/link-card.js";
+import { writeOfferAddress } from "./link/offer-door.js";
+import { openOwnKey, readOwnSystem } from "./link/own-system.js";
 import { writeJoinLinkPage } from "./pages/join-pages.js";
+import { writeOfferMadePage } from "./pages/system-pages.js";
 import { writeInvitePage, writeStartAgainPage } from "./pages/pages.js";
 import { findGitHubAccount } from "./github-sign-in.js";
 import { sealText } from "./server-keys.js";
@@ -46,6 +50,28 @@ async function findFriendAccount({ env, actor, readField, fetcher }) {
   // Checked before asking GitHub, so only the host can make the server look anyone up.
   await askStore(env, actor, "listEveryone");
   return findGitHubAccount(env, readField("username").trim().replace(/^@/, ""), fetcher);
+}
+
+/**
+ * Asks the other owner to confirm a system: a new one, or another key or address of one that's there.
+ * @param {ActionRequest} request
+ * @param {{ linkId?: string, linkName: string, account: import("./link/link-offers.js").Account }} link
+ */
+async function offerSystem(request, { linkId, linkName, account }) {
+  const { env, origin, actor, person, readField, fetcher, writeTime } = request;
+  const { token, offer } = await askAboutSystems(env, actor, "offerLink", {
+    linkId,
+    linkName,
+    own: await readOwnSystem(origin, env),
+    other: await fetchSystemFacts(readField("address").trim(), fetcher),
+    otherAccount: account,
+  });
+  const page = writeOfferMadePage(offer, {
+    host: person,
+    link: writeOfferAddress(origin, token),
+    writeTime,
+  });
+  return { page };
 }
 
 /** @type {Record<string, (request: ActionRequest) => Promise<NextPage>>} */
@@ -192,6 +218,47 @@ const ACTIONS = {
     await askStore(env, actor, "removePerson", { personId });
     await revokeEveryGrant(env, origin, personId);
     return "/people";
+  },
+  "link-system": async (request) => {
+    const account = await findFriendAccount(request);
+    return offerSystem(request, { linkName: request.readField("name"), account });
+  },
+  "link-system-again": async (request) => {
+    const { env, actor, readField } = request;
+    const linkId = readField("linkId");
+    // The account stays the one that confirmed before, so nobody else gets the link's messages.
+    const { name, account } = await askAboutSystems(env, actor, "readSystem", { linkId });
+    return offerSystem(request, { linkId, linkName: name, account });
+  },
+  "confirm-system": async ({ env, actor, readField }) => {
+    const { publicKey: ownKey } = await openOwnKey(env.SERVER_SECRET);
+    const input = { offerId: readField("offerId"), shownHash: readField("shownHash"), ownKey };
+    await askAboutSystems(env, actor, "acceptOffer", input);
+    return `/systems/${readField("linkId")}`;
+  },
+  "cancel-system-offer": async ({ env, actor, readField }) => {
+    const linkId = readField("linkId");
+    await askStore(env, actor, "cancelSystemOffer", { linkId });
+    return `/systems/${linkId}`;
+  },
+  "pause-system": async ({ env, actor, readField }) => {
+    const linkId = readField("linkId");
+    await askStore(env, actor, "pauseSystem", { linkId });
+    return `/systems/${linkId}`;
+  },
+  "resume-system": async ({ env, actor, readField }) => {
+    const linkId = readField("linkId");
+    await askAboutSystems(env, actor, "resumeSystem", { linkId, reason: readField("reason") });
+    return `/systems/${linkId}`;
+  },
+  "end-system": async ({ env, actor, readField }) => {
+    const linkId = readField("linkId");
+    await askStore(env, actor, "endSystem", { linkId });
+    return `/systems/${linkId}`;
+  },
+  "delete-system": async ({ env, actor, readField }) => {
+    await askStore(env, actor, "deleteSystem", { linkId: readField("linkId") });
+    return "/systems";
   },
 };
 

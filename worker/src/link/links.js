@@ -12,7 +12,7 @@ import { readPublicKey } from "./signed-json.js";
  * @typedef {{ termsVersion: number, address: string, sender: string, receiver: string, publicKey: import("./signed-json.js").PublicKey, otherSignInId: string }} Confirmation
  * @typedef {"owner" | "restored"} PauseReason `restored` means that the database was put back, so what
  *   it says about the link may be out of date.
- * @typedef {{ id: string, threadId: string, termsVersion: number, confirmation: number, link: import("./link-messages.js").Link, isPaused: boolean }} OpenLink
+ * @typedef {{ id: string, threadId: string, termsVersion: number, confirmation: number, ownKey: string | null, link: import("./link-messages.js").Link, isPaused: boolean }} OpenLink
  */
 
 /**
@@ -70,6 +70,12 @@ export function confirmLink(context, linkId, confirmation, ownKey) {
     otherSignInId,
     context.now,
   );
+  context.sql.exec(
+    `INSERT INTO link_own_keys (confirmation, own_key)
+     SELECT number, ? FROM link_confirmations WHERE link_id = ? AND ended_at IS NULL`,
+    ownKey.x,
+    linkId,
+  );
   recordOnLink(context, linkId, "page", "confirm");
 }
 
@@ -85,11 +91,12 @@ export function findOpenLink(context, linkId) {
   if (linkId === null) return null;
   const [row] = context.sql
     .exec(
-      `SELECT links.id, thread_id, terms_version, number, sender, receiver, public_key,
+      `SELECT links.id, thread_id, terms_version, number, own_key, sender, receiver, public_key,
          people.is_paused = 1 OR EXISTS (
            SELECT 1 FROM link_pauses WHERE link_id = links.id) AS is_paused
        FROM links JOIN people ON people.id = owner_id
          JOIN link_confirmations ON link_id = links.id AND link_confirmations.ended_at IS NULL
+         LEFT JOIN link_own_keys ON confirmation = number
        WHERE links.id = ? AND links.ended_at IS NULL AND people.status = 'active'
          AND NOT EXISTS (
            SELECT 1 FROM link_pauses WHERE link_id = links.id AND reason = 'restored')`,
@@ -104,6 +111,7 @@ export function findOpenLink(context, linkId) {
     threadId: row.thread_id,
     termsVersion: row.terms_version,
     confirmation: row.number,
+    ownKey: row.own_key,
     link: { connectionId: row.id, sender: row.sender, receiver: row.receiver, publicKey },
     isPaused: row.is_paused === 1 || isServerPaused(context),
   };

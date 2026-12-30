@@ -18,6 +18,7 @@ import { ConversationKeys } from "./conversation-keys.js";
 import { sendWakeup } from "./delivery.js";
 import { makeGitHubSignInId } from "./github-sign-in.js";
 import { deleteUnusedKeys, loadKeys, prepareConversation } from "./key-upkeep.js";
+import { runHostStep, runOtherOwnerStep } from "./link/link-steps.js";
 import { finishLinkChanges, receiveLinkMessage, sendDueLinkMessages } from "./link/link-upkeep.js";
 import { postponeSendings } from "./link/link-sendings.js";
 import { needsKeys, runOperation } from "./operations.js";
@@ -166,6 +167,44 @@ export class ServerStore extends DurableObject {
     await this.#finishLinkChanges();
     await this.#scheduleAlarm();
     return answer;
+  }
+
+  /**
+   * @param {import("./core/log.js").Actor} actor
+   * @param {keyof import("./link/link-steps.js").HostSteps} name
+   * @param {any} input
+   */
+  runLinkStep(actor, name, input) {
+    return hideDetails(`Running ${name} failed`, async () => {
+      const outside = { namespace: this.env.OAUTH_KV, keys: this.#linkKeys };
+      const run = () => runHostStep(this.#openLinks, outside, actor, name, input);
+      // In line with the other changes, because two marks saved at once could end in the wrong order.
+      const answer = this.#finishing.then(run);
+      this.#finishing = answer.then(
+        () => {},
+        () => {},
+      );
+      await answer;
+      await this.#finishLinkChanges();
+      await this.#scheduleAlarm();
+      return answer;
+    });
+  }
+
+  /**
+   * @param {keyof import("./link/link-steps.js").OtherOwnerSteps} name
+   * @param {any} input
+   */
+  runOtherOwnerStep(name, input) {
+    return hideDetails(`Running ${name} failed`, async () => {
+      const answer = await runOtherOwnerStep(this.#openLinks, name, input);
+      // Anyone can look, and looking changes nothing, so there is nothing to finish.
+      if (answer.isAllowed && (name === "confirmOffer" || name === "rejectOffer")) {
+        await this.#finishLinkChanges();
+        await this.#scheduleAlarm();
+      }
+      return answer;
+    });
   }
 
   /** @param {import("./link/a2a-requests.js").A2AMessage} message */

@@ -10,6 +10,7 @@ import {
   makeLinkMessage,
   openLinkMessage,
 } from "../../worker/src/link/link-messages.js";
+import { openOwnKey } from "../../worker/src/link/own-system.js";
 import { openSigningKey } from "../../worker/src/link/signed-json.js";
 import { COMPATIBILITY_DATE, buildTestWorker } from "./build-test-worker.js";
 
@@ -21,7 +22,7 @@ async function makeKey() {
     await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"])
   );
   const secret = JSON.stringify(await crypto.subtle.exportKey("jwk", privateKey));
-  return { ...(await openSigningKey(secret)), secret };
+  return openSigningKey(secret);
 }
 
 /** @param {() => Promise<boolean>} isTrue */
@@ -35,7 +36,7 @@ async function waitUntil(isTrue) {
 
 test("a linked system's messages go through the real store", async (context) => {
   const samsKey = await makeKey();
-  const ownKey = await makeKey();
+  const ownKey = await openOwnKey("x".repeat(32));
   /** What Sam's system was sent. @type {any[]} */
   const arrived = [];
   const worker = new Miniflare(
@@ -50,7 +51,6 @@ test("a linked system's messages go through the real store", async (context) => 
         HOST_GITHUB_ID: "1",
         HOST_NAME: "Ada",
         SERVER_SECRET: "x".repeat(32),
-        SIGNING_KEY: ownKey.secret,
       },
       outboundService: async (request) => {
         const { id, params } = /** @type {any} */ (await request.json());

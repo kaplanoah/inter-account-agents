@@ -1,12 +1,13 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
-import { ORIGIN, connectClaude, startLocalWorker } from "./local-worker.js";
+import { ORIGIN, connectClaude, openSystemKey, startLocalWorker } from "./local-worker.js";
 import { writeCheckRefusal } from "../../worker/src/core/guard.js";
 import { LIMITS } from "../../worker/src/core/limits.js";
+import { CARD_PATH, writeFingerprint } from "../../worker/src/link/link-card.js";
 import { LINK_EXTENSION, makeLinkMessage } from "../../worker/src/link/link-messages.js";
-import { openSigningKey } from "../../worker/src/link/signed-json.js";
 import { PUBLIC_FILE_SOURCES } from "../public-files.js";
 
 const CHAT = "/mcp";
@@ -829,29 +830,28 @@ test("removing someone cuts off their Claude and their browser at once", async (
   assert.equal((await sam.signIn("sam")).status, 400);
 });
 
-test("an address for linked systems refuses everyone while none is linked", async () => {
-  const { privateKey } = /** @type {CryptoKeyPair} */ (
-    await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"])
-  );
-  const key = await openSigningKey(
-    JSON.stringify(await crypto.subtle.exportKey("jwk", privateKey)),
-  );
+/**
+ * Sends a message to the address for linked systems, and gives the answer.
+ * @param {string} connectionId
+ * @param {string} contextId
+ */
+async function sendFromSystem(connectionId, contextId) {
   const message = await makeLinkMessage(
     {
-      messageId: "a-message-0123456789",
-      contextId: "a-thread-0123456789",
+      messageId: randomUUID(),
+      contextId,
       text: "Is anyone there?",
       sentAt: Date.now(),
       details: {
-        connection_id: "a-made-up-connection",
+        connection_id: connectionId,
         terms_version: 1,
         sequence: 1,
-        from: { orchestration: "eves-system", author: { type: "agent", id: "eve" } },
-        to: "adas-server",
+        from: { orchestration: "sams-system", author: { type: "agent", id: "planner" } },
+        to: "ada",
         kind: "ask",
       },
     },
-    key,
+    await openSystemKey(),
   );
   const response = await worker.send("/a2a", {
     method: "POST",
@@ -859,10 +859,67 @@ test("an address for linked systems refuses everyone while none is linked", asyn
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "SendMessage", params: { message } }),
   });
   assert.equal(response.status, 200);
-  const { error } = /** @type {any} */ (await response.json());
-  assert.equal(error.data[0].reason, "NOT_ACCEPTED");
+  return /** @type {any} */ (await response.json());
+}
+
+/** @param {string} html @param {string} name */
+const readField = (html, name) =>
+  new RegExp(`name="${name}"\\s+value="([^"]+)"`).exec(html)?.[1] ?? "";
+
+test("a system's messages arrive once both owners have linked it, and not before", async () => {
+  const made = await ada.submit("/do/link-system", {
+    name: "Sam's system",
+    address: "https://agents.example.org/a2a",
+    username: "sam",
+  });
+  const sent = await made.text();
+  const [, path] = /https:\/\/[^/]+(\/link\?offer=[\w-]+)/.exec(sent) ?? assert.fail(sent);
+  const [, linkId] = /\/systems\/([\w-]+)/.exec(sent) ?? [];
+
+  const owner = worker.openBrowser();
+  await owner.visit(path);
+  assert.equal((await owner.signIn("sam", "/link/sign-in")).headers.get("Location"), "/link");
+  const page = await (await owner.visit("/link")).text();
+  await owner.submit("/link/confirm", {
+    shownHash: readField(page, "shownHash"),
+    key: writeFingerprint((await openSystemKey()).publicKey),
+  });
+  const settings = await (await owner.visit("/link")).text();
+  const contextId = /context_id&quot;:&quot;([\w-]+)/.exec(settings)?.[1] ?? assert.fail(settings);
+  assert.equal((await owner.visit("/settings")).status, 303, "it signs nobody in");
+  const early = await sendFromSystem(linkId, contextId);
+  assert.equal(early.error.data[0].reason, "NOT_ACCEPTED");
+
+  const toConfirm = await (await ada.visit(`/systems/${linkId}`)).text();
+  await ada.submit("/do/confirm-system", {
+    linkId,
+    offerId: readField(toConfirm, "offerId"),
+    shownHash: readField(toConfirm, "shownHash"),
+  });
+  const { result, error } = await sendFromSystem(linkId, contextId);
+  assert.equal(result?.message.parts[0].text, "Received.", JSON.stringify(error));
+
+  await ada.submit("/do/pause-system", { linkId });
+  assert.equal((await sendFromSystem(linkId, contextId)).error.data[0].reason, "PAUSED");
+  await ada.submit("/do/resume-system", { linkId, reason: "owner" });
+  assert.ok((await sendFromSystem(linkId, contextId)).result);
+  await ada.submit("/do/end-system", { linkId });
+  const late = await sendFromSystem(linkId, contextId);
+  assert.equal(late.error.data[0].reason, "NOT_ACCEPTED");
+  await ada.submit("/do/delete-system", { linkId });
+  assert.equal((await ada.visit(`/systems/${linkId}`)).status, 404);
+});
+
+test("the address for linked systems refuses strangers and long requests", async () => {
+  const answer = await sendFromSystem("a-made-up-connection", "a-thread-0123456789");
+  assert.equal(answer.error.data[0].reason, "NOT_ACCEPTED");
   const large = await worker.send("/a2a", { method: "POST", body: "x".repeat(64 * 1024 + 1) });
   assert.equal(large.status, 413);
+});
+
+test("the server's card is there beside what Claude reads to sign in", async () => {
+  const card = /** @type {any} */ (await (await worker.send(CARD_PATH)).json());
+  assert.deepEqual([card.name, card.supportedInterfaces[0].url], ["ada", `${ORIGIN}/a2a`]);
 });
 
 test("the Worker calls nothing but GitHub and Claude", () => {
@@ -875,7 +932,7 @@ test("a copy of the whole database holds no words from any conversation", () => 
   assert.match(database, /Sam/, "names are stored readable, so this is the real database");
   for (const words of [
     ...["Dinner this week", "Is Thursday free", "Movie night", "Pick a film", "No horror"],
-    ...["A comedy", "Friday is good", "Ask Claude to add it"],
+    ...["A comedy", "Friday is good", "Ask Claude to add it", "Is anyone there"],
   ]) {
     assert.ok(!database.includes(words), words);
   }

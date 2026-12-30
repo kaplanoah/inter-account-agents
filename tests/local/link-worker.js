@@ -1,7 +1,8 @@
-// The real store and address for linked systems, with a way to link one, which no page has yet.
+// The real store and address for linked systems, with a way to link one without the website.
 import { ConversationKeys } from "../../worker/src/conversation-keys.js";
 import { answerLink } from "../../worker/src/link/link-door.js";
 import { addLink, confirmLink, deleteLink, findOpenLink } from "../../worker/src/link/links.js";
+import { openOwnKey } from "../../worker/src/link/own-system.js";
 import { writeLinkMessage } from "../../worker/src/link/write-link-message.js";
 import { ServerStore } from "../../worker/src/store.js";
 
@@ -34,7 +35,7 @@ export class LinkStore extends ServerStore {
       findKey: keys.find,
       transact: (/** @type {() => any} */ run) => storage.transactionSync(run),
     });
-    const { SIGNING_KEY: signingKey } = /** @type {any} */ (this.env);
+    const signingKey = await openOwnKey(this.env.SERVER_SECRET);
     const answer = await writeLinkMessage(open, { keys, signingKey }, draft);
     await storage.setAlarm(Date.now());
     return answer;

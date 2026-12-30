@@ -44,6 +44,7 @@ import {
   requireActivePerson,
 } from "./core/people.js";
 import { readLifeDays, setLifeDays } from "./core/retention.js";
+import { cancelSystemOffer, deleteSystem, endSystem, pauseSystem } from "./link/link-control.js";
 import { markChange } from "./link/link-restores.js";
 import { endLinksOf } from "./link/links.js";
 import { RuleError } from "./core/rule-error.js";
@@ -166,6 +167,10 @@ const OPERATIONS = {
   declineJoinRequest: { via: ["page"], run: declineJoinRequest },
   endEverySession: { via: ["page"], run: endEverySession },
   removePerson: { via: ["page"], run: marking(removePersonAndLinks) },
+  pauseSystem: { via: ["page"], run: pauseSystem },
+  endSystem: { via: ["page"], run: endSystem },
+  deleteSystem: { via: ["page"], run: deleteSystem },
+  cancelSystemOffer: { via: ["page"], run: cancelSystemOffer },
   startGuardCheck: { via: ["background"], run: startGuardCheck },
   answerTaskTest: { via: ["background"], run: answerTaskTest },
   answerInvitationNotice: { via: ["background"], run: answerInvitationNotice },
@@ -193,6 +198,10 @@ const KEYLESS = [
   "setServerPaused",
   "deleteConversation",
   "removePerson",
+  "pauseSystem",
+  "endSystem",
+  "deleteSystem",
+  "cancelSystemOffer",
   "checkWait",
   "cancelWait",
 ];

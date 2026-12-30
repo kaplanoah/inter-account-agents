@@ -22,6 +22,7 @@ async function begin(returnTo = "/settings") {
   const { address, sealedAttempt } = await beginGitHubSignIn(env, {
     origin: ORIGIN,
     returnTo,
+    purpose: "member",
     now: NOW,
   });
   const state = new URL(address).searchParams.get("state") ?? "";
@@ -39,6 +40,7 @@ test("someone is known by GitHub's lasting id, and goes back where they were", a
     signInId: "github:42",
     username: "sam",
     returnTo: "/settings",
+    isForLink: false,
   });
   const query = new URL(address).searchParams;
   assert.equal(query.get("code_challenge_method"), "S256");

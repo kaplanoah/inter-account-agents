@@ -80,9 +80,15 @@ export async function pauseAfterRestore(context, namespace) {
 export function restrictLinks(context, change) {
   context.transact(() => {
     change();
-    saveMark(context, randomUUID());
+    markLinkChange(context);
   });
 }
+
+/**
+ * Marks a change to a link, in the transaction that makes it.
+ * @param {Context} context
+ */
+export const markLinkChange = (context) => saveMark(context, randomUUID());
 
 /**
  * Marks a change that also stops links, such as an off switch, in the transaction that makes it. A
@@ -91,7 +97,7 @@ export function restrictLinks(context, change) {
  */
 export function markChange(context) {
   const links = context.sql.exec("SELECT 1 FROM links LIMIT 1").toArray();
-  if (links.length > 0) saveMark(context, randomUUID());
+  if (links.length > 0) markLinkChange(context);
 }
 
 /**

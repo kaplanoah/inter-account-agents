@@ -2,12 +2,16 @@ import { runAction } from "./actions.js";
 import { finishConsent, showConsent } from "./authorize.js";
 import { RuleError } from "./core/rule-error.js";
 import { DOORS, answerDoor, answerOAuth } from "./doors/oauth.js";
-import { askStore } from "./env.js";
+import { askAboutSystems, askStore } from "./env.js";
 import { answerFront, answerJoin, findVisitorStage } from "./join.js";
-import { LINK_PATH, answerLink } from "./link/link-door.js";
+import { CARD_PATH } from "./link/link-card.js";
+import { answerCard, answerLink } from "./link/link-door.js";
+import { OFFER_PATH, answerOffer, answerOfferForm, isOfferForm } from "./link/offer-door.js";
+import { LINK_PATH, readOwnSystem } from "./link/own-system.js";
 import { linkToFile } from "./repository.js";
 import { writeAgentPage } from "./pages/agent-page.js";
 import { makeTimeWriter } from "./pages/html.js";
+import { writeSystemPage, writeSystemsPage } from "./pages/system-pages.js";
 import {
   writeActionPage,
   writeBriefPage,
@@ -81,6 +85,7 @@ async function answerApp(request, env, executionContext) {
   const { pathname } = new URL(request.url);
   if (pathname === "/health") return answerHealth(request, env);
   if (pathname === LINK_PATH) return answerLink(request, env);
+  if (pathname === CARD_PATH) return answerCard(request, env);
   if (pathname === "/oauth/token") return answerToken(request, env, executionContext);
   if (pathname.startsWith("/.well-known/")) {
     return answerDiscovery(request, env, executionContext);
@@ -95,6 +100,9 @@ async function answerApp(request, env, executionContext) {
 const WAYS_ON = {
   sign_in_failed: { label: "Sign in again", href: "/sign-in" },
   not_invited: { label: "Sign in again", href: "/sign-in" },
+  other_account: { label: "Use another GitHub account", href: `${OFFER_PATH}/sign-in` },
+  other_key: { label: "Back to the two keys", href: OFFER_PATH },
+  offer_changed: { label: "Start again", href: "/" },
   bad_fire_url: { label: "Connect the task", href: CONNECT_TASK_PATH },
   bad_key: { label: "Connect the task", href: CONNECT_TASK_PATH },
   ...Object.fromEntries(
@@ -113,6 +121,22 @@ const WAYS_ON = {
       "too_many_links",
       "request_gone",
     ].map((code) => [code, { label: "Back to People", href: "/people" }]),
+  ),
+  ...Object.fromEntries(
+    [
+      "bad_link_address",
+      "bad_card",
+      "too_many_offers",
+      "too_many_systems",
+      "own_system",
+      "key_taken",
+      "link_name_taken",
+      "other_owner",
+      "system_not_found",
+      "not_confirmed_yet",
+      "own_key_changed",
+      "link_unreadable",
+    ].map((code) => [code, { label: "Back to linked systems", href: "/systems" }]),
   ),
 };
 
@@ -133,7 +157,7 @@ async function answerProblem(request, env, error) {
   if (error instanceof RuleError) {
     const { code, message, next } = error;
     const link = WAYS_ON[code] ?? findStartPage(person);
-    const status = code === "not_found" ? 404 : 400;
+    const status = code === "not_found" || code === "system_not_found" ? 404 : 400;
     const page = writeProblemPage("That didn't work", { message, next, link }, person);
     return answerHtml(request, page, { status });
   }
@@ -241,6 +265,8 @@ async function answerWebsite(request, env, surroundings) {
   if (url.pathname === "/sign-in/callback") {
     return finishSignIn(request, env, surroundings.now, surroundings.fetcher);
   }
+  const offerAnswer = await answerOffer(request, env, surroundings.now);
+  if (offerAnswer !== null) return offerAnswer;
   const person = await findSignedInPerson(request, env);
   const visit = { now: surroundings.now, person };
   if (url.pathname === "/") return answerFront(request, env, visit);
@@ -258,7 +284,7 @@ async function answerWebsite(request, env, surroundings) {
   }
   if (url.pathname === "/authorize") return showConsent(request, env, person);
   if (url.pathname === "/setup") return answerSetup(request, env, person);
-  const page = await writeMemberPage(request, env, person);
+  const page = await writeMemberPage(request, env, { person, now: surroundings.now });
   if (page !== null) return answerHtml(request, page);
   const missing = writeProblemPage(
     "Nothing here",
@@ -312,9 +338,9 @@ const readPagesBack = (text) => (/^\d{1,4}$/.test(text ?? "") ? Number(text) : 0
 /**
  * @param {Request} request
  * @param {Env} env
- * @param {Person} person
+ * @param {{ person: Person, now: number }} visit
  */
-async function writeMemberPage(request, env, person) {
+async function writeMemberPage(request, env, { person, now }) {
   const { pathname, origin, searchParams } = new URL(request.url);
   const actor = { personId: person.id, via: /** @type {const} */ ("page") };
   const site = describeSite(request, env);
@@ -332,6 +358,11 @@ async function writeMemberPage(request, env, person) {
     if (section === "actions") {
       return writeActionPage(await askStore(env, actor, "readAction", { actionId: id }), person);
     }
+    if (section === "systems") {
+      const system = await askAboutSystems(env, actor, "readSystem", { linkId: id });
+      const own = await readOwnSystem(origin, env);
+      return writeSystemPage(system, { host: person, own, now, writeTime });
+    }
     if (section === "conversations") {
       const conversation = await askStore(env, actor, "readConversation", {
         conversationId: id,
@@ -347,6 +378,13 @@ async function writeMemberPage(request, env, person) {
     const overview = await askStore(env, actor, "readOverview");
     return writePeoplePage({ people, links, overview }, { site, writeTime });
   }
+  if (section === "systems") {
+    return writeSystemsPage(
+      await askAboutSystems(env, actor, "listSystems", undefined),
+      person,
+      now,
+    );
+  }
   if (section === "settings") {
     return writeSettingsPage(await askStore(env, actor, "readOverview"), origin);
   }
@@ -361,7 +399,7 @@ async function writeMemberPage(request, env, person) {
  * @param {Env} env
  * @param {Surroundings} surroundings
  */
-async function answerForm(request, env, { fetcher }) {
+async function answerForm(request, env, { fetcher, now }) {
   const { pathname, origin } = new URL(request.url);
   if (request.headers.get("Origin") !== origin) {
     throw new RuleError(
@@ -371,6 +409,7 @@ async function answerForm(request, env, { fetcher }) {
     );
   }
   if (pathname === "/do/sign-out") return signOut(request, env);
+  if (isOfferForm(pathname)) return answerOfferForm(request, await readForm(request), env, now);
   const person = await findSignedInPerson(request, env);
   if (person === null) return redirectTo("/sign-in");
   const form = await readForm(request);

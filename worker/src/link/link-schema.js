@@ -35,6 +35,32 @@ const TABLES = [
     ON link_confirmations (link_id) WHERE ended_at IS NULL`,
   `CREATE UNIQUE INDEX IF NOT EXISTS one_link_by_key
     ON link_confirmations (public_key) WHERE ended_at IS NULL`,
+  // Which of the server's own keys the other owner confirmed. It must not sign with any other.
+  `CREATE TABLE IF NOT EXISTS link_own_keys (
+    confirmation INTEGER PRIMARY KEY REFERENCES link_confirmations (number) ON DELETE CASCADE,
+    own_key TEXT NOT NULL
+  )`,
+  // What both owners are asked to confirm. Only the last three columns ever change.
+  `CREATE TABLE IF NOT EXISTS link_offers (
+    id TEXT PRIMARY KEY,
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    terms_version INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    address TEXT NOT NULL,
+    public_key TEXT NOT NULL,
+    own_name TEXT NOT NULL,
+    own_address TEXT NOT NULL,
+    own_key TEXT NOT NULL,
+    other_sign_in_id TEXT NOT NULL,
+    other_username TEXT NOT NULL,
+    made_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    other_confirmed_at INTEGER,
+    ended_at INTEGER,
+    end_reason TEXT
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS one_open_offer ON link_offers (link_id) WHERE ended_at IS NULL`,
   // One row for each reason, so ending one pause leaves the others.
   `CREATE TABLE IF NOT EXISTS link_pauses (
     link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,

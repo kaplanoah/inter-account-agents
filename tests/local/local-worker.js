@@ -6,10 +6,20 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import { TasksClientExtension } from "@modelcontextprotocol/client/ext/tasks";
 import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
 import { buildWorker } from "../../scripts/build-worker.js";
+import { CARD_PATH, writeCard } from "../../worker/src/link/link-card.js";
+import { openOwnKey } from "../../worker/src/link/own-system.js";
 
 export const ORIGIN = "https://inter-account-agents.example.com";
 const CLAUDE_CLIENT_ID = "https://claude.ai/oauth/test-client";
 const CLAUDE_CALLBACK = "https://claude.ai/api/mcp/auth_callback";
+
+/** The system that Sam links, and the key it signs with. */
+export const openSystemKey = () => openOwnKey("s".repeat(32));
+const readLinkedSystem = async () => ({
+  name: "sams-system",
+  address: "https://agents.example.org/a2a",
+  publicKey: (await openSystemKey()).publicKey,
+});
 
 /** GitHub ids of the pretend accounts, by username. */
 const GITHUB_USERS = new Map([
@@ -55,6 +65,9 @@ export async function startLocalWorker() {
         redirect_uris: ["https://evil.example/callback"],
         token_endpoint_auth_method: "none",
       });
+    }
+    if (url.href === `https://agents.example.org${CARD_PATH}`) {
+      return Response.json(writeCard(await readLinkedSystem()));
     }
     if (url.hostname === "evil.example") return new Response("Not here", { status: 404 });
     if (url.href === "https://github.com/login/oauth/access_token") {

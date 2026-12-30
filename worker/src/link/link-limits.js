@@ -8,5 +8,8 @@ export const LINK_LIMITS = {
   messagesPerDay: 300,
   // How soon the other side may try again when nobody knows when a pause ends.
   pauseRetryMs: HOUR_MS,
+  maxLinks: 10,
+  offersPerDay: 10,
+  offerLifeMs: 3 * DAY_MS,
   messageLifeMs: 180 * DAY_MS,
 };

@@ -115,6 +115,8 @@ test("nothing new is stored without the privacy page being checked", () => {
         "link_marks",
         "link_message_ids",
         "link_messages",
+        "link_offers",
+        "link_own_keys",
         "link_pauses",
         "link_sendings",
         "link_sequences",

@@ -6,6 +6,7 @@ import { encryptLinkMessage } from "./link-content.js";
 import { LINK_LIMITS } from "./link-limits.js";
 import { findLimitWait, recordOnLink } from "./link-log.js";
 import { MESSAGE_LIFE_MS, makeLinkMessage } from "./link-messages.js";
+import { markNewMessage } from "./link-restores.js";
 import { findOpenLink } from "./links.js";
 import { openSigningKey } from "./signed-json.js";
 
@@ -84,6 +85,7 @@ async function write(openContext, keys, signingKey, draft) {
     if (current.confirmation !== open.confirmation) throw refuseUnusableLink();
     save(storing, current, { messageId, body: writeCanonicalJson(message), sentAt: starting.now });
   });
+  markNewMessage(storing);
   return messageId;
 }
 

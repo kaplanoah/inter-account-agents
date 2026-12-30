@@ -9,7 +9,8 @@ import { LINK_EXTENSION } from "./link-messages.js";
  *   `unclear` is worth another try. The other system tells a second try from a second message.
  */
 
-const REQUEST_TIMEOUT_MS = 20_000;
+/** Short, because the alarm that starts everyone's sessions waits for it. */
+const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_ANSWER_BYTES = 16 * 1024;
 
 /** The reasons the format has. Any other is kept as OTHER, because the words are the other side's. */
@@ -64,7 +65,7 @@ export async function deliverLinkMessage({ address, message }, fetcher) {
 /** @param {number} [seconds] @returns {DeliveryResult} */
 const tryAgain = (seconds = 0) => ({
   is: "unclear",
-  retryAfterMs: seconds > 0 && Number.isFinite(seconds) ? seconds * 1000 : null,
+  retryAfterMs: seconds > 0 && Number.isFinite(seconds) ? Math.ceil(seconds * 1000) : null,
 });
 
 /**

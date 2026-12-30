@@ -9,6 +9,7 @@ import { isLinkAddress } from "../worker/src/link/link-addresses.js";
 import { deliverLinkMessage } from "../worker/src/link/link-delivery.js";
 import { LINK_LIMITS } from "../worker/src/link/link-limits.js";
 import { LINK_EXTENSION, openLinkMessage } from "../worker/src/link/link-messages.js";
+import { readNewestMark } from "../worker/src/link/link-restores.js";
 import { sendDueLinkMessages } from "../worker/src/link/link-upkeep.js";
 import {
   addLink,
@@ -189,6 +190,28 @@ test("a refusal for good ends it, and one for now says when to try again", async
   await runAlarm();
   assert.equal(readSendings()[0].status, "failed");
   assert.equal(readSendings()[0].reason, "TERMS_CHANGED");
+});
+
+test("a wait with a fraction becomes whole milliseconds", async () => {
+  const message = /** @type {any} */ ({ messageId: "message-0123456789" });
+  const data = [{ "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "61.0005s" }];
+  const fetcher = async () =>
+    Response.json({ jsonrpc: "2.0", id: message.messageId, error: { code: -32600, data } });
+  const { address } = confirmation;
+  const result = await deliverLinkMessage({ address, message }, /** @type {any} */ (fetcher));
+  assert.deepEqual(result, { is: "unclear", retryAfterMs: 61_001 });
+});
+
+test("a server that only sends makes marks too, so that a restore shows", async () => {
+  const { write, context } = await createSendingServer();
+  await write();
+  const mark = readNewestMark(context);
+  assert.ok(mark);
+  await write();
+  assert.equal(readNewestMark(context), mark);
+  context.now += HOUR_MS;
+  await write();
+  assert.notEqual(readNewestMark(context), mark);
 });
 
 test("nothing is kept of an answer except what happened", async () => {

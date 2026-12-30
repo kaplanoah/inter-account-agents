@@ -19,6 +19,7 @@ import { sendWakeup } from "./delivery.js";
 import { makeGitHubSignInId } from "./github-sign-in.js";
 import { deleteUnusedKeys, loadKeys, prepareConversation } from "./key-upkeep.js";
 import { finishLinkChanges, receiveLinkMessage, sendDueLinkMessages } from "./link/link-upkeep.js";
+import { postponeSendings } from "./link/link-sendings.js";
 import { writeLinkMessage } from "./link/write-link-message.js";
 import { needsKeys, runOperation } from "./operations.js";
 import { hideDetails, logProblem } from "./problem-log.js";
@@ -115,6 +116,17 @@ export class ServerStore extends DurableObject {
     }
   }
 
+  // Whatever goes wrong with a link, everyone's sessions still start.
+  async #sendLinkMessages() {
+    try {
+      const outside = { namespace: this.env.OAUTH_KV, keys: this.#linkKeys, fetcher: fetch };
+      await sendDueLinkMessages(this.#openLinks, outside);
+    } catch (error) {
+      logProblem("Sending a link's messages failed", error);
+      postponeSendings(this.#open());
+    }
+  }
+
   async #scheduleAlarm() {
     const due = Math.min(findNextDueTime(this.#open()), this.#retryLinksAt);
     const current = await this.ctx.storage.getAlarm();
@@ -179,6 +191,7 @@ export class ServerStore extends DurableObject {
     return hideDetails("Writing a link's message failed", async () => {
       const outside = { keys: this.#linkKeys, signingKey: this.env.LINK_SIGNING_KEY };
       const answer = await writeLinkMessage(this.#openLinks, outside, draft);
+      await this.#finishLinkChanges();
       await this.#scheduleAlarm();
       return answer;
     });
@@ -245,11 +258,7 @@ export class ServerStore extends DurableObject {
     await Promise.all([
       ...wakeups.map((wakeup) => this.#deliverWakeup(wakeup)),
       ...notices.map((notice) => this.#deliverNotice(notice)),
-      sendDueLinkMessages(this.#openLinks, {
-        namespace: this.env.OAUTH_KV,
-        keys: this.#linkKeys,
-        fetcher: fetch,
-      }),
+      this.#sendLinkMessages(),
     ]);
     await this.#scheduleAlarm();
   }

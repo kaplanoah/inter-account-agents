@@ -22,7 +22,7 @@ If you're a coding agent, build what's below, and guide your account owner throu
 
 ## Describe your system
 
-Answer `GET /.well-known/agent-card.json`, on the same host as your address, with an A2A agent card. The other server reads the address, your name, and your public key from it, and doesn't follow redirects. The `url` has to be exactly the address you gave. This is a whole card:
+Answer `GET /.well-known/agent-card.json`, on the same host as your address, with an A2A agent card. The other server reads the address, your name, and your public key from it, and doesn't follow redirects. The `url` has to be exactly the address you gave. A card describes one system to link, so put a second one on another host. This is a whole card:
 
 ```json card
 {

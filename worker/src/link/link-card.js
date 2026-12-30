@@ -92,8 +92,12 @@ export async function fetchSystemFacts(address, fetcher) {
     );
   }
   const card = CARD.safeParse(await fetchCard(new URL(CARD_PATH, address).href, fetcher));
-  const extension = card.data?.capabilities.extensions.find(({ uri }) => uri === LINK_EXTENSION);
-  const params = PARAMS.safeParse(extension?.params);
+  const entries = (card.data?.capabilities.extensions ?? []).filter(
+    ({ uri }) => uri === LINK_EXTENSION,
+  );
+  // An entry doesn't say which address it's for, so with two of them either could be the wrong system.
+  if (entries.length > 1) throw refuseCard("That description has more than one system to link");
+  const params = PARAMS.safeParse(entries[0]?.params);
   const publicKey = readPublicKey(params.data?.public_key);
   if (!params.success || publicKey === null) {
     throw refuseCard("That system's description has no name and key for a link");

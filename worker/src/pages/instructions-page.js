@@ -1,5 +1,5 @@
 import { LINK_LIMITS } from "../link/link-limits.js";
-import { html, writePage } from "./html.js";
+import { html, writeAction, writePage } from "./html.js";
 
 /**
  * The person's own Instructions.
@@ -21,16 +21,20 @@ export const writeInstructionsPage = ({ text, isReadable, changedAt }, { person,
         <li>Leave out passwords and anything secret.</li>
         <li>They never replace your yes to something that needs it.</li>
       </ul>
-      ${!isReadable && html`<p class="notice">${text} You can write them again below.</p>`}
+      ${!isReadable && html`<p class="notice">Your Instructions can't be read. If that is still so in a few minutes, write them again below.</p>`}
       <form method="post" action="/do/save-instructions">
         <label>
           Your Instructions
-          <textarea name="text" rows="12" maxlength="${LINK_LIMITS.instructionsLength}">
+          <textarea name="text" rows="12" maxlength="${LINK_LIMITS.instructionsLength}" required>
 ${isReadable && text}</textarea>
         </label>
         <button>Save Instructions</button>
       </form>
-      ${changedAt !== null && html`<p class="muted">Last changed ${writeTime(changedAt)}</p>`}
+      ${
+        changedAt !== null &&
+        html`<p class="muted">Last changed ${writeTime(changedAt)}</p>
+          ${writeAction("clear-instructions", {}, "Clear Instructions", "danger")}`
+      }
       <p><a href="/systems">Linked systems</a></p>
     </section>`,
     person,

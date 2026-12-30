@@ -221,9 +221,10 @@ function writeConfirmedPart({ id, confirmed, pauses, account }, own) {
       html`<p>
           <strong>The database was put back to an earlier time.</strong> A newer key, a pause, or a
           deletion from after that time is missing here. Compare their key with @${account.username}
-          before you go on.
+          before you go on, and check that <a href="/instructions">your Instructions</a> are still
+          the ones you want.
         </p>
-        ${writeAction("resume-system", { linkId: id, reason: "restored" }, "The keys are right")}`
+        ${writeAction("resume-system", { linkId: id, reason: "restored" }, "I checked both, go on")}`
     }
     <div class="actions">
       ${

@@ -4,7 +4,7 @@ import { recordRefusal } from "../core/log.js";
 import { isServerPaused, requireActivePerson, requireHost } from "../core/people.js";
 import { RuleError } from "../core/rule-error.js";
 import { logProblem } from "../problem-log.js";
-import { readInstructions, saveInstructions } from "./instructions.js";
+import { clearInstructions, readInstructions, saveInstructions } from "./instructions.js";
 import { listSystems, readSystem, requireOwnLink, resumeSystem } from "./link-control.js";
 import {
   acceptOffer,
@@ -204,6 +204,11 @@ const HOST_STEPS = {
     /** @type {Actor} */ actor,
     /** @type {{ text: string }} */ { text },
   ) => askOutside(() => saveInstructions(openContext, instructionKeys, actor, text)),
+  clearInstructions: async (
+    /** @type {OpenContext} */ openContext,
+    /** @type {Outside} */ _outside,
+    /** @type {Actor} */ actor,
+  ) => clearInstructions(openContext(), actor),
   offerLink,
   readSystemThread,
   writeToSystem,

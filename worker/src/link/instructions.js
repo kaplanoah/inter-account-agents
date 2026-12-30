@@ -1,22 +1,23 @@
 import { randomUUID } from "node:crypto";
-import { UNREADABLE_TEXT } from "../core/content.js";
 import { decryptText, encryptText } from "../core/encryption.js";
 import { LIMITS } from "../core/limits.js";
 import { recordInLog } from "../core/log.js";
 import { checkPlainText } from "../core/plain-text.js";
 import { LINK_LIMITS } from "./link-limits.js";
+import { markChange } from "./link-restores.js";
 
 /**
  * A person's own Instructions: how their Claudes should talk with others for them. Only they see them,
  * and they change only on the website, because they'd steer every Claude that gets them.
  *
  * Every version has a key of its own, kept outside the database, that goes with it. So an old version
- * never comes back to life with a database that was put back: it just can't be read.
+ * never comes back to life with a database that was put back: it just can't be read. One put back to
+ * before the first version would seem to have none, so every change is marked too, and stops the links.
  * @typedef {import("../core/log.js").Context} Context
  * @typedef {import("../core/log.js").Actor} Actor
  * @typedef {import("../conversation-keys.js").ConversationKeys} Keys
- * @typedef {{ text: string, isReadable: boolean, changedAt: number | null }} Instructions Empty when
- *   there are none.
+ * @typedef {{ text: string, isReadable: true, changedAt: number | null } | { text: null, isReadable: false, changedAt: number }} Instructions
+ *   Empty when there are none. Ones that can't be read never count as none: a Claude has to stop then.
  */
 
 /** @param {string} personId @param {string} keyId */
@@ -41,11 +42,14 @@ export async function readInstructions(context, keys, personId) {
   await keys.load([row.key_id], context.now);
   const key = keys.find(row.key_id);
   const text = key === null ? null : decryptText(row.body, key, listPlace(personId, row.key_id));
-  return { text: text ?? UNREADABLE_TEXT, isReadable: text !== null, changedAt: row.changed_at };
+  const changedAt = row.changed_at;
+  return text === null
+    ? { text, isReadable: false, changedAt }
+    : { text, isReadable: true, changedAt };
 }
 
 /**
- * Puts new words in place of the old ones. With none, the Instructions are gone.
+ * Puts new words in place of the old ones.
  * @param {() => Context & { transact: (run: () => void) => void }} openContext
  * @param {Keys} keys
  * @param {Actor} actor
@@ -55,17 +59,9 @@ export async function saveInstructions(openContext, keys, actor, words) {
   const text = checkPlainText(words, {
     name: "text",
     maxLength: LINK_LIMITS.instructionsLength,
-    isOptional: true,
   });
   const { personId } = actor;
   const starting = openContext();
-  if (text === "") {
-    starting.transact(() => {
-      starting.sql.exec("DELETE FROM instructions WHERE person_id = ?", personId);
-      recordInLog(starting, actor, "remove_instructions");
-    });
-    return;
-  }
   const keyId = randomUUID();
   // Written down first, so that a failure halfway leaves no key behind.
   starting.sql.exec(
@@ -88,6 +84,21 @@ export async function saveInstructions(openContext, keys, actor, words) {
     );
     saving.sql.exec("DELETE FROM instruction_unused_keys WHERE key_id = ?", keyId);
     recordInLog(saving, actor, "change_instructions");
+    markChange(saving);
+  });
+}
+
+/**
+ * Clearing is asked for on its own, never by saving an empty box, since the box is also empty while the
+ * Instructions can't be read.
+ * @param {Context & { transact: (run: () => void) => void }} context
+ * @param {Actor} actor
+ */
+export function clearInstructions(context, actor) {
+  context.transact(() => {
+    context.sql.exec("DELETE FROM instructions WHERE person_id = ?", actor.personId);
+    recordInLog(context, actor, "remove_instructions");
+    markChange(context);
   });
 }
 

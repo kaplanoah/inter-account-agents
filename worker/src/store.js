@@ -112,12 +112,12 @@ export class ServerStore extends DurableObject {
 
   async #finishNextLinkChanges() {
     try {
-      await deleteOldInstructionKeys(this.#open(), this.#instructionKeys);
       this.#savedMark = await finishLinkChanges(this.#openLinks(), {
         namespace: this.env.OAUTH_KV,
         keys: this.#linkKeys,
         savedMark: this.#savedMark,
       });
+      await deleteOldInstructionKeys(this.#open(), this.#instructionKeys);
       this.#retryLinksAt = Infinity;
     } catch (error) {
       logProblem("Finishing a link's changes failed", error);

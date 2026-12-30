@@ -407,6 +407,7 @@ test("only the host can look at or change linked systems, and only on the websit
     "writeToSystem",
     "readInstructions",
     "saveInstructions",
+    "clearInstructions",
   ]) {
     const input = { linkId, reason: "owner", text: "Hello", kind: "say", pagesBack: 0 };
     await assert.rejects(ask({ personId: eve, via: "page" }, name, input), refusal("host_only"));

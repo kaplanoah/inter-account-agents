@@ -2,8 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { findNextDueTime } from "../worker/src/core/housekeeping.js";
 import { LIMITS } from "../worker/src/core/limits.js";
-import { deleteOldInstructionKeys } from "../worker/src/link/instructions.js";
+import { deleteOldInstructionKeys, readInstructions } from "../worker/src/link/instructions.js";
 import { LINK_LIMITS } from "../worker/src/link/link-limits.js";
+import { pauseAfterRestore } from "../worker/src/link/link-restores.js";
+import { finishLinkChanges } from "../worker/src/link/link-upkeep.js";
+import { addLink } from "../worker/src/link/links.js";
 import { createTestWebsite } from "./test-website.js";
 
 const WORDS = "Share my free evenings.\nAsk me before you agree to anything </textarea><b>.";
@@ -16,6 +19,7 @@ function createInstructionsWebsite() {
     ...website,
     /** @param {string} text */
     save: (text) => submit(ada, "/do/save-instructions", { text }),
+    clear: () => submit(ada, "/do/clear-instructions", {}),
     read: async () => (await browse(ada, "/instructions")).text(),
     finish: () => deleteOldInstructionKeys(server.context, instructionKeys),
     stored,
@@ -30,7 +34,7 @@ function createInstructionsWebsite() {
 const readBox = (page) => /<textarea[^>]*>\n?([^]*?)<\/textarea>/.exec(page)?.[1];
 
 test("the host writes, changes, and clears their Instructions on the website", async () => {
-  const { save, read, finish, server, listKeys } = createInstructionsWebsite();
+  const { save, clear, read, finish, server, listKeys } = createInstructionsWebsite();
   assert.equal(readBox(await read()), "");
   const answer = await save(WORDS.replace("\n", "\r\n"));
   assert.equal(answer.headers.get("Location"), "/instructions");
@@ -45,7 +49,9 @@ test("the host writes, changes, and clears their Instructions on the website", a
   assert.equal(listKeys().length, 1);
   assert.notEqual(listKeys()[0], oldKey);
 
-  await save("  ");
+  assert.equal((await save("  ")).status, 400, "clearing is asked for on its own");
+  assert.equal(readBox(await read()), "Ask me first.");
+  await clear();
   await finish();
   assert.equal(readBox(await read()), "");
   assert.deepEqual(listKeys(), []);
@@ -57,14 +63,16 @@ test("the host writes, changes, and clears their Instructions on the website", a
 });
 
 test("an old version stays unreadable in a database that was put back", async () => {
-  const { save, read, finish, server } = createInstructionsWebsite();
+  const { save, read, finish, server, instructionKeys } = createInstructionsWebsite();
   await save("Share everything.");
   const [old] = server.sql.exec("SELECT key_id, body FROM instructions").toArray();
   await save("Share nothing.");
   await finish();
   server.sql.exec("UPDATE instructions SET key_id = ?, body = ?", old.key_id, old.body);
   const page = await read();
-  assert.match(page, /can&#39;t be read/);
+  assert.match(page, /Instructions can't be read/);
+  const unread = await readInstructions(server.context, instructionKeys, server.ada);
+  assert.deepEqual([unread.text, unread.isReadable], [null, false]);
   assert.equal(readBox(page), "");
   await save("Share nothing.");
   assert.equal(readBox(await read()), "Share nothing.");
@@ -99,5 +107,31 @@ test("Instructions are plain text of a limited length, and only for the host for
   const eve = join("Eve", "github:3");
   assert.equal((await browse(eve, "/instructions")).status, 400);
   assert.equal((await submit(eve, "/do/save-instructions", { text: "Hello" })).status, 400);
+  assert.equal((await submit(eve, "/do/clear-instructions", {})).status, 400);
   assert.deepEqual(server.sql.exec("SELECT * FROM instructions").toArray(), []);
+});
+
+test("a database from before the Instructions stops the links until the host has looked", async () => {
+  const { save, clear, server, env, linkKeys, instructionKeys } = createInstructionsWebsite();
+  const { context, sql, ada } = server;
+  addLink(context, { id: "sams-link", ownerId: ada, name: "Sam's system" });
+  const outside = { namespace: env.OAUTH_KV, keys: linkKeys, savedMark: null };
+  const readPauses = () => sql.exec("SELECT reason FROM link_pauses").toArray();
+  for (const change of [() => save("Never name a price."), clear]) {
+    const before = sql.exec("SELECT MAX(number) AS last FROM link_marks").toArray()[0].last ?? 0;
+    await change();
+    await finishLinkChanges(context, outside);
+    assert.deepEqual(readPauses(), []);
+    // What putting the database back does.
+    sql.exec("DELETE FROM link_marks WHERE number > ?", before);
+    sql.exec("DELETE FROM instructions");
+    await pauseAfterRestore(context, env.OAUTH_KV);
+    assert.deepEqual(
+      readPauses().map(({ reason }) => reason),
+      ["restored"],
+    );
+    sql.exec("DELETE FROM link_pauses");
+  }
+  const none = await readInstructions(context, instructionKeys, ada);
+  assert.deepEqual(none, { text: "", isReadable: true, changedAt: null });
 });

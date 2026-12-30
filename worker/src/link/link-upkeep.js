@@ -16,6 +16,13 @@ import {
   postponeSendings,
   recordSendingResult,
 } from "./link-sendings.js";
+import {
+  claimLinkStarts,
+  findInstructionsVersion,
+  listDueOwners,
+  postponeLinkStarts,
+} from "./link-starts.js";
+import { readInstructions } from "./instructions.js";
 import { storeReceivedMessage } from "./receive-link-message.js";
 
 /**
@@ -91,6 +98,34 @@ async function deleteUnusedLinkKeys({ sql, now }, keys) {
     await keys.delete(linkId);
     sql.exec("DELETE FROM link_unused_keys WHERE link_id = ?", linkId);
   }
+}
+
+/**
+ * Takes the starts that are due, once it's certain that the database wasn't put back and that each
+ * owner's Instructions can be read. Otherwise they wait, and use up nothing.
+ * @param {() => LinkContext} openContext
+ * @param {{ namespace: KeyNamespace, instructionKeys: Keys }} outside
+ * @returns {Promise<import("./link-starts.js").LinkStart[]>}
+ */
+export async function claimDueLinkStarts(openContext, { namespace, instructionKeys }) {
+  const owners = listDueOwners(openContext());
+  if (owners.length === 0) return [];
+  /** @type {Map<string, string | null>} */
+  const versions = new Map();
+  for (const personId of owners) {
+    const version = findInstructionsVersion(openContext(), personId);
+    try {
+      await pauseAfterRestore(openContext(), namespace);
+      const { isReadable } = await readInstructions(openContext(), instructionKeys, personId);
+      if (isReadable) versions.set(personId, version);
+      else postponeLinkStarts(openContext(), personId);
+    } catch (error) {
+      logProblem("Reading what a link's background Claude needs failed", error);
+      postponeLinkStarts(openContext(), personId);
+    }
+  }
+  const claiming = openContext();
+  return claiming.transact(() => claimLinkStarts(claiming, versions));
 }
 
 /**

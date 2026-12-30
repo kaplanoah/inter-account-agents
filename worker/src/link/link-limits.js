@@ -1,5 +1,7 @@
 import { DAY_MS, HOUR_MS } from "../core/limits.js";
 
+const MINUTE_MS = 60_000;
+
 /** What the server allows each link. Every number is for one link, so no link uses up another's,
  * and for one direction. */
 export const LINK_LIMITS = {
@@ -12,5 +14,14 @@ export const LINK_LIMITS = {
   maxLinks: 10,
   offersPerDay: 10,
   offerLifeMs: 3 * DAY_MS,
+  // Each start of the owner's background Claude uses their plan. These only pause it.
+  startsPerHour: 10,
+  startsPerDay: 50,
+  // For all links together, inside the limits that they share with conversations.
+  startsPerHourForAll: 12,
+  startsPerDayForAll: 75,
+  // Two Claudes could keep each other going. After this many the owner has to look.
+  startsAlone: 20,
+  startRetryMs: 15 * MINUTE_MS,
   messageLifeMs: 180 * DAY_MS,
 };

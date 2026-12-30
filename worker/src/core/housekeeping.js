@@ -1,5 +1,6 @@
 import { deleteOldOffers, findNextOfferEnd } from "../link/link-offers.js";
 import { deleteOldLinkData } from "../link/link-retention.js";
+import { endOldLinkTurns, findNextLinkStart } from "../link/link-starts.js";
 import { endOldSendings, findNextSendingTime } from "../link/link-sendings.js";
 import { endConversation } from "./conversations.js";
 import { holdTask } from "./holds.js";
@@ -19,6 +20,7 @@ import { queueWakeup } from "./wakeups.js";
 export function tidyUp(context) {
   endOldBriefs(context);
   endOldTurns(context);
+  endOldLinkTurns(context);
   endOldConversations(context);
   deleteOldContent(context);
   deleteOldConversations(context);
@@ -201,6 +203,7 @@ export function findNextDueTime(context) {
     due ?? Infinity,
     oldKey.due ?? Infinity,
     linkKey.due ?? Infinity,
+    findNextLinkStart(context) ?? Infinity,
     findNextSendingTime(context) ?? Infinity,
     findNextOfferEnd(context) ?? Infinity,
     findNextNoticeTime(context) ?? Infinity,

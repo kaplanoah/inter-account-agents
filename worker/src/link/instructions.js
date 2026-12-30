@@ -5,6 +5,7 @@ import { recordInLog } from "../core/log.js";
 import { checkPlainText } from "../core/plain-text.js";
 import { LINK_LIMITS } from "./link-limits.js";
 import { markChange } from "./link-restores.js";
+import { endLinkTurnsOf } from "./link-turns.js";
 
 /**
  * A person's own Instructions: how their Claudes should talk with others for them. Only they see them,
@@ -84,6 +85,8 @@ export async function saveInstructions(openContext, keys, actor, words) {
     );
     saving.sql.exec("DELETE FROM instruction_unused_keys WHERE key_id = ?", keyId);
     recordInLog(saving, actor, "change_instructions");
+    // A chat that got the old version must not go on with it.
+    endLinkTurnsOf(saving, personId);
     markChange(saving);
   });
 }
@@ -98,6 +101,7 @@ export function clearInstructions(context, actor) {
   context.transact(() => {
     context.sql.exec("DELETE FROM instructions WHERE person_id = ?", actor.personId);
     recordInLog(context, actor, "remove_instructions");
+    endLinkTurnsOf(context, actor.personId);
     markChange(context);
   });
 }

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { checkPlainText } from "../core/plain-text.js";
 import { RuleError } from "../core/rule-error.js";
 import { writeCanonicalJson } from "./canonical-json.js";
+import { noteOwnerWrote } from "./link-answering.js";
 import { encryptLinkMessage } from "./link-content.js";
 import { LINK_LIMITS } from "./link-limits.js";
 import { findLimitWait, recordOnLink } from "./link-log.js";
@@ -198,4 +199,5 @@ function save(context, open, { messageId, body, sentAt, via }) {
     sentAt + MESSAGE_LIFE_MS,
   );
   recordOnLink(context, open.id, via, SENT);
+  if (via === "page") noteOwnerWrote(context, open.id);
 }

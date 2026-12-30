@@ -133,6 +133,29 @@ const TABLES = [
     mark TEXT NOT NULL UNIQUE,
     made_at INTEGER NOT NULL
   )`,
+  // Links whose messages start their owner's background Claude. `read_to` is the last message that it
+  // got, and `starts_alone` counts its starts since the owner last did something there.
+  `CREATE TABLE IF NOT EXISTS link_answering (
+    link_id TEXT PRIMARY KEY REFERENCES links (id) ON DELETE CASCADE,
+    started_at INTEGER NOT NULL,
+    read_to INTEGER NOT NULL,
+    starts_alone INTEGER NOT NULL,
+    attempts INTEGER NOT NULL,
+    retry_at INTEGER NOT NULL
+  )`,
+  // The one turn on each link. It's tied to what was confirmed and to the Instructions at its start.
+  `CREATE TABLE IF NOT EXISTS link_turns (
+    link_id TEXT PRIMARY KEY REFERENCES link_answering (link_id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL UNIQUE,
+    confirmation INTEGER NOT NULL,
+    instructions_key_id TEXT,
+    read_from INTEGER NOT NULL,
+    is_opened INTEGER NOT NULL,
+    has_answered INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  )`,
   // Each person's own Instructions: see instructions.js. Every version has a key of its own.
   `CREATE TABLE IF NOT EXISTS instructions (
     person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,

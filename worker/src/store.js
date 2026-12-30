@@ -20,7 +20,13 @@ import { makeGitHubSignInId } from "./github-sign-in.js";
 import { deleteUnusedKeys, loadKeys, prepareConversation } from "./key-upkeep.js";
 import { deleteOldInstructionKeys } from "./link/instructions.js";
 import { runHostStep, runOtherOwnerStep } from "./link/link-steps.js";
-import { finishLinkChanges, receiveLinkMessage, sendDueLinkMessages } from "./link/link-upkeep.js";
+import { postponeLinkStarts, recordLinkStartResult } from "./link/link-starts.js";
+import {
+  claimDueLinkStarts,
+  finishLinkChanges,
+  receiveLinkMessage,
+  sendDueLinkMessages,
+} from "./link/link-upkeep.js";
 import { openOwnKey } from "./link/own-system.js";
 import { postponeSendings } from "./link/link-sendings.js";
 import { needsKeys, runOperation } from "./operations.js";
@@ -122,6 +128,24 @@ export class ServerStore extends DurableObject {
     } catch (error) {
       logProblem("Finishing a link's changes failed", error);
       this.#retryLinksAt = Date.now() + LIMITS.keyRetryMs;
+    }
+  }
+
+  async #startForLinks() {
+    try {
+      const outside = { namespace: this.env.OAUTH_KV, instructionKeys: this.#instructionKeys };
+      const starts = await claimDueLinkStarts(this.#openLinks, outside);
+      await Promise.all(
+        starts.map(async (start) => {
+          const result = await sendWakeup(start, this.env.SERVER_SECRET, fetch);
+          this.ctx.storage.transactionSync(() =>
+            recordLinkStartResult(this.#open(), start, result),
+          );
+        }),
+      );
+    } catch (error) {
+      logProblem("Starting a Claude for a link failed", error);
+      postponeLinkStarts(this.#open());
     }
   }
 
@@ -297,6 +321,7 @@ export class ServerStore extends DurableObject {
       ...wakeups.map((wakeup) => this.#deliverWakeup(wakeup)),
       ...notices.map((notice) => this.#deliverNotice(notice)),
       this.#sendLinkMessages(),
+      this.#startForLinks(),
     ]);
     await this.#scheduleAlarm();
   }

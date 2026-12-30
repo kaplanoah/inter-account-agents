@@ -1,3 +1,4 @@
+import { endLinkTurnsOf } from "../link/link-turns.js";
 import { countWakeup, endHold, findHold, forgetHold, holdTask } from "./holds.js";
 import { LIMITS } from "./limits.js";
 import { recordInLog } from "./log.js";
@@ -245,6 +246,7 @@ export function holdUnguardedTask(context, personId, conversationId) {
     conversationId,
   );
   endSleep(context, personId);
+  endLinkTurnsOf(context, personId);
   saveGuardFailure(context, personId);
   holdTask(context, personId, "broken");
   restartTurn(context, personId, conversationId);
@@ -328,6 +330,7 @@ export function forgetWakeSettings(context, actor) {
     actor.personId,
   );
   endSleep(context, actor.personId);
+  endLinkTurnsOf(context, actor.personId);
   forgetTaskStatus(context, actor.personId);
   forgetHold(context, actor.personId);
   recordInLog(context, actor, "forget_wake_settings");

@@ -408,6 +408,7 @@ test("only the host can look at or change linked systems, and only on the websit
     "readInstructions",
     "saveInstructions",
     "clearInstructions",
+    "letSystemBeAnswered",
   ]) {
     const input = { linkId, reason: "owner", text: "Hello", kind: "say", pagesBack: 0 };
     await assert.rejects(ask({ personId: eve, via: "page" }, name, input), refusal("host_only"));
@@ -420,6 +421,7 @@ test("only the host can look at or change linked systems, and only on the websit
     "endSystem",
     "deleteSystem",
     "cancelSystemOffer",
+    "stopAnsweringSystem",
   ])) {
     assert.equal(refuse(eve, "page", name, { linkId }), "host_only");
     assert.equal(refuse(ada, "chat", name, { linkId }), "not_allowed");

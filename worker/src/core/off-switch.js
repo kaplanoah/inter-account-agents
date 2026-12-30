@@ -1,3 +1,4 @@
+import { endLinkTurnsOf } from "../link/link-turns.js";
 import { recordInLog } from "./log.js";
 import { requireHost } from "./people.js";
 import { endSleep } from "./questions.js";
@@ -15,6 +16,7 @@ import { restartTurn } from "./wakeups.js";
  */
 function cutTurnsShort(context, personId) {
   endSleep(context, personId);
+  endLinkTurnsOf(context, personId);
   const turns = context.sql
     .exec(
       "DELETE FROM turns WHERE ?1 IS NULL OR person_id = ?1 RETURNING person_id, conversation_id",

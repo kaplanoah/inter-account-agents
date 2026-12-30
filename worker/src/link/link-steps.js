@@ -5,7 +5,13 @@ import { isServerPaused, requireActivePerson, requireHost } from "../core/people
 import { RuleError } from "../core/rule-error.js";
 import { logProblem } from "../problem-log.js";
 import { clearInstructions, readInstructions, saveInstructions } from "./instructions.js";
-import { listSystems, readSystem, requireOwnLink, resumeSystem } from "./link-control.js";
+import {
+  letSystemBeAnswered,
+  listSystems,
+  readSystem,
+  requireOwnLink,
+  resumeSystem,
+} from "./link-control.js";
 import {
   acceptOffer,
   confirmOffer,
@@ -236,6 +242,12 @@ const HOST_STEPS = {
     /** @type {Actor} */ actor,
     /** @type {Parameters<typeof acceptOffer>[2]} */ input,
   ) => widen(openContext, outside, (context) => acceptOffer(context, actor, input)),
+  letSystemBeAnswered: (
+    /** @type {OpenContext} */ openContext,
+    /** @type {Outside} */ outside,
+    /** @type {Actor} */ actor,
+    /** @type {{ linkId: string }} */ input,
+  ) => widen(openContext, outside, (context) => letSystemBeAnswered(context, actor, input)),
   resumeSystem: (
     /** @type {OpenContext} */ openContext,
     /** @type {Outside} */ outside,

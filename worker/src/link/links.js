@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { isServerPaused } from "../core/people.js";
 import { isLinkAddress } from "./link-addresses.js";
 import { recordOnLink } from "./link-log.js";
+import { endLinkTurn } from "./link-turns.js";
 import { readPublicKey } from "./signed-json.js";
 
 /**
@@ -123,6 +124,7 @@ export function findOpenLink(context, linkId) {
  * @param {PauseReason} reason
  */
 export function pauseLink(context, linkId, reason) {
+  endLinkTurn(context, linkId);
   context.sql.exec(
     "INSERT OR IGNORE INTO link_pauses (link_id, reason, started_at) VALUES (?, ?, ?)",
     linkId,
@@ -185,7 +187,9 @@ export function deleteLink(context, linkId) {
  * @param {Context} context
  * @param {string} linkId
  */
-function endConfirmation({ sql, now }, linkId) {
+function endConfirmation(context, linkId) {
+  const { sql, now } = context;
+  endLinkTurn(context, linkId);
   sql.exec(
     "UPDATE link_confirmations SET ended_at = ? WHERE link_id = ? AND ended_at IS NULL",
     now,

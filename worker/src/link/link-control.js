@@ -3,7 +3,8 @@ import { RuleError } from "../core/rule-error.js";
 import { endOffers, findShownOffer } from "./link-offers.js";
 import { recordOnLink } from "./link-log.js";
 import { markLinkChange } from "./link-restores.js";
-import { deleteLink, endLink, pauseLink, resumeLink } from "./links.js";
+import { letClaudeAnswer, stopAnswering } from "./link-answering.js";
+import { deleteLink, endLink, findOpenLink, pauseLink, resumeLink } from "./links.js";
 import { readPublicKey } from "./signed-json.js";
 
 /**
@@ -154,6 +155,35 @@ export function endSystem(context, actor, { linkId }) {
 export function deleteSystem(context, actor, { linkId }) {
   requireOwnLink(context, actor, linkId);
   deleteLink(context, linkId);
+  markLinkChange(context);
+}
+
+/**
+ * Lets the host's background Claude answer. It has to be marked before: see `widenLinks`.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ linkId: string }} input
+ */
+export function letSystemBeAnswered(context, actor, { linkId }) {
+  requireOwnLink(context, actor, linkId);
+  if (findOpenLink(context, linkId) === null) {
+    throw new RuleError(
+      "link_not_usable",
+      "That system isn't linked right now, so your Claude can't answer it.",
+      "Its page says what is missing.",
+    );
+  }
+  letClaudeAnswer(context, linkId);
+}
+
+/**
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ linkId: string }} input
+ */
+export function stopAnsweringSystem(context, actor, { linkId }) {
+  requireOwnLink(context, actor, linkId);
+  stopAnswering(context, linkId);
   markLinkChange(context);
 }
 

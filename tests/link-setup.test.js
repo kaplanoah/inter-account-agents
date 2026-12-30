@@ -44,7 +44,7 @@ function createHostServer() {
   const namespace = createFakeKeyNamespace();
   const keys = new ConversationKeys(namespace, "x".repeat(32), "link-key");
   const open = () => ({ ...context, findKey: keys.find });
-  const outside = { namespace, keys };
+  const outside = { namespace, keys, openOwnKey: () => openOwnKey("x".repeat(32)) };
   const host = { personId: server.ada, via: "page" };
   /** @param {any} actor @param {any} name @param {any} [input] @returns {Promise<any>} */
   const ask = async (actor, name, input) =>
@@ -391,8 +391,15 @@ test("only the host can look at or change linked systems, and only on the websit
   const { ask, ada, invite, offer, refuse } = createHostServer();
   const { linkId } = (await offer()).offer;
   const eve = invite("Eve", "github:3");
-  for (const name of ["listSystems", "readSystem", "resumeSystem", "acceptOffer"]) {
-    const input = { linkId, reason: "owner" };
+  for (const name of [
+    "listSystems",
+    "readSystem",
+    "resumeSystem",
+    "acceptOffer",
+    "readSystemThread",
+    "writeToSystem",
+  ]) {
+    const input = { linkId, reason: "owner", text: "Hello", kind: "say", pagesBack: 0 };
     await assert.rejects(ask({ personId: eve, via: "page" }, name, input), refusal("host_only"));
     for (const via of ["chat", "background"]) {
       await assert.rejects(ask({ personId: ada, via }, name, input), refusal("not_allowed"));

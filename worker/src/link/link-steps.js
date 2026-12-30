@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { LIMITS } from "../core/limits.js";
 import { recordRefusal } from "../core/log.js";
-import { requireHost } from "../core/people.js";
+import { requireActivePerson, requireHost } from "../core/people.js";
 import { RuleError } from "../core/rule-error.js";
 import { logProblem } from "../problem-log.js";
-import { listSystems, readSystem, resumeSystem } from "./link-control.js";
+import { listSystems, readSystem, requireOwnLink, resumeSystem } from "./link-control.js";
 import {
   acceptOffer,
   confirmOffer,
@@ -13,6 +13,9 @@ import {
   openOffer,
   rejectOffer,
 } from "./link-offers.js";
+import { readThread } from "./link-thread.js";
+import { findOpenLink } from "./links.js";
+import { writeLinkMessage } from "./write-link-message.js";
 import { pauseAfterRestore, restrictLinks, widenLinks } from "./link-restores.js";
 
 /**
@@ -22,7 +25,7 @@ import { pauseAfterRestore, restrictLinks, widenLinks } from "./link-restores.js
  * @typedef {import("../core/log.js").Actor} Actor
  * @typedef {import("./link-upkeep.js").LinkContext} LinkContext
  * @typedef {() => LinkContext} OpenContext Gives the time as it is then, since every wait takes some.
- * @typedef {{ namespace: import("./link-upkeep.js").KeyNamespace, keys: import("./link-upkeep.js").Keys }} Outside
+ * @typedef {{ namespace: import("./link-upkeep.js").KeyNamespace, keys: import("./link-upkeep.js").Keys, openOwnKey: () => Promise<import("./signed-json.js").SigningKey> }} Outside
  * @typedef {{ code: string, message: string, next: string }} Refusal
  */
 
@@ -103,10 +106,65 @@ const widen = (openContext, { namespace }, change) =>
   askOutside(() => widenLinks(openContext(), namespace, () => change(openContext())));
 
 /**
+ * @param {OpenContext} openContext
+ * @param {Outside} outside
+ * @param {Actor} actor
+ * @param {{ linkId: string, pagesBack: number }} input
+ */
+async function readSystemThread(openContext, { namespace, keys }, actor, { linkId, pagesBack }) {
+  requireOwnLink(openContext(), actor, linkId);
+  await askOutside(async () => {
+    await pauseAfterRestore(openContext(), namespace);
+    await keys.load([linkId], openContext().now);
+  });
+  const context = openContext();
+  const { name } = requireOwnLink(context, actor, linkId);
+  const open = findOpenLink(context, linkId);
+  return {
+    id: linkId,
+    name: /** @type {string} */ (name),
+    canWrite: open !== null && !open.isPaused,
+    ...readThread(context, linkId, pagesBack),
+  };
+}
+
+/**
+ * Sends what the host typed on the website. Only these words go out as a person's.
+ * @param {OpenContext} openContext
+ * @param {Outside} outside
+ * @param {Actor} actor
+ * @param {{ linkId: string, text: string, kind: string }} input
+ */
+async function writeToSystem(openContext, outside, actor, { linkId, text, kind }) {
+  const starting = openContext();
+  requireOwnLink(starting, actor, linkId);
+  const { name, signInId } = requireActivePerson(starting, actor.personId);
+  await askOutside(async () => {
+    await pauseAfterRestore(starting, outside.namespace);
+    await outside.keys.load([linkId], openContext().now);
+  });
+  const signingKey = await outside.openOwnKey();
+  const written = await writeLinkMessage(
+    openContext,
+    { keys: outside.keys, signingKey },
+    {
+      linkId,
+      text,
+      kind: kind === "ask" ? "ask" : "say",
+      author: { type: "person", github_id: Number(signInId.replace(/^github:/, "")), name },
+      via: "page",
+    },
+  );
+  if (!written.isAllowed) throw new RuleError(written.code, written.message, written.next);
+}
+
+/**
  * What the host can ask for, and only on the website.
  */
 const HOST_STEPS = {
   offerLink,
+  readSystemThread,
+  writeToSystem,
   listSystems: async (
     /** @type {OpenContext} */ openContext,
     /** @type {Outside} */ { namespace },

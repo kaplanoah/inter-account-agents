@@ -11,6 +11,7 @@ import { askToJoin, readJoinLink, readJoinStatus } from "../worker/src/core/join
 import { endWebSession, findWebSession, startWebSession } from "../worker/src/core/web-sessions.js";
 import { ConversationKeys } from "../worker/src/conversation-keys.js";
 import { runHostStep, runOtherOwnerStep } from "../worker/src/link/link-steps.js";
+import { openOwnKey } from "../worker/src/link/own-system.js";
 import { receiveLinkMessage } from "../worker/src/link/link-upkeep.js";
 import { runOperation } from "../worker/src/operations.js";
 import { createFakeKeyNamespace } from "./fake-key-namespace.js";
@@ -42,7 +43,8 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
   const namespace = createFakeKeyNamespace();
   const linkKeys = new ConversationKeys(namespace, "x".repeat(32), "link-key");
   const openLinks = () => ({ ...context, findKey: linkKeys.find });
-  const outside = { namespace, keys: linkKeys };
+  const openKey = () => openOwnKey("x".repeat(32));
+  const outside = { namespace, keys: linkKeys, openOwnKey: openKey };
   /** @type {import("../worker/src/env.js").Store} */
   const store = {
     runOperation: async (actor, name, input) =>

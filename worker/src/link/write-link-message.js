@@ -15,8 +15,9 @@ import { findOpenLink } from "./links.js";
  * @typedef {import("../core/log.js").Context} Context
  * @typedef {import("./link-upkeep.js").LinkContext} LinkContext
  * @typedef {import("./link-messages.js").Details["from"]} From
- * @typedef {{ linkId: string, text: string, kind: "say" | "ask", author: From["author"], askedBy?: From["on_behalf_of"], inReplyTo?: string }} Draft
- *   `author` is a person only when that person typed the words on the website.
+ * @typedef {{ linkId: string, text: string, kind: "say" | "ask", author: From["author"], askedBy?: From["on_behalf_of"], inReplyTo?: string, via: import("./link-log.js").LinkVia }} Draft
+ *   `author` is a person only when that person typed the words on the website, and `via` is how
+ *   the server was really asked.
  */
 
 const SENT = "send_message";
@@ -45,7 +46,7 @@ export async function writeLinkMessage(openContext, { keys, signingKey }, draft)
  * @param {Draft} draft
  */
 async function write(openContext, keys, signingKey, draft) {
-  const { linkId, kind, author, askedBy, inReplyTo } = draft;
+  const { linkId, kind, author, askedBy, inReplyTo, via } = draft;
   const text = checkPlainText(draft.text, { name: "message", maxLength: LINK_LIMITS.textLength });
   await keys.load([linkId], openContext().now);
   const starting = openContext();
@@ -84,7 +85,12 @@ async function write(openContext, keys, signingKey, draft) {
     // other messages may have used up the limit.
     const current = requireSendingLink(storing, linkId, inReplyTo);
     if (current.confirmation !== open.confirmation) throw refuseUnusableLink();
-    save(storing, current, { messageId, body: writeCanonicalJson(message), sentAt: starting.now });
+    save(storing, current, {
+      messageId,
+      body: writeCanonicalJson(message),
+      sentAt: starting.now,
+      via,
+    });
   });
   markNewMessage(storing);
   return messageId;
@@ -94,7 +100,7 @@ const refuseUnusableLink = () =>
   new RuleError(
     "link_not_usable",
     "That connection can't be used right now. Nothing was sent.",
-    "Ask your account owner to look at it on the website.",
+    "The linked system's page on the website says why.",
   );
 
 /**
@@ -109,7 +115,7 @@ function requireSendingLink(context, linkId, inReplyTo) {
     throw new RuleError(
       "link_paused",
       "That connection is paused. Nothing was sent.",
-      "Your account owner can end the pause on the website.",
+      "The pause can be ended on the website.",
     );
   }
   const waitMs = findLimitWait(context, linkId, SENT);
@@ -165,9 +171,9 @@ function takeSequence({ sql }, linkId) {
 /**
  * @param {Context} context
  * @param {import("./links.js").OpenLink} open
- * @param {{ messageId: string, body: string, sentAt: number }} signed
+ * @param {{ messageId: string, body: string, sentAt: number, via: import("./link-log.js").LinkVia }} signed
  */
-function save(context, open, { messageId, body, sentAt }) {
+function save(context, open, { messageId, body, sentAt, via }) {
   const { sql, now } = context;
   const key = context.findKey(open.id);
   if (key === null) throw refuseUnusableLink();
@@ -191,5 +197,5 @@ function save(context, open, { messageId, body, sentAt }) {
     now,
     sentAt + MESSAGE_LIFE_MS,
   );
-  recordOnLink(context, open.id, "server", SENT);
+  recordOnLink(context, open.id, via, SENT);
 }

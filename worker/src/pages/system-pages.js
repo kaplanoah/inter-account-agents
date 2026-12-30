@@ -240,6 +240,7 @@ export function writeSystemPage(system, { host, own, now, writeTime }) {
   return writePage(
     name,
     html`<p class="lead">${STATES[state]}</p>
+      ${confirmed !== null && html`<p><a class="button" href="/systems/${id}/messages">Read messages</a></p>`}
       ${writeOfferPart(system, writeTime, state)} ${!isEnded && writeConfirmedPart(system, own)}
       ${
         !isEnded &&

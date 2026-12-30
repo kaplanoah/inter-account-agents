@@ -29,7 +29,7 @@ const refuseUnknownSystem = () =>
  * @param {Actor} actor
  * @param {string} linkId
  */
-function requireOwnLink(context, actor, linkId) {
+export function requireOwnLink(context, actor, linkId) {
   requireHost(context, actor);
   const [row] = context.sql
     .exec("SELECT * FROM links WHERE id = ? AND owner_id = ?", linkId, actor.personId)

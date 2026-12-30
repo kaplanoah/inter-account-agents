@@ -100,6 +100,7 @@ async function createSendingServer() {
           text: "Is Thursday free?",
           kind: "ask",
           author: { type: "agent", id: "assistant" },
+          via: "server",
           ...changes,
         },
       ),

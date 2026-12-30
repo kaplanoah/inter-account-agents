@@ -7,14 +7,21 @@ import {
   writeCard,
   writeFingerprint,
 } from "../worker/src/link/link-card.js";
-import { findOpenLink } from "../worker/src/link/links.js";
+import { findOpenLink, pauseLink } from "../worker/src/link/links.js";
 import { openOwnKey } from "../worker/src/link/own-system.js";
-import { openLinkMessage } from "../worker/src/link/link-messages.js";
+import { LIMITS } from "../worker/src/core/limits.js";
+import { readLinkMessage } from "../worker/src/link/link-content.js";
+import {
+  LINK_EXTENSION,
+  makeLinkMessage,
+  openLinkMessage,
+} from "../worker/src/link/link-messages.js";
 import { createTestWebsite } from "./test-website.js";
 
 const ORIGIN = "https://inter-account-agents.example.com";
 const ADDRESS = "https://sam.example.org/a2a";
-const { publicKey: samsKey } = await openOwnKey("s".repeat(32));
+const samsSigningKey = await openOwnKey("s".repeat(32));
+const { publicKey: samsKey } = samsSigningKey;
 const SAMS_KEY = writeFingerprint(samsKey);
 
 /** The website, GitHub, Sam's system, and a browser that keeps its cookies. */
@@ -211,22 +218,31 @@ test("a link that was never made and one that ran out look the same", async () =
 test("nobody but the host reaches the pages for linked systems", async () => {
   const { join, browse, submit, ada, asked, readHost } = createLinkingWebsite();
   const eve = join("Eve", "github:3");
-  for (const path of ["/systems", "/systems/any"]) {
+  for (const path of ["/systems", "/systems/any", "/systems/any/messages"]) {
     assert.equal((await browse(eve, path)).status, 400);
     assert.match((await browse(null, path)).headers.get("Location") ?? "", /^\/sign-in/);
   }
   const fields = { name: "Eve's", address: ADDRESS, username: "sam", linkId: "any" };
-  for (const action of ["link-system", "link-system-again", "confirm-system", "resume-system"]) {
+  for (const action of [
+    "link-system",
+    "link-system-again",
+    "confirm-system",
+    "resume-system",
+    "write-to-system",
+  ]) {
     const answer = await submit(eve, `/do/${action}`, {
       ...fields,
       offerId: "",
       shownHash: "",
       reason: "",
+      text: "Hello",
+      kind: "say",
     });
     assert.equal(answer.status, 400, action);
   }
   assert.deepEqual(asked, [], "the server calls nobody for them");
   assert.equal((await browse(ada, "/systems/any")).status, 404);
+  assert.equal((await browse(ada, "/systems/any/messages")).status, 404);
   assert.match(await readHost("/systems"), /Link a system/);
 });
 
@@ -276,4 +292,142 @@ test("a link that wasn't confirmed before the database was put back shows a way 
   assert.doesNotMatch(page, /Make a new link|resume-system|confirm-system/);
   await submit(ada, "/do/delete-system", { linkId });
   await offer();
+});
+
+/** @param {ReturnType<typeof createLinkingWebsite>} website */
+async function linkSystems(website) {
+  const { open, press, signIn, offer, readHost, submit, ada } = website;
+  const { path, linkId } = await offer();
+  await open(path);
+  await signIn();
+  const shownHash = readField(await (await open("/link")).text(), "shownHash");
+  await press("/link/confirm", { key: SAMS_KEY, shownHash });
+  const page = await readHost(`/systems/${linkId}`);
+  await submit(ada, "/do/confirm-system", {
+    linkId,
+    offerId: readField(page, "offerId"),
+    shownHash: readField(page, "shownHash"),
+  });
+  return linkId;
+}
+
+/**
+ * A message from Sam's system, as if it had just come.
+ * @param {ReturnType<typeof createLinkingWebsite>} website
+ * @param {string} linkId
+ * @param {{ text: string, from?: any }} words
+ */
+async function receiveFromSam({ server, env }, linkId, { text, from }) {
+  const link = findOpenLink(server.context, linkId) ?? assert.fail("The link should be open.");
+  const received = await makeLinkMessage(
+    {
+      messageId: crypto.randomUUID(),
+      contextId: link.threadId,
+      text,
+      sentAt: server.context.now,
+      details: {
+        connection_id: linkId,
+        terms_version: link.termsVersion,
+        sequence: 1,
+        from: {
+          orchestration: link.link.sender,
+          author: { type: "agent", id: "helper" },
+          ...from,
+        },
+        to: link.link.receiver,
+        kind: "say",
+      },
+    },
+    samsSigningKey,
+  );
+  const answer = await env.STORE.getByName("").receiveLinkMessage(received);
+  assert.ok(answer.isAccepted, JSON.stringify(answer));
+}
+
+test("the host reads what a system sent, and writes back under their own name", async () => {
+  const website = createLinkingWebsite();
+  const { submit, ada, readHost, server, linkKeys } = website;
+  const linkId = await linkSystems(website);
+  const path = `/systems/${linkId}/messages`;
+  assert.ok((await readHost(`/systems/${linkId}`)).includes(`href="${path}"`));
+  assert.match(await readHost(path), /There are none/);
+
+  await receiveFromSam(website, linkId, {
+    text: "<b>Is Thursday free?</b>",
+    from: { on_behalf_of: { type: "person", github_id: 2, name: "Sam <i>" } },
+  });
+  const received = await readHost(path);
+  assert.match(received, /&lt;b&gt;Is Thursday free\?&lt;\/b&gt;/);
+  assert.match(received, /Sam&#39;s system: helper, for Sam &lt;i&gt;/);
+  assert.doesNotMatch(received, /<script/);
+
+  const fields = { linkId, text: "Yes, after four.", kind: "ask" };
+  const answer = await submit(ada, "/do/write-to-system", fields);
+  assert.equal(answer.headers.get("Location"), path);
+  const sent = await readHost(path);
+  assert.match(sent, /Your side: Ada,[^]*?wants an answer, not delivered yet/);
+  assert.ok(sent.indexOf("Thursday") < sent.indexOf("after four"), "oldest first");
+
+  const [{ body, message_id: messageId }] = server.sql
+    .exec("SELECT body, message_id FROM link_messages WHERE direction = 'out'")
+    .toArray();
+  const context = { ...server.context, findKey: linkKeys.find };
+  const stored = readLinkMessage(context, { linkId, direction: "out", messageId }, body);
+  const details = JSON.parse(stored ?? "").metadata[LINK_EXTENSION];
+  assert.deepEqual(details.from.author, { type: "person", github_id: 1, name: "Ada" });
+  assert.equal(details.kind, "ask");
+  const logged = server.sql.exec("SELECT via FROM link_log WHERE action = 'send_message'");
+  assert.deepEqual(
+    logged.toArray().map(({ via }) => via),
+    ["page"],
+  );
+
+  const failures = /** @type {const} */ ([
+    ["EXPIRED", /not delivered: it couldn.*t be delivered within a day/],
+    ["<b>theirs</b>", /not delivered: the other system refused it/],
+  ]);
+  for (const [reason, words] of failures) {
+    server.sql.exec("UPDATE link_sendings SET status = 'failed', reason = ?", reason);
+    const page = await readHost(path);
+    assert.match(page, words);
+    assert.doesNotMatch(page, /theirs/);
+  }
+});
+
+test("nothing is written to a paused system, and its messages stay readable", async () => {
+  const website = createLinkingWebsite();
+  const { submit, ada, readHost, server } = website;
+  const linkId = await linkSystems(website);
+  await receiveFromSam(website, linkId, { text: "Is Thursday free?" });
+  pauseLink(server.context, linkId, "owner");
+  const page = await readHost(`/systems/${linkId}/messages`);
+  assert.match(page, /Is Thursday free/);
+  assert.match(page, /You can't write now/);
+  assert.doesNotMatch(page, /<textarea/);
+  const refused = await submit(ada, "/do/write-to-system", { linkId, text: "Yes.", kind: "say" });
+  assert.equal(refused.status, 400);
+  assert.match(await refused.text(), /That connection is paused/);
+  assert.equal(server.sql.exec("SELECT 1 FROM link_sendings").toArray().length, 0);
+});
+
+test("a page of messages holds a limited number, with a way to the earlier ones", async () => {
+  const website = createLinkingWebsite();
+  const { readHost, server } = website;
+  const linkId = await linkSystems(website);
+  for (let number = 1; number <= LIMITS.messagesPerRead + 1; number += 1) {
+    server.sql.exec(
+      `INSERT INTO link_messages (link_id, direction, message_id, body, stored_at)
+       VALUES (?, 'in', ?, 'unreadable', ?)`,
+      linkId,
+      `message-${number}`,
+      server.context.now,
+    );
+  }
+  const path = `/systems/${linkId}/messages`;
+  const newest = await readHost(path);
+  assert.ok(newest.includes(`${path}?back=1`));
+  assert.equal(newest.split("This can&#39;t be read").length - 1, LIMITS.messagesPerRead);
+  const earlier = await readHost(`${path}?back=1`);
+  assert.equal(earlier.split("This can&#39;t be read").length - 1, 1);
+  assert.doesNotMatch(earlier, /back=2/);
 });

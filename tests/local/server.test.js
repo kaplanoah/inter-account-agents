@@ -883,6 +883,21 @@ test("a system's messages arrive once both owners have linked it, and not before
   const { result, error } = await sendFromSystem(linkId, contextId);
   assert.equal(result?.message.parts[0].text, "Received.", JSON.stringify(error));
 
+  await ada.submit("/do/write-to-system", { linkId, text: "Ada is.", kind: "say" });
+  const readThread = async () =>
+    (await (await ada.visit(`/systems/${linkId}/messages`)).text()).replace(/\s+/g, " ");
+  let thread = await readThread();
+  for (let tries = 0; tries < 50 && thread.includes("not delivered yet"); tries += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    thread = await readThread();
+  }
+  assert.match(thread, /planner, [^<]*, wants an answer .*Is anyone there\?/);
+  assert.match(thread, /Your side: Ada, [^<]*, delivered .*Ada is\./);
+  assert.deepEqual(
+    worker.sentToSystem.map(({ parts }) => parts[0].text),
+    ["Ada is."],
+  );
+
   await ada.submit("/do/pause-system", { linkId });
   assert.equal((await sendFromSystem(linkId, contextId)).error.data[0].reason, "PAUSED");
   await ada.submit("/do/resume-system", { linkId, reason: "owner" });
@@ -906,7 +921,7 @@ test("the server's card is there beside what Claude reads to sign in", async () 
   assert.deepEqual([card.name, card.supportedInterfaces[0].url], ["ada", `${ORIGIN}/a2a`]);
 });
 
-test("the Worker calls nothing but GitHub and Claude", () => {
+test("the Worker calls nothing but GitHub, Claude, and the linked system", () => {
   assert.deepEqual(worker.unexpected, []);
 });
 
@@ -916,7 +931,7 @@ test("a copy of the whole database holds no words from any conversation", () => 
   assert.match(database, /Sam/, "names are stored readable, so this is the real database");
   for (const words of [
     ...["Dinner this week", "Is Thursday free", "Movie night", "Pick a film", "No horror"],
-    ...["A comedy", "Friday is good", "Ask Claude to add it", "Is anyone there"],
+    ...["A comedy", "Friday is good", "Ask Claude to add it", "Is anyone there", "Ada is."],
   ]) {
     assert.ok(!database.includes(words), words);
   }

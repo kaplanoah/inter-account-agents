@@ -11,6 +11,7 @@ import { LINK_PATH, readOwnSystem } from "./link/own-system.js";
 import { linkToFile } from "./repository.js";
 import { writeAgentPage } from "./pages/agent-page.js";
 import { makeTimeWriter } from "./pages/html.js";
+import { writeThreadPage } from "./pages/thread-page.js";
 import { writeSystemPage, writeSystemsPage } from "./pages/system-pages.js";
 import {
   writeActionPage,
@@ -136,6 +137,8 @@ const WAYS_ON = {
       "not_confirmed_yet",
       "own_key_changed",
       "link_unreadable",
+      "link_not_usable",
+      "link_paused",
     ].map((code) => [code, { label: "Back to linked systems", href: "/systems" }]),
   ),
 };
@@ -346,6 +349,11 @@ async function writeMemberPage(request, env, { person, now }) {
   const site = describeSite(request, env);
   const writeTime = makeTimeWriter(readTimeZone(request));
   const [, section, id, ...rest] = pathname.split("/");
+  if (section === "systems" && rest.length === 1 && rest[0] === "messages") {
+    const pagesBack = readPagesBack(searchParams.get("back"));
+    const thread = await askAboutSystems(env, actor, "readSystemThread", { linkId: id, pagesBack });
+    return writeThreadPage(thread, { host: person, pagesBack, writeTime });
+  }
   if (rest.length > 0) return null;
   if (id !== undefined) {
     if (section === "briefs") {

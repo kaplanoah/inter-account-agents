@@ -20,6 +20,7 @@ import { makeGitHubSignInId } from "./github-sign-in.js";
 import { deleteUnusedKeys, loadKeys, prepareConversation } from "./key-upkeep.js";
 import { runHostStep, runOtherOwnerStep } from "./link/link-steps.js";
 import { finishLinkChanges, receiveLinkMessage, sendDueLinkMessages } from "./link/link-upkeep.js";
+import { openOwnKey } from "./link/own-system.js";
 import { postponeSendings } from "./link/link-sendings.js";
 import { needsKeys, runOperation } from "./operations.js";
 import { hideDetails, logProblem } from "./problem-log.js";
@@ -176,7 +177,11 @@ export class ServerStore extends DurableObject {
    */
   runLinkStep(actor, name, input) {
     return hideDetails(`Running ${name} failed`, async () => {
-      const outside = { namespace: this.env.OAUTH_KV, keys: this.#linkKeys };
+      const outside = {
+        namespace: this.env.OAUTH_KV,
+        keys: this.#linkKeys,
+        openOwnKey: () => openOwnKey(this.env.SERVER_SECRET),
+      };
       const run = () => runHostStep(this.#openLinks, outside, actor, name, input);
       // In line with the other changes, because two marks saved at once could end in the wrong order.
       const answer = this.#finishing.then(run);

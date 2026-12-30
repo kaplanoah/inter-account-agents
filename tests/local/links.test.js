@@ -127,6 +127,7 @@ test("a linked system's messages go through the real store", async (context) => 
     text: "Thursday works.",
     kind: "say",
     author: { type: "agent", id: "assistant" },
+    via: "server",
     inReplyTo: message.messageId,
   });
   assert.equal(written.isAllowed, true, JSON.stringify(written));

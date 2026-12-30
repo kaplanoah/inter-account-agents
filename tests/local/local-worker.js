@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,6 +6,7 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import { TasksClientExtension } from "@modelcontextprotocol/client/ext/tasks";
 import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
 import { buildWorker } from "../../scripts/build-worker.js";
+import { writeReceipt } from "../../worker/src/link/a2a-requests.js";
 import { CARD_PATH, writeCard } from "../../worker/src/link/link-card.js";
 import { openOwnKey } from "../../worker/src/link/own-system.js";
 
@@ -33,6 +34,8 @@ const GITHUB_USERS = new Map([
 export async function startLocalWorker() {
   /** @type {{ key: string | null, text: string, path: string }[]} */
   const fired = [];
+  /** Messages that arrived at Sam's system. @type {any[]} */
+  const sentToSystem = [];
   /** @type {string[]} */
   const unexpected = [];
   /** Everything the Worker logged. @type {string[]} */
@@ -68,6 +71,12 @@ export async function startLocalWorker() {
     }
     if (url.href === `https://agents.example.org${CARD_PATH}`) {
       return Response.json(writeCard(await readLinkedSystem()));
+    }
+    if (url.href === (await readLinkedSystem()).address) {
+      const { id, params } = /** @type {any} */ (await request.json());
+      sentToSystem.push(params.message);
+      const { contextId } = params.message;
+      return Response.json(writeReceipt(id, { receiptId: randomUUID(), contextId }));
     }
     if (url.hostname === "evil.example") return new Response("Not here", { status: 404 });
     if (url.href === "https://github.com/login/oauth/access_token") {
@@ -125,6 +134,7 @@ export async function startLocalWorker() {
   return {
     send,
     fired,
+    sentToSystem,
     unexpected,
     logged,
     /** The conversations that have a key in KV. */

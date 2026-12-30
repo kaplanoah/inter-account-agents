@@ -1,0 +1,98 @@
+/**
+ * What the database holds about links to other systems. They have tables of their own, because the
+ * others are for people: a linked system can't sign in, and an earlier version of the server, put back
+ * after a bad deploy, must not start anyone's Claude for one.
+ *
+ * Kinds and reasons are checked in the code and not here, since a table that's live is never altered.
+ * @typedef {import("../core/schema.js").Sql} Sql
+ */
+const TABLES = [
+  // A link that ended keeps its messages until its owner deletes it.
+  `CREATE TABLE IF NOT EXISTS links (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+    name TEXT NOT NULL COLLATE NOCASE,
+    thread_id TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL,
+    ended_at INTEGER
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS one_link_by_name ON links (name) WHERE ended_at IS NULL`,
+  // What both owners confirmed. A new key or address is a new row, so a stolen key can be replaced
+  // without losing the link's messages.
+  `CREATE TABLE IF NOT EXISTS link_confirmations (
+    number INTEGER PRIMARY KEY AUTOINCREMENT,
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    terms_version INTEGER NOT NULL,
+    address TEXT NOT NULL,
+    sender TEXT NOT NULL,
+    receiver TEXT NOT NULL,
+    public_key TEXT NOT NULL,
+    other_sign_in_id TEXT NOT NULL,
+    confirmed_at INTEGER NOT NULL,
+    ended_at INTEGER
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS one_confirmation
+    ON link_confirmations (link_id) WHERE ended_at IS NULL`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS one_link_by_key
+    ON link_confirmations (public_key) WHERE ended_at IS NULL`,
+  // One row for each reason, so ending one pause leaves the others.
+  `CREATE TABLE IF NOT EXISTS link_pauses (
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    reason TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    PRIMARY KEY (link_id, reason)
+  )`,
+  // `body` is the whole signed message, encrypted. Its own times and numbers are the sender's word, so
+  // sorting and deleting go by `number` and `stored_at`.
+  `CREATE TABLE IF NOT EXISTS link_messages (
+    number INTEGER PRIMARY KEY AUTOINCREMENT,
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    direction TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    body TEXT NOT NULL,
+    stored_at INTEGER NOT NULL,
+    UNIQUE (link_id, direction, message_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS link_messages_by_link ON link_messages (link_id, number)`,
+  // Old rows are looked for often, and without an index every row would be read each time.
+  `CREATE INDEX IF NOT EXISTS link_messages_by_age ON link_messages (stored_at)`,
+  // Which messages have come, for as long as each could come again.
+  `CREATE TABLE IF NOT EXISTS link_message_ids (
+    link_id TEXT NOT NULL REFERENCES links (id) ON DELETE CASCADE,
+    message_id TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    receipt_id TEXT NOT NULL,
+    keep_until INTEGER NOT NULL,
+    PRIMARY KEY (link_id, message_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS link_message_ids_by_age ON link_message_ids (keep_until)`,
+  // What happened on each link, never any words. It outlives the link, and limits are counted from it.
+  `CREATE TABLE IF NOT EXISTS link_log (
+    number INTEGER PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    link_id TEXT NOT NULL,
+    via TEXT NOT NULL,
+    action TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS link_log_by_link ON link_log (link_id, action, at)`,
+  `CREATE INDEX IF NOT EXISTS link_log_by_age ON link_log (at)`,
+  // Keys to delete, which live outside this database.
+  `CREATE TABLE IF NOT EXISTS link_unused_keys (
+    link_id TEXT PRIMARY KEY,
+    delete_at INTEGER NOT NULL
+  )`,
+  `CREATE TRIGGER IF NOT EXISTS link_deleted AFTER DELETE ON links BEGIN
+    INSERT OR REPLACE INTO link_unused_keys (link_id, delete_at) VALUES (OLD.id, 0);
+  END`,
+  // Marks that show whether the database was put back to an earlier time: see link-restores.js.
+  `CREATE TABLE IF NOT EXISTS link_marks (
+    number INTEGER PRIMARY KEY AUTOINCREMENT,
+    mark TEXT NOT NULL UNIQUE,
+    made_at INTEGER NOT NULL
+  )`,
+];
+
+/** @param {Sql} sql */
+export function createLinkTables(sql) {
+  for (const table of TABLES) sql.exec(table);
+}

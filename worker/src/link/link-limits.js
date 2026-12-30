@@ -1,0 +1,11 @@
+import { DAY_MS, HOUR_MS } from "../core/limits.js";
+
+/** What the server allows each link. Every number is for one link, so no link uses up another's. */
+export const LINK_LIMITS = {
+  textLength: 8000,
+  messagesPerHour: 60,
+  messagesPerDay: 300,
+  // How soon the other side may try again when nobody knows when a pause ends.
+  pauseRetryMs: HOUR_MS,
+  messageLifeMs: 180 * DAY_MS,
+};

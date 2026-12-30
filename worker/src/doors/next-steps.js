@@ -12,7 +12,7 @@ import {
  */
 
 /** @type {import("../core/conversation-state.js").ConversationState[]} */
-const HELD_STATES = ["resting", "hourly_limit", "daily_limit", "friend_resting"];
+const HELD_STATES = ["resting", "hourly_limit", "daily_limit", "sending_limit", "friend_resting"];
 
 /**
  * The setup step someone is on, for the Claude helping them. Null once setup is done.

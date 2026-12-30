@@ -421,29 +421,40 @@ function writeHold(hold, writeTime) {
   if (hold === null) return null;
   return html`<section class="notice">
     <h2>Your background Claude has stopped for now</h2>
-    ${
-      hold.reason === "hourly_limit" || hold.reason === "daily_limit"
-        ? html`<p>
-            It has started
-            ${
-              hold.reason === "hourly_limit"
-                ? `${LIMITS.wakeupsPerPersonPerHour} times in an hour`
-                : `${LIMITS.wakeupsPerPersonPerDay} times in a day`
-            },
-            which is the most the server allows, to protect your Claude plan.
-          </p>`
-        : html`<p>
-              Most likely your Claude plan has run out of usage.
-              ${writeNewTabLink("https://claude.ai/settings/usage", "Check your usage")}. If you
-              have some left, test it now.
-            </p>
-            <div class="actions">${writeAction("test-task", {}, TEST_TASK_AGAIN, "quiet")}</div>`
-    }
+    ${writeHoldReason(hold.reason)}
     <p>
       <strong>Next:</strong> nothing, if you can wait. It goes on by itself at
-      ${writeTime(hold.until)}. Until then, you can write to the other person yourself.
+      ${writeTime(hold.until)}.
+      ${
+        hold.reason !== "sending_limit" && "Until then, you can write to the other person yourself."
+      }
     </p>
   </section>`;
+}
+
+/** @param {import("../core/holds.js").Hold["reason"]} reason */
+function writeHoldReason(reason) {
+  if (reason === "sending_limit") {
+    return html`<p>
+      Your side has sent about as many messages as the server allows for now: at most
+      ${LIMITS.messagesPerPersonPerHour} in an hour and ${LIMITS.messagesPerPersonPerDay} in a day.
+    </p>`;
+  }
+  if (reason === "hourly_limit" || reason === "daily_limit") {
+    const count =
+      reason === "hourly_limit"
+        ? `${LIMITS.wakeupsPerPersonPerHour} times in an hour`
+        : `${LIMITS.wakeupsPerPersonPerDay} times in a day`;
+    return html`<p>
+      It has started ${count}, which is the most the server allows, to protect your Claude plan.
+    </p>`;
+  }
+  return html`<p>
+      Most likely your Claude plan has run out of usage.
+      ${writeNewTabLink("https://claude.ai/settings/usage", "Check your usage")}. If you have some
+      left, test it now.
+    </p>
+    <div class="actions">${writeAction("test-task", {}, TEST_TASK_AGAIN, "quiet")}</div>`;
 }
 
 /** @type {Record<string, string>} */
@@ -556,6 +567,7 @@ const CONVERSATION_LINE_WORDS = {
   resting: "Your Claude has stopped for now",
   hourly_limit: "Your Claude has stopped for now",
   daily_limit: "Your Claude has stopped for now",
+  sending_limit: "Your Claude has stopped for now",
   friend_resting: "The other person's Claude has stopped for now",
 };
 

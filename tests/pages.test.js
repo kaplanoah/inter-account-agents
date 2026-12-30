@@ -518,6 +518,7 @@ test("a person can read every message, however many a conversation has", async (
   const conversationId = server.openConversation(ada.personId, sam.personId);
   for (let count = 1; count <= LIMITS.messagesPerRead + 1; count += 1) {
     server.run(ada.personId, "page", "sendMessage", { conversationId, text: `Message ${count}.` });
+    server.passTime(60_000);
   }
   const path = `/conversations/${conversationId}`;
   const readPage = async (query = "") => (await browse(sam, path + query)).text();

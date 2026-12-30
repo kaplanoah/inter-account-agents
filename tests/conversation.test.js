@@ -203,6 +203,7 @@ test("a brief has no limit and no end unless its owner asks for one", () => {
   const conversationId = server.openConversation(ada, sam);
   for (let count = 0; count < 2 * LIMITS.maxMessagesPerBrief; count += 1) {
     server.run(ada, "chat", "sendMessage", { conversationId, text: `Message ${count}` });
+    server.passTime(60_000);
   }
   server.passTime(1000 * DAY_MS);
   tidyUp(server.context);

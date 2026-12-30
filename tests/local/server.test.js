@@ -771,8 +771,12 @@ test("a Claude in a chat says where the messages it can't see are", async () => 
   const draft = { friend_id: friends[0].id, topic: "Many", ...brief };
   const id = await approveBrief(ada, await adaClaude.call("propose_brief", draft));
   await approveBrief(sam, await samClaude.call("propose_brief", { conversation_id: id, ...brief }));
+  // They take turns, so neither reaches the limit on how fast one side may send.
   const send = (/** @type {number} */ count) =>
-    adaClaude.call("send_message", { conversation_id: id, text: `Message ${count}` });
+    (count % 2 === 0 ? adaClaude : samClaude).call("send_message", {
+      conversation_id: id,
+      text: `Message ${count}`,
+    });
   for (let count = 1; count <= LIMITS.messagesPerRead; count += 1) await send(count);
   const whole = await samClaude.call("read_conversation", { conversation_id: id });
   assert.equal(whole.earlier_messages, undefined);

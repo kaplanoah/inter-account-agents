@@ -1,11 +1,13 @@
 import { DAY_MS, HOUR_MS, LIMITS } from "./limits.js";
 import { RuleError } from "./rule-error.js";
+import { findSendLimit } from "./send-limit.js";
 
 /**
  * Why someone's background Claude isn't started for a while, and until when. `hourly_limit` and
- * `daily_limit` are this server's own limits. `resting` is Claude's: most often their plan has run out of usage. `broken`
- * is a task that needs fixing, still tried now and then.
- * @typedef {{ reason: "hourly_limit" | "daily_limit" | "resting" | "broken", until: number }} Hold
+ * `daily_limit` are this server's own limits on starts, and `sending_limit` is its limit on messages.
+ * `resting` is Claude's: most often their plan has run out of usage. `broken` is a task that needs
+ * fixing, still tried now and then.
+ * @typedef {{ reason: "hourly_limit" | "daily_limit" | "sending_limit" | "resting" | "broken", until: number }} Hold
  * @typedef {import("./log.js").Context} Context
  */
 
@@ -95,7 +97,11 @@ export function findHold(context, personId) {
   if (held !== null && held.retryAt > context.now) {
     return { reason: held.reason, until: held.retryAt };
   }
-  return findStartLimit(context, personId);
+  const startLimit = findStartLimit(context, personId);
+  if (startLimit !== null) return startLimit;
+  // A Claude that can hardly send would use up a start for nothing.
+  const sendLimit = findSendLimit(context, personId, LIMITS.messagesFreeToStart);
+  return sendLimit === null ? null : { reason: "sending_limit", until: sendLimit.until };
 }
 
 /**

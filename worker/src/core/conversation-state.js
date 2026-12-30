@@ -9,7 +9,7 @@ import { findSetupStep } from "./setup.js";
 /**
  * Where a conversation stands for one person, down to what is holding it up. Every state has words
  * for what to do about it in `conversation-steps.js`.
- * @typedef {"over" | "question" | "draft" | "invitation" | "waiting_for_approval" | "friend_to_tell" | "friend_finished" | "question_closed" | "brief_used_up" | "friends_brief_used_up" | "paused" | "server_paused" | "setup_needed" | "resting" | "hourly_limit" | "daily_limit" | "friend_resting" | "action_waiting" | "going" | "quiet"} ConversationState
+ * @typedef {"over" | "question" | "draft" | "invitation" | "waiting_for_approval" | "friend_to_tell" | "friend_finished" | "question_closed" | "brief_used_up" | "friends_brief_used_up" | "paused" | "server_paused" | "setup_needed" | "resting" | "hourly_limit" | "daily_limit" | "sending_limit" | "friend_resting" | "action_waiting" | "going" | "quiet"} ConversationState
  * @typedef {import("./log.js").Context} Context
  */
 

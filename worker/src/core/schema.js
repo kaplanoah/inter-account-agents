@@ -226,6 +226,8 @@ const TABLES = [
     conversation_id TEXT,
     brief_id TEXT
   )`,
+  // Every limit counted from the log looks up one person's newest rows of one kind.
+  `CREATE INDEX IF NOT EXISTS log_by_person ON log (person_id, action, at)`,
   `CREATE TABLE IF NOT EXISTS web_sessions (
     token_hash TEXT PRIMARY KEY,
     person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,

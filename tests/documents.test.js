@@ -78,6 +78,13 @@ test("the documents give the limits the code keeps", () => {
       ),
     );
   }
+  for (const document of [security, howItWorks]) {
+    assert.ok(
+      document.includes(
+        `at most ${LIMITS.messagesPerPersonPerHour} messages an hour and ${LIMITS.messagesPerPersonPerDay} a day`,
+      ),
+    );
+  }
   assert.ok(
     howItWorks.includes(`answered within ${days(LIMITS.invitationLifeMs)} of being drafted`),
   );

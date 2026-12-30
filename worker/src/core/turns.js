@@ -27,10 +27,11 @@ import {
 } from "./questions.js";
 import { saveReport } from "./reports.js";
 import { RuleError } from "./rule-error.js";
+import { wasTurnRefusedSending } from "./send-limit.js";
 import { hashSecret } from "./secrets.js";
 import { isTestCode } from "./task-tests.js";
 import { endWait, startWait } from "./waits.js";
-import { holdUnguardedTask, resumeTask } from "./wakeups.js";
+import { holdUnguardedTask, queueWakeup, resumeTask } from "./wakeups.js";
 
 /**
  * A turn is one wake-up of a background Claude: it opens one conversation, for one person, for a
@@ -71,6 +72,8 @@ function requireTurn(context, actor, code) {
     codeHash: /** @type {string} */ (turn.code_hash),
     conversationId: /** @type {string} */ (turn.conversation_id),
     isOpened: turn.is_opened === 1,
+    // Opening a turn is what sets its end.
+    openedAt: /** @type {number} */ (turn.expires_at) - LIMITS.turnLengthMs,
     emptyWaits: /** @type {number} */ (turn.empty_waits),
     brief,
   };
@@ -268,11 +271,14 @@ export function readNewMessages(context, actor, { code }) {
  * @param {{ code: string }} input
  */
 export function countEmptyWait(context, actor, { code }) {
-  const { codeHash, emptyWaits } = requireOpenTurn(context, actor, code);
+  const { codeHash, conversationId, openedAt, emptyWaits } = requireOpenTurn(context, actor, code);
   const count = emptyWaits + 1;
   context.sql.exec("UPDATE turns SET empty_waits = ? WHERE code_hash = ?", count, codeHash);
   const canWaitAgain = count < LIMITS.maxEmptyWaitsPerTurn;
-  if (!canWaitAgain) endTurn(context, codeHash);
+  if (!canWaitAgain) {
+    endTurn(context, codeHash);
+    restartRefusedTurn(context, { conversationId, personId: actor.personId }, openedAt);
+  }
   return { canWaitAgain };
 }
 
@@ -295,6 +301,18 @@ function endTurn({ sql, now }, codeHash) {
 }
 
 /**
+ * Queues a new start for a Claude that was refused a message at the sending limit, for when it can
+ * send. No answer is coming to start it, because the other person never got that message.
+ * @param {Context} context
+ * @param {{ conversationId: string, personId: string }} side
+ * @param {number} openedAt
+ */
+function restartRefusedTurn(context, { conversationId, personId }, openedAt) {
+  if (!wasTurnRefusedSending(context, personId, openedAt)) return;
+  queueWakeup(context, personId, conversationId, { isForMessagesOnly: false });
+}
+
+/**
  * How a background Claude ends its session: waiting for the other person, asking its owner, or
  * telling its owner how it went. Only people end a conversation, so it stays open after that. Gives
  * the question as it was checked, and the wait of a chat that can stay open, if there is one.
@@ -304,7 +322,7 @@ function endTurn({ sql, now }, codeHash) {
  */
 export function finishTurn(context, actor, input) {
   const { code, outcome, question, note, nextStep, action, canWait = false } = input;
-  const { codeHash, conversationId, brief } = requireOpenTurn(context, actor, code);
+  const { codeHash, conversationId, openedAt, brief } = requireOpenTurn(context, actor, code);
   const rule = { maxLength: LIMITS.noteLength, isOptional: outcome === "waiting" };
   const report = {
     note: checkPlainText(note, { name: "note", ...rule }),
@@ -339,5 +357,7 @@ export function finishTurn(context, actor, input) {
     return { asked: { text, friendNames: brief.friends.map(({ name }) => name) }, wait: null };
   }
   endTurn(context, codeHash);
-  return { asked: null, wait: canWait ? startWait(context, side, { codeHash, brief }) : null };
+  restartRefusedTurn(context, side, openedAt);
+  const wait = canWait ? startWait(context, side, { codeHash, brief }) : null;
+  return { asked: null, wait };
 }

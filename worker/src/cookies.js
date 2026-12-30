@@ -8,6 +8,10 @@ export const SIGN_IN_COOKIE = "__Host-sign-in";
 export const INVITATION_COOKIE = "__Host-invitation";
 /** Shows the browser that asked to join what became of it. */
 export const JOIN_COOKIE = "__Host-join";
+/** The link that the host sent the owner of another system. */
+export const OFFER_COOKIE = "__Host-link-offer";
+/** Which GitHub account that owner has, sealed. */
+export const OFFER_ACCOUNT_COOKIE = "__Host-link-account";
 
 /**
  * @param {string} name

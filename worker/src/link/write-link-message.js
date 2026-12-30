@@ -8,7 +8,6 @@ import { findLimitWait, recordOnLink } from "./link-log.js";
 import { MESSAGE_LIFE_MS, makeLinkMessage } from "./link-messages.js";
 import { markNewMessage } from "./link-restores.js";
 import { findOpenLink } from "./links.js";
-import { openSigningKey } from "./signed-json.js";
 
 /**
  * Writes this server's own messages for a link. Each is signed and stored first, and sent after, so
@@ -25,14 +24,13 @@ const MINUTE_MS = 60_000;
 
 /**
  * @param {() => LinkContext} openContext Gives the time as it is then.
- * @param {{ keys: import("./link-upkeep.js").Keys, signingKey: string | undefined }} outside
+ * @param {{ keys: import("./link-upkeep.js").Keys, signingKey: import("./signed-json.js").SigningKey }} outside
  * @param {Draft} draft
  * @returns {Promise<{ isAllowed: true, value: { messageId: string } } | { isAllowed: false, code: string, message: string, next: string }>}
  */
 export async function writeLinkMessage(openContext, { keys, signingKey }, draft) {
   try {
-    if (signingKey === undefined) throw refuseUnusableLink();
-    const messageId = await write(openContext, keys, await openSigningKey(signingKey), draft);
+    const messageId = await write(openContext, keys, signingKey, draft);
     return { isAllowed: true, value: { messageId } };
   } catch (error) {
     if (!(error instanceof RuleError)) throw error;
@@ -53,6 +51,8 @@ async function write(openContext, keys, signingKey, draft) {
   const starting = openContext();
   const { open, sequence } = starting.transact(() => {
     const usable = requireSendingLink(starting, linkId, inReplyTo);
+    // The other system would refuse a key that its owner never confirmed.
+    if (usable.ownKey !== signingKey.publicKey.x) throw refuseUnusableLink();
     return { open: usable, sequence: takeSequence(starting, linkId) };
   });
   const messageId = randomUUID();

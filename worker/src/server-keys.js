@@ -2,7 +2,7 @@ import { Buffer } from "node:buffer";
 
 /**
  * What each derived key is for. A value sealed for one use can't be opened for another.
- * @typedef {"wake-key" | "sign-in" | "conversation-key" | "link-key"} KeyUse
+ * @typedef {"wake-key" | "sign-in" | "conversation-key" | "link-key" | "link-account" | "link-signing-key 1"} KeyUse
  */
 
 /**
@@ -15,7 +15,7 @@ const encode = (text) => new TextEncoder().encode(text);
  * @param {string} serverSecret
  * @param {KeyUse} use
  */
-async function deriveKey(serverSecret, use) {
+export async function deriveKey(serverSecret, use) {
   if (serverSecret.length < 32) throw new Error("SERVER_SECRET must have at least 32 characters.");
   const secret = await crypto.subtle.importKey("raw", encode(serverSecret), "HKDF", false, [
     "deriveBits",

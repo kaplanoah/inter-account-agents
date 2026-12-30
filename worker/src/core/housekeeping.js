@@ -1,3 +1,4 @@
+import { deleteOldOffers } from "../link/link-offers.js";
 import { deleteOldLinkData } from "../link/link-retention.js";
 import { endOldSendings, findNextSendingTime } from "../link/link-sendings.js";
 import { endConversation } from "./conversations.js";
@@ -23,6 +24,7 @@ export function tidyUp(context) {
   deleteOldConversations(context);
   deleteOldData(context);
   endOldSendings(context);
+  deleteOldOffers(context);
   deleteOldLinkData(context);
 }
 

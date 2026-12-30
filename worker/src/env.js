@@ -16,6 +16,9 @@ import { RuleError } from "./core/rule-error.js";
 /**
  * @typedef {import("./core/log.js").Actor} Actor
  * @typedef {import("./core/people.js").Person} Person
+ * @typedef {import("./link/link-steps.js").HostSteps} HostSteps
+ * @typedef {import("./link/link-steps.js").OtherOwnerSteps} OtherOwnerSteps
+ * @typedef {{ isAllowed: true, value: any } | { isAllowed: false, code: string, message: string, next: string }} StoreAnswer
  */
 
 /**
@@ -33,6 +36,8 @@ import { RuleError } from "./core/rule-error.js";
  * @property {(statusToken: string) => Promise<ReturnType<typeof import("./core/join-requests.js").readJoinStatus>>} readJoinStatus
  * @property {() => Promise<string>} readHostName
  * @property {() => Promise<number>} readLifeDays
+ * @property {(actor: Actor, name: keyof HostSteps, input: any) => Promise<StoreAnswer>} runLinkStep
+ * @property {(name: keyof OtherOwnerSteps, input: any) => Promise<StoreAnswer>} runOtherOwnerStep
  * @property {(message: import("./link/a2a-requests.js").A2AMessage) => Promise<import("./link/link-upkeep.js").LinkAnswer>} receiveLinkMessage
  */
 
@@ -56,6 +61,31 @@ export const openStore = (env) => env.STORE.getByName("main");
  */
 export async function askStore(env, actor, name, ...input) {
   return readAnswer(await openStore(env).runOperation(actor, name, input[0]));
+}
+
+/**
+ * Asks the store something about linked systems for the host: see `link-steps.js`.
+ * @template {keyof HostSteps} Name
+ * @param {Env} env
+ * @param {Actor} actor
+ * @param {Name} name
+ * @param {Parameters<HostSteps[Name]>[3]} input
+ * @returns {Promise<Awaited<ReturnType<HostSteps[Name]>>>}
+ */
+export async function askAboutSystems(env, actor, name, input) {
+  return readAnswer(await openStore(env).runLinkStep(actor, name, input));
+}
+
+/**
+ * Asks the store something for the owner of another system, who has no account here.
+ * @template {keyof OtherOwnerSteps} Name
+ * @param {Env} env
+ * @param {Name} name
+ * @param {Parameters<OtherOwnerSteps[Name]>[1]} input
+ * @returns {Promise<ReturnType<OtherOwnerSteps[Name]>>}
+ */
+export async function askForOtherOwner(env, name, input) {
+  return readAnswer(await openStore(env).runOtherOwnerStep(name, input));
 }
 
 /**

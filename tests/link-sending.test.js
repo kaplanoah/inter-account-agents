@@ -31,8 +31,7 @@ async function makeKey() {
   const { privateKey } = /** @type {CryptoKeyPair} */ (
     await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"])
   );
-  const secret = JSON.stringify(await crypto.subtle.exportKey("jwk", privateKey));
-  return { secret, publicKey: (await openSigningKey(secret)).publicKey };
+  return openSigningKey(JSON.stringify(await crypto.subtle.exportKey("jwk", privateKey)));
 }
 
 const ownKey = await makeKey();
@@ -91,8 +90,8 @@ async function createSendingServer() {
     sam,
     /** What happens each time the store is opened, in turn. */
     interruptions,
-    /** @param {any} [changes] @param {string | undefined} [signingKey] */
-    write: (changes, signingKey = ownKey.secret) =>
+    /** @param {any} [changes] @param {typeof ownKey} [signingKey] */
+    write: (changes, signingKey = ownKey) =>
       writeLinkMessage(
         open,
         { keys, signingKey },
@@ -102,17 +101,6 @@ async function createSendingServer() {
           kind: "ask",
           author: { type: "agent", id: "assistant" },
           ...changes,
-        },
-      ),
-    writeWithoutKey: () =>
-      writeLinkMessage(
-        open,
-        { keys, signingKey: undefined },
-        {
-          linkId: LINK_ID,
-          text: "Hi.",
-          kind: "say",
-          author: { type: "agent", id: "assistant" },
         },
       ),
     /** What the alarm does. */
@@ -351,8 +339,8 @@ test("what comes back late doesn't undo a newer try", async () => {
 });
 
 test("messages that can't be written say why", async () => {
-  const { write, writeWithoutKey, context, sql } = await createSendingServer();
-  assert.equal(readCode(await writeWithoutKey()), "link_not_usable");
+  const { write, context, sql } = await createSendingServer();
+  assert.equal(readCode(await write({}, samsKey)), "link_not_usable");
   assert.equal(readCode(await write({ linkId: "no-such-link-at-all" })), "link_not_usable");
   assert.equal(readCode(await write({ text: "a\u200bb" })), "hidden_characters");
   assert.equal(readCode(await write({ inReplyTo: randomUUID() })), "unknown_message");

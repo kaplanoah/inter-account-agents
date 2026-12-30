@@ -37,9 +37,10 @@ const makeSeal = (env) => ({ serverSecret: env.SERVER_SECRET, use: "sign-in", ow
 /**
  * Where to send a browser to sign in, and the sealed attempt it must bring back in a cookie.
  * @param {import("./env.js").Env} env
- * @param {{ origin: string, returnTo: string, now: number }} attempt
+ * @param {{ origin: string, returnTo: string, purpose: "member" | "link", now: number }} attempt
+ *   `purpose` says what the sign-in may be used for. It's sealed, so a browser can't change it.
  */
-export async function beginGitHubSignIn(env, { origin, returnTo, now }) {
+export async function beginGitHubSignIn(env, { origin, returnTo, purpose, now }) {
   const state = randomBytes(32).toString("base64url");
   const verifier = randomBytes(32).toString("base64url");
   const address = new URL("https://github.com/login/oauth/authorize");
@@ -52,7 +53,7 @@ export async function beginGitHubSignIn(env, { origin, returnTo, now }) {
     prompt: "select_account",
   }).toString();
   const sealedAttempt = await sealText(
-    JSON.stringify({ state, verifier, returnTo, expiresAt: now + SIGN_IN_MS }),
+    JSON.stringify({ state, verifier, returnTo, purpose, expiresAt: now + SIGN_IN_MS }),
     makeSeal(env),
   );
   return { address: address.href, sealedAttempt };
@@ -105,6 +106,7 @@ export async function finishGitHubSignIn(env, { url, sealedAttempt, now }, fetch
   return {
     ...readAccount(user),
     returnTo: /** @type {string} */ (attempt.returnTo),
+    isForLink: attempt.purpose === "link",
   };
 }
 

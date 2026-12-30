@@ -1,11 +1,10 @@
 import { openStore } from "../env.js";
 import { readBody } from "../request-body.js";
-import { answerJson, answerText } from "../responses.js";
+import { answerJson, answerText, isReading } from "../responses.js";
 import { readSendRequest, writeReceipt, writeRefusal } from "./a2a-requests.js";
+import { writeCard } from "./link-card.js";
 import { LINK_EXTENSION } from "./link-messages.js";
-
-/** Where linked systems send their messages. */
-export const LINK_PATH = "/a2a";
+import { readOwnSystem } from "./own-system.js";
 
 const MAX_BYTES = 64 * 1024;
 
@@ -56,4 +55,17 @@ export async function answerLink(request, env) {
     ...(retryAfterMs !== undefined && { retryAfterMs }),
   };
   return answerJson(writeRefusal(id, refusal, LINK_DOMAIN));
+}
+
+/**
+ * Answers whoever asks what the server is to other systems, in A2A's own form. It is the same whether
+ * any system is linked or not.
+ * @param {Request} request
+ * @param {import("../env.js").Env} env
+ */
+export async function answerCard(request, env) {
+  if (!isReading(request)) {
+    return answerText("Read this address with GET.", 405, { Allow: "GET, HEAD" });
+  }
+  return answerJson(writeCard(await readOwnSystem(new URL(request.url).origin, env)));
 }

@@ -11,6 +11,7 @@ import {
 import { openStore } from "./env.js";
 import { beginGitHubSignIn, finishGitHubSignIn } from "./github-sign-in.js";
 import { answerJoinLinkProblem } from "./join.js";
+import { finishOfferSignIn } from "./link/offer-door.js";
 import { redirectTo } from "./responses.js";
 
 /** @typedef {import("./env.js").Env} Env */
@@ -53,6 +54,7 @@ export async function beginSignIn(url, env, now) {
   const { address, sealedAttempt } = await beginGitHubSignIn(env, {
     origin: url.origin,
     returnTo: readReturnPath(url.searchParams.get("returnTo"), url.origin),
+    purpose: "member",
     now,
   });
   return redirectTo(address, [writeCookie(SIGN_IN_COOKIE, sealedAttempt, 600)]);
@@ -66,11 +68,13 @@ export async function beginSignIn(url, env, now) {
  */
 export async function finishSignIn(request, env, now, fetcher) {
   const url = new URL(request.url);
-  const { signInId, username, returnTo } = await finishGitHubSignIn(
+  const { signInId, username, returnTo, isForLink } = await finishGitHubSignIn(
     env,
     { url, sealedAttempt: readCookie(request, SIGN_IN_COOKIE), now },
     fetcher,
   );
+  // It proves only whose GitHub account it is, and never signs anyone in here.
+  if (isForLink) return finishOfferSignIn(env, { signInId, username }, now);
   const store = openStore(env);
   const person = await store.findPersonBySignIn(signInId);
   if (person === null) return requestToJoin(request, env, { signInId, username });

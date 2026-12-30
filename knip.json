@@ -3,6 +3,7 @@
   "entry": [
     "tests/*.test.js",
     "tests/local/*.test.js",
+    "tests/local/link-worker.js",
     "tests/local/signing-worker.js",
     "scripts/*.js",
     ".claude/hooks/*.js"

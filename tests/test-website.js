@@ -9,6 +9,8 @@ import {
 } from "../worker/src/core/people.js";
 import { askToJoin, readJoinLink, readJoinStatus } from "../worker/src/core/join-requests.js";
 import { endWebSession, findWebSession, startWebSession } from "../worker/src/core/web-sessions.js";
+import { ConversationKeys } from "../worker/src/conversation-keys.js";
+import { receiveLinkMessage } from "../worker/src/link/link-upkeep.js";
 import { runOperation } from "../worker/src/operations.js";
 import { createFakeKeyNamespace } from "./fake-key-namespace.js";
 import { readLifeDays } from "../worker/src/core/retention.js";
@@ -36,6 +38,8 @@ export const PUBLIC_FILES = new Map(
 export function createTestWebsite(fetcher = () => Promise.reject(new Error("No network here."))) {
   const server = createTestServer();
   const { context } = server;
+  const namespace = createFakeKeyNamespace();
+  const linkKeys = new ConversationKeys(namespace, "x".repeat(32), "link-key");
   /** @type {import("../worker/src/env.js").Store} */
   const store = {
     runOperation: async (actor, name, input) =>
@@ -57,11 +61,17 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
     readJoinStatus: async (statusToken) => readJoinStatus(context, statusToken),
     readHostName: async () => readHostName(context),
     readLifeDays: async () => readLifeDays(context),
+    receiveLinkMessage: (message) =>
+      receiveLinkMessage(
+        () => ({ ...context, findKey: linkKeys.find }),
+        { namespace, keys: linkKeys },
+        message,
+      ),
   };
   /** @type {import("../worker/src/env.js").Env} */
   const env = {
     STORE: { getByName: () => store },
-    OAUTH_KV: createFakeKeyNamespace(),
+    OAUTH_KV: namespace,
     VERSION: { tag: "example-release" },
     HOST_GITHUB_ID: "1",
     HOST_NAME: "Ada",
@@ -94,6 +104,8 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
   return {
     server,
     env,
+    linkKeys,
+    visit,
     ada: signIn(server.ada),
     /** @param {string} name @param {string} signInId */
     join: (name, signInId) => signIn(server.invite(name, signInId)),

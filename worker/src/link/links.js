@@ -150,6 +150,18 @@ export function endLink(context, linkId, via) {
 }
 
 /**
+ * Ends every link of someone who leaves.
+ * @param {Context} context
+ * @param {string} ownerId
+ */
+export function endLinksOf(context, ownerId) {
+  const links = context.sql
+    .exec("SELECT id FROM links WHERE owner_id = ? AND ended_at IS NULL", ownerId)
+    .toArray();
+  for (const { id } of links) endLink(context, id, "server");
+}
+
+/**
  * Deletes a link with everything in it. The key that opens its messages goes too: see `link-schema.js`.
  * @param {Context} context
  * @param {string} linkId

@@ -1,3 +1,5 @@
+import { createLinkTables } from "../link/link-schema.js";
+
 /**
  * The storage the core needs: what a SQLite Durable Object gives, and what node:sqlite plays in
  * the tests.
@@ -242,4 +244,5 @@ const OLD_TABLES = ["alerts", "alert_settings", "chat_passes", "chat_approval_of
 export function createTables(sql) {
   for (const table of OLD_TABLES) sql.exec(`DROP TABLE IF EXISTS ${table}`);
   for (const table of TABLES) sql.exec(table);
+  createLinkTables(sql);
 }

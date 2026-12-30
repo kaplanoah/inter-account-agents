@@ -15,13 +15,13 @@ const KEYS_PER_READ = 100;
 /** KV can take about this long to show a new key, so asking sooner is no use. */
 const MISSING_KEY_RETRY_MS = 60_000;
 
-/** @param {string} conversationId */
-const nameKey = (conversationId) => `conversation-key:${conversationId}`;
-
 /**
  * One key for each conversation, kept in KV and not in the database. The database can be put back
  * to any moment of its last 30 days, so a key in it would come back with what it opens. Each key
  * is itself encrypted with the server's secret, so a copy of KV opens nothing either.
+ *
+ * Links to other systems have keys of the same sort, under another name, so that an earlier version of
+ * the server leaves them alone.
  */
 export class ConversationKeys {
   /** @type {Map<string, Buffer>} */
@@ -30,21 +30,27 @@ export class ConversationKeys {
   #retryTimes = new Map();
   #namespace;
   #serverSecret;
+  #kind;
 
   /**
    * @param {KeyNamespace} namespace
    * @param {string} serverSecret
+   * @param {"conversation-key" | "link-key"} [kind]
    */
-  constructor(namespace, serverSecret) {
+  constructor(namespace, serverSecret, kind = "conversation-key") {
     this.#namespace = namespace;
     this.#serverSecret = serverSecret;
+    this.#kind = kind;
   }
+
+  /** @param {string} conversationId */
+  #nameKey = (conversationId) => `${this.#kind}:${conversationId}`;
 
   /** @param {string} conversationId */
   #describeSeal(conversationId) {
     return {
       serverSecret: this.#serverSecret,
-      use: /** @type {const} */ ("conversation-key"),
+      use: this.#kind,
       owner: conversationId,
     };
   }
@@ -67,9 +73,9 @@ export class ConversationKeys {
     );
     for (let start = 0; start < missing.length; start += KEYS_PER_READ) {
       const ids = missing.slice(start, start + KEYS_PER_READ);
-      const found = await this.#namespace.get(ids.map(nameKey));
+      const found = await this.#namespace.get(ids.map(this.#nameKey));
       for (const id of ids) {
-        const sealed = found.get(nameKey(id)) ?? null;
+        const sealed = found.get(this.#nameKey(id)) ?? null;
         const key = sealed === null ? null : await openText(sealed, this.#describeSeal(id));
         if (key === null) {
           this.#retryTimes.set(id, now + MISSING_KEY_RETRY_MS);
@@ -88,7 +94,7 @@ export class ConversationKeys {
   async create(conversationId) {
     const key = randomBytes(32);
     const sealed = await sealText(key.toString("base64url"), this.#describeSeal(conversationId));
-    await this.#namespace.put(nameKey(conversationId), sealed);
+    await this.#namespace.put(this.#nameKey(conversationId), sealed);
     this.#keys.set(conversationId, key);
   }
 
@@ -96,6 +102,6 @@ export class ConversationKeys {
   async delete(conversationId) {
     this.#keys.delete(conversationId);
     this.#retryTimes.delete(conversationId);
-    await this.#namespace.delete(nameKey(conversationId));
+    await this.#namespace.delete(this.#nameKey(conversationId));
   }
 }

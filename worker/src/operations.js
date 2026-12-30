@@ -44,6 +44,8 @@ import {
   requireActivePerson,
 } from "./core/people.js";
 import { readLifeDays, setLifeDays } from "./core/retention.js";
+import { markChange } from "./link/link-restores.js";
+import { endLinksOf } from "./link/links.js";
 import { RuleError } from "./core/rule-error.js";
 import { findSetupStep, forgetConnections, saveConnection, startSetupAgain } from "./core/setup.js";
 import { answerTaskTest, failTaskTest, startTaskTest } from "./core/task-tests.js";
@@ -89,6 +91,30 @@ function readOverview(context, actor) {
 }
 
 /**
+ * Makes a change that also stops links. It is marked, so that a database put back to before it shows.
+ * @template {(context: Context, actor: Actor, input: any) => void} Run
+ * @param {Run} run
+ * @returns {Run}
+ */
+const marking = (run) =>
+  /** @type {Run} */ (
+    (context, actor, input) => {
+      run(context, actor, input);
+      markChange(context);
+    }
+  );
+
+/**
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {{ personId: string }} input
+ */
+function removePersonAndLinks(context, actor, input) {
+  removePerson(context, actor, input);
+  endLinksOf(context, input.personId);
+}
+
+/**
  * Everything a door can ask for, and which ways of asking are allowed. This table is what keeps
  * approvals with people and a background Claude inside its one conversation: a request that comes
  * any other way is refused before it runs.
@@ -112,8 +138,10 @@ const OPERATIONS = {
   deleteConversation: { via: ["page"], run: deleteConversation },
   pause: {
     via: ["chat", "page"],
-    run: (/** @type {Context} */ context, /** @type {Actor} */ actor) =>
-      setPaused(context, actor, { isPaused: true }),
+    run: (/** @type {Context} */ context, /** @type {Actor} */ actor) => {
+      setPaused(context, actor, { isPaused: true });
+      markChange(context);
+    },
   },
   unpause: {
     via: ["page"],
@@ -121,7 +149,7 @@ const OPERATIONS = {
       setPaused(context, actor, { isPaused: false }),
   },
   setLifeDays: { via: ["page"], run: setLifeDays },
-  setServerPaused: { via: ["page"], run: setServerPaused },
+  setServerPaused: { via: ["page"], run: marking(setServerPaused) },
   saveConnection: { via: ["page"], run: saveConnection },
   forgetConnections: { via: ["page"], run: forgetConnections },
   startSetupAgain: { via: ["page"], run: startSetupAgain },
@@ -137,7 +165,7 @@ const OPERATIONS = {
   approveJoinRequest: { via: ["page"], run: approveJoinRequest },
   declineJoinRequest: { via: ["page"], run: declineJoinRequest },
   endEverySession: { via: ["page"], run: endEverySession },
-  removePerson: { via: ["page"], run: removePerson },
+  removePerson: { via: ["page"], run: marking(removePersonAndLinks) },
   startGuardCheck: { via: ["background"], run: startGuardCheck },
   answerTaskTest: { via: ["background"], run: answerTaskTest },
   answerInvitationNotice: { via: ["background"], run: answerInvitationNotice },

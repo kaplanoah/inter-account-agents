@@ -1,0 +1,46 @@
+// The real store and address for linked systems, with a way to link one, which no page has yet.
+import { ConversationKeys } from "../../worker/src/conversation-keys.js";
+import { answerLink } from "../../worker/src/link/link-door.js";
+import { addLink, confirmLink, deleteLink, findOpenLink } from "../../worker/src/link/links.js";
+import { ServerStore } from "../../worker/src/store.js";
+
+export class LinkStore extends ServerStore {
+  #open() {
+    return { sql: this.ctx.storage.sql, now: Date.now(), findKey: () => null };
+  }
+
+  /** @param {{ id: string, confirmation: any, ownKey: any }} link */
+  async linkSystem({ id, confirmation, ownKey }) {
+    await new ConversationKeys(this.env.OAUTH_KV, this.env.SERVER_SECRET, "link-key").create(id);
+    const context = this.#open();
+    const [{ id: ownerId }] = context.sql.exec("SELECT id FROM people").toArray();
+    await this.acceptPrivacy(ownerId);
+    addLink(context, { id, ownerId, name: "Sam's system" });
+    confirmLink(context, id, confirmation, ownKey);
+    return findOpenLink(context, id)?.threadId;
+  }
+
+  /** @param {string} id */
+  async unlinkSystem(id) {
+    deleteLink(this.#open(), id);
+    await this.alarm();
+  }
+
+  async readTables() {
+    const read = (/** @type {string} */ table) =>
+      this.ctx.storage.sql.exec(`SELECT * FROM ${table}`).toArray();
+    return { messages: read("link_messages"), marks: read("link_marks"), log: read("link_log") };
+  }
+}
+
+export default {
+  /**
+   * @param {Request} request
+   * @param {any} env
+   */
+  async fetch(request, env) {
+    if (new URL(request.url).pathname === "/a2a") return answerLink(request, env);
+    const { method, input } = /** @type {any} */ (await request.json());
+    return Response.json((await env.STORE.getByName("main")[method](input)) ?? null);
+  },
+};

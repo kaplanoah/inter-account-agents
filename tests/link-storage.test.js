@@ -20,7 +20,6 @@ import {
   widenLinks,
 } from "../worker/src/link/link-restores.js";
 import { deleteOldLinkData } from "../worker/src/link/link-retention.js";
-import { createLinkTables } from "../worker/src/link/link-schema.js";
 import {
   addLink,
   confirmLink,
@@ -62,7 +61,6 @@ const confirmation = {
 function createLinkedServer() {
   const server = createTestServer();
   const { context, keys, sql, ada } = server;
-  createLinkTables(sql);
   keys.set(LINK_ID, randomBytes(32));
   addLink(context, { id: LINK_ID, ownerId: ada, name: "Sam's system" });
   confirmLink(context, LINK_ID, confirmation, ownKey.publicKey);
@@ -405,15 +403,33 @@ test("a pause holds without KV, and letting more through doesn't happen without 
   await assert.rejects(saveMarkOutside(context, broken));
 });
 
-test("stopping halfway through letting more in looks like a database that was put back", async () => {
-  const { context, namespace, isOpen } = createMarkedServer();
-  await assert.rejects(
-    widenLinks(context, namespace, () => {
-      throw new Error("Stopped.");
-    }),
-  );
+test("letting more in isn't mistaken for a restore while KV is being written", async () => {
+  const { context, namespace, isOpen, putBack } = createMarkedServer();
+  pauseLink(context, LINK_ID, "owner");
+  const busy = {
+    ...namespace,
+    put: async (/** @type {string} */ name, /** @type {string} */ value) => {
+      await namespace.put(name, value);
+      // A message that arrives now looks too.
+      await pauseAfterRestore(context, namespace);
+    },
+  };
+  await widenLinks(context, busy, () => resumeLink(context, LINK_ID, "owner"));
+  assert.equal(isOpen(), true);
+  assert.equal(findOpenLink(context, LINK_ID)?.isPaused, false);
+  putBack(0);
   await pauseAfterRestore(context, namespace);
-  assert.equal(isOpen(), false);
+  assert.equal(isOpen(), false, "a database from before the change is noticed");
+});
+
+test("a change that fails leaves everything as it was", async () => {
+  const { context, namespace, isOpen } = createMarkedServer();
+  const stop = () => {
+    throw new Error("Stopped.");
+  };
+  await assert.rejects(widenLinks(context, namespace, stop));
+  await pauseAfterRestore(context, namespace);
+  assert.equal(isOpen(), true);
 });
 
 test("a mark goes once KV can't show it anymore, and never the one that KV holds", async () => {

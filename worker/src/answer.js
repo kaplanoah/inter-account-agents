@@ -4,6 +4,7 @@ import { RuleError } from "./core/rule-error.js";
 import { DOORS, answerDoor, answerOAuth } from "./doors/oauth.js";
 import { askStore } from "./env.js";
 import { answerFront, answerJoin, findVisitorStage } from "./join.js";
+import { LINK_PATH, answerLink } from "./link/link-door.js";
 import { linkToFile } from "./repository.js";
 import { writeAgentPage } from "./pages/agent-page.js";
 import { makeTimeWriter } from "./pages/html.js";
@@ -79,6 +80,7 @@ export async function answerRequest(request, env, surroundings) {
 async function answerApp(request, env, executionContext) {
   const { pathname } = new URL(request.url);
   if (pathname === "/health") return answerHealth(request, env);
+  if (pathname === LINK_PATH) return answerLink(request, env);
   if (pathname === "/oauth/token") return answerToken(request, env, executionContext);
   if (pathname.startsWith("/.well-known/")) {
     return answerDiscovery(request, env, executionContext);

@@ -1,3 +1,4 @@
+import { deleteOldLinkData } from "../link/link-retention.js";
 import { endConversation } from "./conversations.js";
 import { holdTask } from "./holds.js";
 import { findNextNoticeTime } from "./invitation-notices.js";
@@ -20,6 +21,7 @@ export function tidyUp(context) {
   deleteOldContent(context);
   deleteOldConversations(context);
   deleteOldData(context);
+  deleteOldLinkData(context);
 }
 
 /** @param {Context} context */
@@ -174,6 +176,7 @@ function deleteOldData({ sql, now }) {
  */
 export function findNextDueTime(context) {
   const { sql, now } = context;
+  // Cloudflare allows five parts in one query like this, so a sixth needs a query of its own.
   const [{ due }] = sql
     .exec(
       `SELECT MIN(due) AS due FROM (
@@ -188,5 +191,11 @@ export function findNextDueTime(context) {
       LIMITS.closingMs,
     )
     .toArray();
-  return Math.min(due ?? Infinity, findNextNoticeTime(context) ?? Infinity, now + DAY_MS);
+  const [linkKey] = sql.exec("SELECT MIN(delete_at) AS due FROM link_unused_keys").toArray();
+  return Math.min(
+    due ?? Infinity,
+    linkKey.due ?? Infinity,
+    findNextNoticeTime(context) ?? Infinity,
+    now + DAY_MS,
+  );
 }

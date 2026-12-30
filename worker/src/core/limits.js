@@ -31,6 +31,10 @@ export const LIMITS = {
   actionPartLength: 100,
   maxActionAheadMs: 366 * DAY_MS,
   maxActionLengthMs: DAY_MS,
+  // Suggested to one person in one conversation, and not decided yet.
+  maxWaitingActions: 5,
+  // How long after telling someone's phone of a report in a conversation the next one stays silent.
+  reportNoticeGapMs: 30 * MINUTE_MS,
   // How long a yes to an action lasts if nobody's Claude picks it up.
   actionApprovalMs: DAY_MS,
   nameLength: 40,

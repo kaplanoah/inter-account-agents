@@ -25,6 +25,7 @@ import {
   listClaimedAnswers,
   saveClaimedAnswer,
 } from "./questions.js";
+import { claimReportNotice } from "./report-notices.js";
 import { saveReport } from "./reports.js";
 import { RuleError } from "./rule-error.js";
 import { wasTurnRefusedSending } from "./send-limit.js";
@@ -315,7 +316,8 @@ function restartRefusedTurn(context, { conversationId, personId }, openedAt) {
 /**
  * How a background Claude ends its session: waiting for the other person, asking its owner, or
  * telling its owner how it went. Only people end a conversation, so it stays open after that. Gives
- * the question as it was checked, and the wait of a chat that can stay open, if there is one.
+ * the question as it was checked, the wait of a chat that can stay open, if there is one, and whether
+ * the owner's phone should hear of a report.
  * @param {Context} context
  * @param {Actor} actor
  * @param {{ code: string, outcome: "waiting" | "needs_owner" | "done", question?: string, note?: string, nextStep?: string, action?: import("./agreed-actions.js").ActionDraft, canWait?: boolean }} input
@@ -346,7 +348,11 @@ export function finishTurn(context, actor, input) {
       finishSide(context, actor, conversationId, report);
     }
     if (action !== undefined) proposeAction(context, actor, conversationId, action);
-    return { asked: null, wait: null };
+    // An ended conversation has only this one report left, so it is always told.
+    const isNoticeDue =
+      status !== "open" ||
+      claimReportNotice(context, actor, { conversationId, hasAction: action !== undefined });
+    return { asked: null, wait: null, isNoticeDue };
   }
   const side = { conversationId, personId: actor.personId };
   if (outcome === "needs_owner") {
@@ -354,10 +360,11 @@ export function finishTurn(context, actor, input) {
     const text = checkQuestion(question);
     askOwner(context, side, { question: text, codeHash, brief });
     endTurn(context, codeHash);
-    return { asked: { text, friendNames: brief.friends.map(({ name }) => name) }, wait: null };
+    const friendNames = brief.friends.map(({ name }) => name);
+    return { asked: { text, friendNames }, wait: null, isNoticeDue: false };
   }
   endTurn(context, codeHash);
   restartRefusedTurn(context, side, openedAt);
   const wait = canWait ? startWait(context, side, { codeHash, brief }) : null;
-  return { asked: null, wait };
+  return { asked: null, wait, isNoticeDue: false };
 }

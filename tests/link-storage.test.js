@@ -256,14 +256,14 @@ test("each limit gives the time when a message can come again", async () => {
   };
   await fill(LINK_LIMITS.messagesPerHour);
   const refused = await send({});
-  assert.deepEqual(refused, { isAccepted: false, reason: "TOO_MANY", retryAfterMs: HOUR_MS });
+  assert.deepEqual(refused, { isAccepted: false, reason: "LIMIT_REACHED", retryAfterMs: HOUR_MS });
   for (let hour = 1; hour < LINK_LIMITS.messagesPerDay / LINK_LIMITS.messagesPerHour; hour++) {
     passTime(HOUR_MS);
     await fill(LINK_LIMITS.messagesPerHour);
   }
   passTime(HOUR_MS);
   const { reason, retryAfterMs } = await send({});
-  assert.equal(reason, "TOO_MANY");
+  assert.equal(reason, "LIMIT_REACHED");
   passTime(retryAfterMs);
   assert.equal((await send({})).isAccepted, true);
 });

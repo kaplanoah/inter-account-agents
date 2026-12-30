@@ -14,7 +14,7 @@ import { findOpenLink } from "./links.js";
  * @typedef {import("../core/log.js").Context} Context
  * @typedef {import("./links.js").OpenLink} OpenLink
  * @typedef {import("./link-messages.js").LinkMessage} LinkMessage
- * @typedef {"NOT_ACCEPTED" | "ID_REUSED" | "TERMS_CHANGED" | "WRONG_THREAD" | "PAUSED" | "TOO_MANY" | "TEXT_REFUSED" | "UNAVAILABLE"} ReceiveProblem
+ * @typedef {"NOT_ACCEPTED" | "ID_REUSED" | "TERMS_CHANGED" | "WRONG_THREAD" | "PAUSED" | "LIMIT_REACHED" | "TEXT_REFUSED" | "UNAVAILABLE"} ReceiveProblem
  * @typedef {{ isAccepted: true, receiptId: string, isNew: boolean } | { isAccepted: false, reason: ReceiveProblem, retryAfterMs?: number }} ReceiveAnswer
  *   With `retryAfterMs`, the same message can come again then.
  */
@@ -102,7 +102,7 @@ function findProblem(context, open, message) {
   if (message.contextId !== open.threadId) return { reason: "WRONG_THREAD" };
   if (open.isPaused) return { reason: "PAUSED", retryAfterMs: LINK_LIMITS.pauseRetryMs };
   const waitMs = findLimitWait(context, open.id);
-  if (waitMs !== null) return { reason: "TOO_MANY", retryAfterMs: waitMs };
+  if (waitMs !== null) return { reason: "LIMIT_REACHED", retryAfterMs: waitMs };
   return hasOnlyPlainText(message) ? null : { reason: "TEXT_REFUSED" };
 }
 

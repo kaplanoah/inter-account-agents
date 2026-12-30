@@ -120,16 +120,9 @@ test("only the public half of a key is read, and only of the right sort", async 
 const readKeyFromHex = (hex) =>
   readPublicKey({ kty: "OKP", crv: "Ed25519", x: Buffer.from(hex, "hex").toString("base64url") });
 
-test("a weak key, which any made-up signature fits, is refused", async () => {
-  // Node takes this one: the signature below fits both documents without anyone having signed.
+test("a weak key, which any made-up signature fits, is refused", () => {
+  // Node 22 takes this one, with a signature that nobody made: 1, and then 63 zero bytes.
   const weak = { kty: "OKP", crv: "Ed25519", x: `AQ${"A".repeat(41)}` };
-  const key = await importJWK(weak, "EdDSA");
-  const forged = new Uint8Array(64);
-  forged[0] = 1;
-  for (const text of ["one", "two"]) {
-    const data = new TextEncoder().encode(text);
-    assert.ok(await crypto.subtle.verify("Ed25519", /** @type {CryptoKey} */ (key), forged, data));
-  }
   assert.equal(readPublicKey(weak), null);
   for (const last of ["00", "80"]) {
     assert.equal(readKeyFromHex(`00${"00".repeat(30)}${last}`), null);

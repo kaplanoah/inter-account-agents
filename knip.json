@@ -1,5 +1,11 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["tests/*.test.js", "tests/local/*.test.js", "scripts/*.js", ".claude/hooks/*.js"],
+  "entry": [
+    "tests/*.test.js",
+    "tests/local/*.test.js",
+    "tests/local/signing-worker.js",
+    "scripts/*.js",
+    ".claude/hooks/*.js"
+  ],
   "project": ["worker/**/*.js", "tests/**/*.js", "scripts/**/*.js", "settings/**/*.js"]
 }

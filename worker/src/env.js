@@ -4,7 +4,7 @@ import { RuleError } from "./core/rule-error.js";
  * What the Worker is given: its storage, and the secrets `worker/wrangler.toml` names.
  * @typedef {object} Env
  * @property {{ getByName: (name: string) => Store }} STORE
- * @property {import("./conversation-keys.js").KeyNamespace} OAUTH_KV Sign-ins, and the conversations' keys.
+ * @property {import("./conversation-keys.js").KeyNamespace} OAUTH_KV Sign-ins, and the keys of conversations and links.
  * @property {{ tag: string }} VERSION The live release, tagged with its commit.
  * @property {string} HOST_GITHUB_ID The numeric GitHub id of the person who runs the server.
  * @property {string} HOST_NAME What that person is called here.
@@ -33,6 +33,7 @@ import { RuleError } from "./core/rule-error.js";
  * @property {(statusToken: string) => Promise<ReturnType<typeof import("./core/join-requests.js").readJoinStatus>>} readJoinStatus
  * @property {() => Promise<string>} readHostName
  * @property {() => Promise<number>} readLifeDays
+ * @property {(message: import("./link/a2a-requests.js").A2AMessage) => Promise<import("./link/link-upkeep.js").LinkAnswer>} receiveLinkMessage
  */
 
 /**

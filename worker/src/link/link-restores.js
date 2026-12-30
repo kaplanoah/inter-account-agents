@@ -85,6 +85,16 @@ export function restrictLinks(context, change) {
 }
 
 /**
+ * Marks a change that also stops links, such as an off switch, in the transaction that makes it. A
+ * server without links needs no marks.
+ * @param {Context} context
+ */
+export function markChange(context) {
+  const links = context.sql.exec("SELECT 1 FROM links LIMIT 1").toArray();
+  if (links.length > 0) saveMark(context, randomUUID());
+}
+
+/**
  * Makes a new mark while messages come in, but at most once an hour, because KV takes only so many
  * changes a day. So a database put back by an hour or more shows, even if nothing else has changed.
  * @param {WritableContext} context
@@ -95,15 +105,24 @@ export function markNewMessage(context) {
 }
 
 /**
- * Puts the database's newest mark in KV, once it's certain that the database wasn't put back.
+ * Puts the database's newest mark in KV, once it's certain that the database wasn't put back. Only one
+ * may run at a time, or an older mark could replace a newer one.
  * @param {WritableContext} context
  * @param {MarkNamespace} namespace
+ * @returns {Promise<string | null>} The mark that is in KV now.
  */
 export async function saveMarkOutside(context, namespace) {
   const outside = await pauseAfterRestore(context, namespace);
-  const newest = readNewestMark(context);
-  if (newest !== null && newest !== outside) await namespace.put(NEWEST_MARK, newest);
+  let saved = outside;
+  let newest = readNewestMark(context);
+  while (newest !== null && newest !== saved) {
+    await namespace.put(NEWEST_MARK, newest);
+    saved = newest;
+    // Another change may have been made while KV was saving this one.
+    newest = readNewestMark(context);
+  }
   deleteOldMarks(context, outside);
+  return saved;
 }
 
 /**
@@ -123,8 +142,9 @@ function deleteOldMarks({ sql, now }, outside) {
 }
 
 /**
- * Makes a change that lets more through, such as confirming a key or ending a pause. KV comes first, so
- * that stopping halfway looks like a restore, which pauses.
+ * Makes a change that lets more through, such as confirming a key or ending a pause. Its mark is in
+ * both places before the change is made, so stopping halfway leaves the change unmade. The database
+ * gets the mark first, because a message that comes meanwhile must not find an unknown one in KV.
  * @param {WritableContext} context
  * @param {MarkNamespace} namespace
  * @param {() => void} change
@@ -132,9 +152,7 @@ function deleteOldMarks({ sql, now }, outside) {
 export async function widenLinks(context, namespace, change) {
   await pauseAfterRestore(context, namespace);
   const mark = randomUUID();
+  context.transact(() => saveMark(context, mark));
   await namespace.put(NEWEST_MARK, mark);
-  context.transact(() => {
-    change();
-    saveMark(context, mark);
-  });
+  context.transact(change);
 }

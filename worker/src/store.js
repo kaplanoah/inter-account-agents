@@ -9,6 +9,7 @@ import {
   readHostName,
   saveUsername,
 } from "./core/people.js";
+import { LIMITS } from "./core/limits.js";
 import { readLifeDays } from "./core/retention.js";
 import { createTables } from "./core/schema.js";
 import { claimWakeups, failWakeup, finishWakeup, postponeWakeup } from "./core/wakeups.js";
@@ -17,6 +18,7 @@ import { ConversationKeys } from "./conversation-keys.js";
 import { sendWakeup } from "./delivery.js";
 import { makeGitHubSignInId } from "./github-sign-in.js";
 import { deleteUnusedKeys, loadKeys, prepareConversation } from "./key-upkeep.js";
+import { finishLinkChanges, receiveLinkMessage } from "./link/link-upkeep.js";
 import { needsKeys, runOperation } from "./operations.js";
 import { hideDetails, logProblem } from "./problem-log.js";
 
@@ -39,6 +41,13 @@ export class ServerStore extends DurableObject {
   /** Sessions waiting for something to happen. @type {Set<() => void>} */
   #waiting = new Set();
   #keys;
+  #linkKeys;
+  /** The last mark known to be in KV: see `link-restores.js`. @type {string | null} */
+  #savedMark = null;
+  /** The changes of links being finished, one after another. */
+  #finishing = Promise.resolve();
+  /** When to try again what a link needs outside the database. */
+  #retryLinksAt = Infinity;
 
   /**
    * @param {import("cloudflare:workers").DurableObjectState} ctx
@@ -47,6 +56,7 @@ export class ServerStore extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.#keys = new ConversationKeys(env.OAUTH_KV, env.SERVER_SECRET);
+    this.#linkKeys = new ConversationKeys(env.OAUTH_KV, env.SERVER_SECRET, "link-key");
     ctx.storage.transactionSync(() => {
       createTables(ctx.storage.sql);
       ensureHost(this.#open(), {
@@ -66,6 +76,8 @@ export class ServerStore extends DurableObject {
     };
   }
 
+  #openLinks = () => ({ ...this.#open(), findKey: this.#linkKeys.find });
+
   // Without its keys the server still answers, so the off switch and deleting always work.
   async #loadKeys() {
     try {
@@ -83,8 +95,27 @@ export class ServerStore extends DurableObject {
     }
   }
 
+  #finishLinkChanges() {
+    this.#finishing = this.#finishing.then(() => this.#finishNextLinkChanges());
+    return this.#finishing;
+  }
+
+  async #finishNextLinkChanges() {
+    try {
+      this.#savedMark = await finishLinkChanges(this.#openLinks(), {
+        namespace: this.env.OAUTH_KV,
+        keys: this.#linkKeys,
+        savedMark: this.#savedMark,
+      });
+      this.#retryLinksAt = Infinity;
+    } catch (error) {
+      logProblem("Finishing a link's changes failed", error);
+      this.#retryLinksAt = Date.now() + LIMITS.keyRetryMs;
+    }
+  }
+
   async #scheduleAlarm() {
-    const due = findNextDueTime(this.#open());
+    const due = Math.min(findNextDueTime(this.#open()), this.#retryLinksAt);
     const current = await this.ctx.storage.getAlarm();
     if (current === null || current > due) await this.ctx.storage.setAlarm(due);
   }
@@ -120,8 +151,23 @@ export class ServerStore extends DurableObject {
     const answer = /** @type {Function} */ (runOperation)(context, actor, name, input);
     for (const wake of this.#waiting) wake();
     await this.#deleteUnusedKeys();
+    await this.#finishLinkChanges();
     await this.#scheduleAlarm();
     return answer;
+  }
+
+  /** @param {import("./link/a2a-requests.js").A2AMessage} message */
+  receiveLinkMessage(message) {
+    return hideDetails("Receiving a link's message failed", async () => {
+      const outside = { namespace: this.env.OAUTH_KV, keys: this.#linkKeys };
+      const answer = await receiveLinkMessage(this.#openLinks, outside, message);
+      // A stranger's message changes nothing, so there is nothing to finish.
+      if (answer.isAccepted && answer.isNew) {
+        await this.#finishLinkChanges();
+        await this.#scheduleAlarm();
+      }
+      return answer;
+    });
   }
 
   /**
@@ -181,6 +227,7 @@ export class ServerStore extends DurableObject {
       return { wakeups: claimWakeups(context), notices: claimInvitationNotices(context) };
     });
     await this.#deleteUnusedKeys();
+    await this.#finishLinkChanges();
     await Promise.all([
       ...wakeups.map((wakeup) => this.#deliverWakeup(wakeup)),
       ...notices.map((notice) => this.#deliverNotice(notice)),

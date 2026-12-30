@@ -5,6 +5,8 @@ import { setTimeout as wait } from "node:timers/promises";
 import { ORIGIN, connectClaude, startLocalWorker } from "./local-worker.js";
 import { writeCheckRefusal } from "../../worker/src/core/guard.js";
 import { LIMITS } from "../../worker/src/core/limits.js";
+import { LINK_EXTENSION, makeLinkMessage } from "../../worker/src/link/link-messages.js";
+import { openSigningKey } from "../../worker/src/link/signed-json.js";
 import { PUBLIC_FILE_SOURCES } from "../public-files.js";
 
 const CHAT = "/mcp";
@@ -809,6 +811,42 @@ test("removing someone cuts off their Claude and their browser at once", async (
   await assert.rejects(samClaude.call("check_conversations"));
   assert.equal((await sam.visit("/settings")).status, 303);
   assert.equal((await sam.signIn("sam")).status, 400);
+});
+
+test("an address for linked systems refuses everyone while none is linked", async () => {
+  const { privateKey } = /** @type {CryptoKeyPair} */ (
+    await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"])
+  );
+  const key = await openSigningKey(
+    JSON.stringify(await crypto.subtle.exportKey("jwk", privateKey)),
+  );
+  const message = await makeLinkMessage(
+    {
+      messageId: "a-message-0123456789",
+      contextId: "a-thread-0123456789",
+      text: "Is anyone there?",
+      sentAt: Date.now(),
+      details: {
+        connection_id: "a-made-up-connection",
+        terms_version: 1,
+        sequence: 1,
+        from: { orchestration: "eves-system", author: { type: "agent", id: "eve" } },
+        to: "adas-server",
+        kind: "ask",
+      },
+    },
+    key,
+  );
+  const response = await worker.send("/a2a", {
+    method: "POST",
+    headers: { "A2A-Version": "1.0", "A2A-Extensions": LINK_EXTENSION },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "SendMessage", params: { message } }),
+  });
+  assert.equal(response.status, 200);
+  const { error } = /** @type {any} */ (await response.json());
+  assert.equal(error.data[0].reason, "NOT_ACCEPTED");
+  const large = await worker.send("/a2a", { method: "POST", body: "x".repeat(64 * 1024 + 1) });
+  assert.equal(large.status, 413);
 });
 
 test("the Worker calls nothing but GitHub and Claude", () => {

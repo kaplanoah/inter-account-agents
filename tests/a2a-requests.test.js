@@ -155,6 +155,14 @@ test("the official A2A kit and this server understand each other", async () => {
   );
 });
 
+test("content with too many levels is refused before anything walks through it", () => {
+  const nest = (/** @type {number} */ levels) => "[".repeat(levels) + "]".repeat(levels);
+  const readNested = (/** @type {number} */ levels) =>
+    read(JSON.stringify(makeRequest({ metadata: { x: "HERE" } })).replace('"HERE"', nest(levels)));
+  assert.ok(readNested(15).message);
+  assert.equal(readNested(30_000).refusal.reason, "INVALID_PARAMS");
+});
+
 test("the official A2A kit can tell when to try again", async () => {
   /** @param {number} [retryAfterMs] */
   const sendAndFail = (retryAfterMs) =>

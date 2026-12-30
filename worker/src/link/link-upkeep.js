@@ -8,6 +8,14 @@ import {
   saveMarkOutside,
 } from "./link-restores.js";
 import { findOpenLink } from "./links.js";
+import { deliverLinkMessage } from "./link-delivery.js";
+import {
+  claimSendings,
+  endOldSendings,
+  findNextSendingTime,
+  postponeSendings,
+  recordSendingResult,
+} from "./link-sendings.js";
 import { storeReceivedMessage } from "./receive-link-message.js";
 
 /**
@@ -83,4 +91,39 @@ async function deleteUnusedLinkKeys({ sql, now }, keys) {
     await keys.delete(linkId);
     sql.exec("DELETE FROM link_unused_keys WHERE link_id = ?", linkId);
   }
+}
+
+/**
+ * Sends the messages that are due. While KV can't be read they wait, because a database that was put
+ * back must not send anything until the owner has looked.
+ * @param {() => LinkContext} openContext
+ * @param {{ namespace: KeyNamespace, keys: Keys, fetcher: typeof fetch }} outside
+ */
+export async function sendDueLinkMessages(openContext, { namespace, keys, fetcher }) {
+  const context = openContext();
+  if ((findNextSendingTime(context) ?? Infinity) > context.now) return;
+  try {
+    await pauseAfterRestore(context, namespace);
+    const links = context.sql.exec("SELECT id FROM links WHERE ended_at IS NULL").toArray();
+    await keys.load(
+      links.map(({ id }) => id),
+      openContext().now,
+    );
+  } catch (error) {
+    logProblem("Reading what a link needs failed", error);
+    postponeSendings(openContext());
+    return;
+  }
+  const claiming = openContext();
+  const sendings = claiming.transact(() => {
+    endOldSendings(claiming);
+    return claimSendings(claiming);
+  });
+  await Promise.all(
+    sendings.map(async (/** @type {import("./link-sendings.js").ClaimedSending} */ sending) => {
+      const result = await deliverLinkMessage(sending, fetcher);
+      const saving = openContext();
+      saving.transact(() => recordSendingResult(saving, sending, result));
+    }),
+  );
 }

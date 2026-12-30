@@ -1,4 +1,5 @@
 import { deleteOldLinkData } from "../link/link-retention.js";
+import { endOldSendings, findNextSendingTime } from "../link/link-sendings.js";
 import { endConversation } from "./conversations.js";
 import { holdTask } from "./holds.js";
 import { findNextNoticeTime } from "./invitation-notices.js";
@@ -21,6 +22,7 @@ export function tidyUp(context) {
   deleteOldContent(context);
   deleteOldConversations(context);
   deleteOldData(context);
+  endOldSendings(context);
   deleteOldLinkData(context);
 }
 
@@ -195,6 +197,7 @@ export function findNextDueTime(context) {
   return Math.min(
     due ?? Infinity,
     linkKey.due ?? Infinity,
+    findNextSendingTime(context) ?? Infinity,
     findNextNoticeTime(context) ?? Infinity,
     now + DAY_MS,
   );

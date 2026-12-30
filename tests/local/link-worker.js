@@ -2,6 +2,7 @@
 import { ConversationKeys } from "../../worker/src/conversation-keys.js";
 import { answerLink } from "../../worker/src/link/link-door.js";
 import { addLink, confirmLink, deleteLink, findOpenLink } from "../../worker/src/link/links.js";
+import { writeLinkMessage } from "../../worker/src/link/write-link-message.js";
 import { ServerStore } from "../../worker/src/store.js";
 
 export class LinkStore extends ServerStore {
@@ -20,6 +21,25 @@ export class LinkStore extends ServerStore {
     return findOpenLink(context, id)?.threadId;
   }
 
+  /**
+   * Nothing on the server writes to a link yet, so this does.
+   * @param {import("../../worker/src/link/write-link-message.js").Draft} draft
+   */
+  async writeMessage(draft) {
+    const keys = new ConversationKeys(this.env.OAUTH_KV, this.env.SERVER_SECRET, "link-key");
+    const { storage } = this.ctx;
+    const open = () => ({
+      sql: storage.sql,
+      now: Date.now(),
+      findKey: keys.find,
+      transact: (/** @type {() => any} */ run) => storage.transactionSync(run),
+    });
+    const { SIGNING_KEY: signingKey } = /** @type {any} */ (this.env);
+    const answer = await writeLinkMessage(open, { keys, signingKey }, draft);
+    await storage.setAlarm(Date.now());
+    return answer;
+  }
+
   /** @param {string} id */
   async unlinkSystem(id) {
     deleteLink(this.#open(), id);
@@ -29,7 +49,12 @@ export class LinkStore extends ServerStore {
   async readTables() {
     const read = (/** @type {string} */ table) =>
       this.ctx.storage.sql.exec(`SELECT * FROM ${table}`).toArray();
-    return { messages: read("link_messages"), marks: read("link_marks"), log: read("link_log") };
+    return {
+      messages: read("link_messages"),
+      marks: read("link_marks"),
+      sendings: read("link_sendings"),
+      log: read("link_log"),
+    };
   }
 }
 

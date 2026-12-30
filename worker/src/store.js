@@ -18,7 +18,8 @@ import { ConversationKeys } from "./conversation-keys.js";
 import { sendWakeup } from "./delivery.js";
 import { makeGitHubSignInId } from "./github-sign-in.js";
 import { deleteUnusedKeys, loadKeys, prepareConversation } from "./key-upkeep.js";
-import { finishLinkChanges, receiveLinkMessage } from "./link/link-upkeep.js";
+import { finishLinkChanges, receiveLinkMessage, sendDueLinkMessages } from "./link/link-upkeep.js";
+import { postponeSendings } from "./link/link-sendings.js";
 import { needsKeys, runOperation } from "./operations.js";
 import { hideDetails, logProblem } from "./problem-log.js";
 
@@ -111,6 +112,17 @@ export class ServerStore extends DurableObject {
     } catch (error) {
       logProblem("Finishing a link's changes failed", error);
       this.#retryLinksAt = Date.now() + LIMITS.keyRetryMs;
+    }
+  }
+
+  // Whatever goes wrong with a link, everyone's sessions still start.
+  async #sendLinkMessages() {
+    try {
+      const outside = { namespace: this.env.OAUTH_KV, keys: this.#linkKeys, fetcher: fetch };
+      await sendDueLinkMessages(this.#openLinks, outside);
+    } catch (error) {
+      logProblem("Sending a link's messages failed", error);
+      postponeSendings(this.#open());
     }
   }
 
@@ -231,6 +243,7 @@ export class ServerStore extends DurableObject {
     await Promise.all([
       ...wakeups.map((wakeup) => this.#deliverWakeup(wakeup)),
       ...notices.map((notice) => this.#deliverNotice(notice)),
+      this.#sendLinkMessages(),
     ]);
     await this.#scheduleAlarm();
   }

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { isServerPaused } from "../core/people.js";
+import { isLinkAddress } from "./link-addresses.js";
 import { recordOnLink } from "./link-log.js";
 import { readPublicKey } from "./signed-json.js";
 
@@ -42,6 +43,7 @@ export function confirmLink(context, linkId, confirmation, ownKey) {
   const { termsVersion, address, sender, receiver, publicKey, otherSignInId } = confirmation;
   // Otherwise this server's own messages would count as theirs.
   if (publicKey.x === ownKey.x) throw new Error("The other system has the server's own key.");
+  if (!isLinkAddress(address)) throw new Error("The server can't call that address.");
   if (sender === receiver) throw new Error("Both systems have the same name.");
   const [current] = context.sql
     .exec(

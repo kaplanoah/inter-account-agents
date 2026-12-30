@@ -50,7 +50,7 @@ test("a linked system's messages go through the real store", async (context) => 
         HOST_GITHUB_ID: "1",
         HOST_NAME: "Ada",
         SERVER_SECRET: "x".repeat(32),
-        LINK_SIGNING_KEY: ownKey.secret,
+        SIGNING_KEY: ownKey.secret,
       },
       outboundService: async (request) => {
         const { id, params } = /** @type {any} */ (await request.json());
@@ -122,7 +122,7 @@ test("a linked system's messages go through the real store", async (context) => 
   assert.equal(await namespace.get("link-mark"), marks.at(-1).mark);
   assert.equal(log.filter((/** @type {any} */ row) => row.action.startsWith("refused_")).length, 1);
 
-  const written = await ask("writeLinkMessage", {
+  const written = await ask("writeMessage", {
     linkId: LINK_ID,
     text: "Thursday works.",
     kind: "say",

@@ -20,7 +20,6 @@ import { makeGitHubSignInId } from "./github-sign-in.js";
 import { deleteUnusedKeys, loadKeys, prepareConversation } from "./key-upkeep.js";
 import { finishLinkChanges, receiveLinkMessage, sendDueLinkMessages } from "./link/link-upkeep.js";
 import { postponeSendings } from "./link/link-sendings.js";
-import { writeLinkMessage } from "./link/write-link-message.js";
 import { needsKeys, runOperation } from "./operations.js";
 import { hideDetails, logProblem } from "./problem-log.js";
 
@@ -179,20 +178,6 @@ export class ServerStore extends DurableObject {
         await this.#finishLinkChanges();
         await this.#scheduleAlarm();
       }
-      return answer;
-    });
-  }
-
-  /**
-   * Signs and stores a message for a linked system. The alarm sends it.
-   * @param {import("./link/write-link-message.js").Draft} draft
-   */
-  writeLinkMessage(draft) {
-    return hideDetails("Writing a link's message failed", async () => {
-      const outside = { keys: this.#linkKeys, signingKey: this.env.LINK_SIGNING_KEY };
-      const answer = await writeLinkMessage(this.#openLinks, outside, draft);
-      await this.#finishLinkChanges();
-      await this.#scheduleAlarm();
       return answer;
     });
   }

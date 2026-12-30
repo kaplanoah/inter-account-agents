@@ -10,9 +10,7 @@ import { RuleError } from "./core/rule-error.js";
  * @property {string} HOST_NAME What that person is called here.
  * @property {string} GITHUB_CLIENT_ID
  * @property {string} GITHUB_CLIENT_SECRET
- * @property {string} SERVER_SECRET Random. Every other key the server uses is derived from it, except the next one.
- * @property {string} [LINK_SIGNING_KEY] What the server signs messages to linked systems with. Without it,
- *   it sends them none.
+ * @property {string} SERVER_SECRET Random. Every other key the server uses is derived from it.
  */
 
 /**

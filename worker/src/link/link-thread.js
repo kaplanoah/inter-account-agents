@@ -8,9 +8,10 @@ import { LINK_EXTENSION } from "./link-messages.js";
  * @typedef {import("../core/log.js").Context} Context
  * @typedef {import("./link-messages.js").Details} Details
  * @typedef {{ status: "waiting" | "sent" | "failed", reason: string | null }} Delivery
- * @typedef {{ messageId: string, isFromYou: boolean, author: string | null, askedBy: string | null, isQuestion: boolean, text: string, storedAt: number, delivery: Delivery | null }} ThreadMessage
+ * @typedef {{ number: number, messageId: string, isFromYou: boolean, isByOwner: boolean, author: string | null, askedBy: string | null, isQuestion: boolean, text: string, storedAt: number, delivery: Delivery | null }} ThreadMessage
  *   `author` and `askedBy` are what the sending system says, and null when the message can't be read.
- *   Only what this side sends has a `delivery`.
+ *   Only what this side sends has a `delivery`. `isByOwner` is what the owner typed on the website: the
+ *   server signs nothing else as a person's.
  */
 
 /**
@@ -53,8 +54,10 @@ function describeMessage(context, row) {
       : /** @type {import("./a2a-requests.js").A2AMessage} */ (JSON.parse(stored));
   const details = /** @type {Details | undefined} */ (message?.metadata[LINK_EXTENSION]);
   return {
+    number: row.number,
     messageId,
     isFromYou: direction === "out",
+    isByOwner: direction === "out" && details?.from.author.type === "person",
     author: details === undefined ? null : nameAuthor(details.from.author),
     askedBy: details?.from.on_behalf_of?.name ?? null,
     isQuestion: details?.kind === "ask",

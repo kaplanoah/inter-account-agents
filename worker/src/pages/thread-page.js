@@ -1,9 +1,10 @@
 import { LINK_LIMITS } from "../link/link-limits.js";
-import { html, writePage } from "./html.js";
+import { html, writeAction, writePage } from "./html.js";
 
 /**
  * @typedef {import("../link/link-thread.js").ThreadMessage} ThreadMessage
  * @typedef {import("../link/link-thread.js").Delivery} Delivery
+ * @typedef {import("../link/link-answering.js").Answering} Answering
  */
 
 /** Why a message didn't arrive, in the server's own words and never the other system's. @type {Record<string, string>} */
@@ -51,17 +52,96 @@ function describeWriter({ isFromYou, author, askedBy }, systemName) {
   return `${side}: ${names}`;
 }
 
+/** @type {Partial<Record<Answering["is"], ReturnType<typeof html>>>} */
+const PROBLEMS = {
+  no_task: html`It can't yet, because you have no background Claude.
+    <a href="/setup">Continue setup</a>.`,
+  unlocked: html`It has stopped, because its other tools aren't locked.
+    <a href="/setup">Fix that in setup</a>.`,
+  no_instructions_read: html`It waits, because your Instructions can't be read.
+    <a href="/instructions">Look at your Instructions</a>.`,
+  resting: html`It waits a while, because Claude didn't let it start or it broke off. Most likely
+  your plan has run out of usage. It goes on by itself.`,
+  broken: html`It couldn't be started. The server tries again later.
+    <a href="/setup">Check your background Claude in setup</a>.`,
+};
+
+/**
+ * Whether the host's Claude answers, and what that means.
+ * @param {string} id
+ * @param {string} name
+ * @param {Answering} answering
+ * @param {boolean} canTurnOn
+ */
+function writeAnsweringPart(id, name, { is, hasInstructions }, canTurnOn) {
+  const instructions = hasInstructions
+    ? html`<p>It follows <a href="/instructions">your Instructions</a>.</p>`
+    : html`<p>
+        You have no Instructions, so it's told to share nothing without asking you.
+        <a href="/instructions">Write your Instructions</a>.
+      </p>`;
+  if (is === "off") {
+    return html`<h2>Let your Claude answer</h2>
+      <p>
+        Your background Claude can answer ${name} for you. Anyone who writes through that system can
+        then start it, which uses your Claude plan. It starts at most ${LINK_LIMITS.startsPerHour}
+        times an hour and ${LINK_LIMITS.startsPerDay} times a day.
+      </p>
+      ${instructions}
+      ${canTurnOn && writeAction("let-claude-answer", { linkId: id }, "Let my Claude answer")}`;
+  }
+  return html`<h2>Your Claude answers ${name}</h2>
+    ${PROBLEMS[is] !== undefined && html`<p class="notice">${PROBLEMS[is]}</p>`}
+    ${
+      is === "needs_owner" &&
+      html`<p class="notice">
+          It has stopped, because it started ${LINK_LIMITS.startsAlone} times since you last wrote
+          here. Look at the messages. If there are no answers from it, it couldn't start.
+        </p>
+        ${writeAction("let-claude-answer", { linkId: id }, "Let my Claude go on")}`
+    }
+    ${instructions}
+    <p>
+      It answers only what comes in after you turned it on, and nothing from before your last
+      message.
+    </p>
+    ${writeAction("stop-answering", { linkId: id }, "Stop my Claude", "quiet")}`;
+}
+
+/**
+ * What the host's Claude last told them. It wrote that after reading the other side's words.
+ * @param {NonNullable<import("../link/link-reports.js").Report & { madeAt: number }>} report
+ * @param {(time: number) => string} writeTime
+ */
+const writeReport = ({ question, note, nextStep, madeAt }, writeTime) =>
+  html`<section>
+    <h2>${question === null ? "Your Claude's report" : "Your Claude asks"}</h2>
+    <p class="muted">${writeTime(madeAt)}</p>
+    ${question !== null && html`<p class="words"><strong>${question}</strong></p>`}
+    <p class="words">${note}</p>
+    ${
+      nextStep !== "" &&
+      html`<h3>What your Claude suggests you do</h3>
+        <p class="words">${nextStep}</p>`
+    }
+    <p class="muted">
+      It wrote this after reading the other side's messages. Decide for yourself whether to do it,
+      and don't paste it to a Claude. To answer the other side, write a message below.
+    </p>
+  </section>`;
+
 /**
  * The host's messages with a linked system.
- * @param {{ id: string, name: string, writingStop: import("../link/link-steps.js").WritingStop | null, messages: ThreadMessage[], hasEarlierMessages: boolean }} thread
+ * @param {{ id: string, name: string, writingStop: import("../link/link-steps.js").WritingStop | null, answering: Answering, report: (import("../link/link-reports.js").Report & { madeAt: number }) | null, messages: ThreadMessage[], hasEarlierMessages: boolean }} thread
  * @param {{ host: import("../core/people.js").Person, pagesBack: number, writeTime: (time: number) => string }} page
  */
 export function writeThreadPage(thread, { host, pagesBack, writeTime }) {
-  const { id, name, writingStop, messages, hasEarlierMessages } = thread;
+  const { id, name, writingStop, answering, report, messages, hasEarlierMessages } = thread;
   const path = `/systems/${id}/messages`;
   return writePage(
     `Messages with ${name}`,
-    html`<section>
+    html`${report !== null && writeReport(report, writeTime)}
+      <section>
         ${
           hasEarlierMessages &&
           html`<p><a href="${path}?back=${pagesBack + 1}">Show earlier messages</a></p>`
@@ -110,6 +190,9 @@ export function writeThreadPage(thread, { host, pagesBack, writeTime }) {
                 </p>`
             : html`<p>${describeStop(writingStop, id)}</p>`
         }
+      </section>
+      <section>
+        ${writeAnsweringPart(id, name, answering, writingStop === null)}
         <p><a href="/systems/${id}">About this system</a></p>
       </section>`,
     host,

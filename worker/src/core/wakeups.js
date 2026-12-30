@@ -245,11 +245,20 @@ export function holdUnguardedTask(context, personId, conversationId) {
     personId,
     conversationId,
   );
+  holdUnguardedTasks(context, personId);
+  restartTurn(context, personId, conversationId);
+}
+
+/**
+ * Stops someone's background Claude everywhere, because its other tools aren't locked.
+ * @param {Context} context
+ * @param {string} personId
+ */
+export function holdUnguardedTasks(context, personId) {
   endSleep(context, personId);
   endLinkTurnsOf(context, personId);
   saveGuardFailure(context, personId);
   holdTask(context, personId, "broken");
-  restartTurn(context, personId, conversationId);
 }
 
 /**

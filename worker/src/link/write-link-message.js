@@ -16,9 +16,10 @@ import { findOpenLink } from "./links.js";
  * @typedef {import("../core/log.js").Context} Context
  * @typedef {import("./link-upkeep.js").LinkContext} LinkContext
  * @typedef {import("./link-messages.js").Details["from"]} From
- * @typedef {{ linkId: string, text: string, kind: "say" | "ask", author: From["author"], askedBy?: From["on_behalf_of"], inReplyTo?: string, via: import("./link-log.js").LinkVia }} Draft
+ * @typedef {{ linkId: string, text: string, kind: "say" | "ask", author: From["author"], askedBy?: From["on_behalf_of"], inReplyTo?: string, via: import("./link-log.js").LinkVia, check?: (context: LinkContext) => void, onSaved?: (context: LinkContext) => void }} Draft
  *   `author` is a person only when that person typed the words on the website, and `via` is how
- *   the server was really asked.
+ *   the server was really asked. `check` can refuse, in the transactions that take a number and that
+ *   save the message, and `onSaved` runs in the second.
  */
 
 const SENT = "send_message";
@@ -47,11 +48,12 @@ export async function writeLinkMessage(openContext, { keys, signingKey }, draft)
  * @param {Draft} draft
  */
 async function write(openContext, keys, signingKey, draft) {
-  const { linkId, kind, author, askedBy, inReplyTo, via } = draft;
+  const { linkId, kind, author, askedBy, inReplyTo, via, check, onSaved } = draft;
   const text = checkPlainText(draft.text, { name: "message", maxLength: LINK_LIMITS.textLength });
   await keys.load([linkId], openContext().now);
   const starting = openContext();
   const { open, sequence } = starting.transact(() => {
+    check?.(starting);
     const usable = requireSendingLink(starting, linkId, inReplyTo);
     // The other system would refuse a key that its owner never confirmed.
     if (usable.ownKey !== signingKey.publicKey.x) throw refuseUnusableLink();
@@ -82,6 +84,7 @@ async function write(openContext, keys, signingKey, draft) {
   );
   const storing = openContext();
   storing.transact(() => {
+    check?.(storing);
     // Signing takes a moment, in which the link may have been paused, ended, or confirmed again, or
     // other messages may have used up the limit.
     const current = requireSendingLink(storing, linkId, inReplyTo);
@@ -92,6 +95,7 @@ async function write(openContext, keys, signingKey, draft) {
       sentAt: starting.now,
       via,
     });
+    onSaved?.(storing);
   });
   markNewMessage(storing);
   return messageId;

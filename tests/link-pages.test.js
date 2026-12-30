@@ -8,6 +8,8 @@ import {
   writeFingerprint,
 } from "../worker/src/link/link-card.js";
 import { findOpenLink, pauseLink } from "../worker/src/link/links.js";
+import { LINK_LIMITS } from "../worker/src/link/link-limits.js";
+import { saveLinkReport } from "../worker/src/link/link-reports.js";
 import { openOwnKey } from "../worker/src/link/own-system.js";
 import { LIMITS } from "../worker/src/core/limits.js";
 import { readLinkMessage } from "../worker/src/link/link-content.js";
@@ -16,6 +18,7 @@ import {
   makeLinkMessage,
   openLinkMessage,
 } from "../worker/src/link/link-messages.js";
+import { finishSetup } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
 
 const ORIGIN = "https://inter-account-agents.example.com";
@@ -229,6 +232,8 @@ test("nobody but the host reaches the pages for linked systems", async () => {
     "confirm-system",
     "resume-system",
     "write-to-system",
+    "let-claude-answer",
+    "stop-answering",
   ]) {
     const answer = await submit(eve, `/do/${action}`, {
       ...fields,
@@ -452,4 +457,45 @@ test("a page of messages holds a limited number, with a way to the earlier ones"
   const earlier = await readHost(`${path}?back=1`);
   assert.equal(earlier.split("This can&#39;t be read").length - 1, 1);
   assert.doesNotMatch(earlier, /back=2/);
+});
+
+test("the host turns their Claude's answers on and off, and sees what stops it", async () => {
+  const website = createLinkingWebsite();
+  const { submit, ada, readHost, server } = website;
+  const { sql, context } = server;
+  const linkId = await linkSystems(website);
+  const readPage = async () => (await readHost(`/systems/${linkId}/messages`)).replace(/\s+/g, " ");
+  const off = await readPage();
+  assert.match(off, /Anyone who writes through that system can then start it/);
+  assert.match(off, /You have no Instructions/);
+  assert.match(off, /action="\/do\/let-claude-answer"/);
+
+  await submit(ada, "/do/let-claude-answer", { linkId });
+  assert.match(await readPage(), /you have no background Claude/);
+  finishSetup(server, server.ada);
+  await submit(ada, "/do/save-instructions", { text: "Never name a price." });
+  const on = await readPage();
+  assert.match(on, /Your Claude answers Sam&#39;s system/);
+  assert.match(on, /It follows <a href="\/instructions">your Instructions/);
+  assert.doesNotMatch(on, /class="notice"|let-claude-answer/);
+
+  sql.exec("UPDATE link_answering SET starts_alone = ?", LINK_LIMITS.startsAlone);
+  assert.match(await readPage(), /It has stopped, because it started 20 times/);
+  await submit(ada, "/do/let-claude-answer", { linkId });
+  assert.doesNotMatch(await readPage(), /It has stopped/);
+
+  saveLinkReport({ ...context, findKey: website.linkKeys.find }, linkId, {
+    question: "Is <b>Thursday</b> fine?",
+    note: "They asked for a day.",
+    nextStep: "",
+  });
+  const asked = await readPage();
+  assert.match(asked, /Your Claude asks.*Is &lt;b&gt;Thursday&lt;\/b&gt; fine\?/);
+  assert.match(asked, /after reading the other side's messages/);
+  assert.doesNotMatch(asked, /suggests you do/);
+
+  await submit(ada, "/do/stop-answering", { linkId });
+  assert.match(await readPage(), /action="\/do\/let-claude-answer"/);
+  pauseLink(context, linkId, "owner");
+  assert.doesNotMatch(await readPage(), /let-claude-answer/, "not while it's paused");
 });

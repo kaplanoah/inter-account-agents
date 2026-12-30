@@ -18,6 +18,7 @@ import { RuleError } from "./core/rule-error.js";
  * @typedef {import("./core/people.js").Person} Person
  * @typedef {import("./link/link-steps.js").HostSteps} HostSteps
  * @typedef {import("./link/link-steps.js").OtherOwnerSteps} OtherOwnerSteps
+ * @typedef {import("./link/link-turn-steps.js").TurnSteps} TurnSteps
  * @typedef {{ isAllowed: true, value: any } | { isAllowed: false, code: string, message: string, next: string }} StoreAnswer
  */
 
@@ -38,6 +39,9 @@ import { RuleError } from "./core/rule-error.js";
  * @property {() => Promise<number>} readLifeDays
  * @property {(actor: Actor, name: keyof HostSteps, input: any) => Promise<StoreAnswer>} runLinkStep
  * @property {(name: keyof OtherOwnerSteps, input: any) => Promise<StoreAnswer>} runOtherOwnerStep
+ * @property {(actor: Actor, code: string) => Promise<boolean>} isLinkCode
+ * @property {(actor: Actor, name: keyof TurnSteps, input: any) => Promise<StoreAnswer>} runLinkTurnStep
+ * @property {(actor: Actor, code: string) => Promise<StoreAnswer>} waitForLinkNews
  * @property {(message: import("./link/a2a-requests.js").A2AMessage) => Promise<import("./link/link-upkeep.js").LinkAnswer>} receiveLinkMessage
  */
 
@@ -74,6 +78,19 @@ export async function askStore(env, actor, name, ...input) {
  */
 export async function askAboutSystems(env, actor, name, input) {
   return readAnswer(await openStore(env).runLinkStep(actor, name, input));
+}
+
+/**
+ * Asks the store something for a background Claude's turn on a link: see `link-turn-steps.js`.
+ * @template {keyof TurnSteps} Name
+ * @param {Env} env
+ * @param {Actor} actor
+ * @param {Name} name
+ * @param {Parameters<TurnSteps[Name]>[3]} input
+ * @returns {Promise<Awaited<ReturnType<TurnSteps[Name]>>>}
+ */
+export async function askLinkTurn(env, actor, name, input) {
+  return readAnswer(await openStore(env).runLinkTurnStep(actor, name, input));
 }
 
 /**

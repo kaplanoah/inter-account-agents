@@ -20,6 +20,8 @@ import {
   openOffer,
   rejectOffer,
 } from "./link-offers.js";
+import { describeAnswering } from "./link-answering.js";
+import { readLinkReport } from "./link-reports.js";
 import { readThread } from "./link-thread.js";
 import { findOpenLink } from "./links.js";
 import { writeLinkMessage } from "./write-link-message.js";
@@ -134,11 +136,17 @@ function findWritingStop(context, { personId }, linkId) {
  * @param {Actor} actor
  * @param {{ linkId: string, pagesBack: number }} input
  */
-async function readSystemThread(openContext, { namespace, keys }, actor, { linkId, pagesBack }) {
+async function readSystemThread(
+  openContext,
+  { namespace, keys, instructionKeys },
+  actor,
+  { linkId, pagesBack },
+) {
   requireOwnLink(openContext(), actor, linkId);
-  await askOutside(async () => {
+  const { isReadable } = await askOutside(async () => {
     await pauseAfterRestore(openContext(), namespace);
     await keys.load([linkId], openContext().now);
+    return readInstructions(openContext(), instructionKeys, actor.personId);
   });
   const context = openContext();
   const { name } = requireOwnLink(context, actor, linkId);
@@ -146,6 +154,12 @@ async function readSystemThread(openContext, { namespace, keys }, actor, { linkI
     id: linkId,
     name: /** @type {string} */ (name),
     writingStop: findWritingStop(context, actor, linkId),
+    answering: describeAnswering(
+      context,
+      { linkId, ownerId: actor.personId },
+      { areInstructionsReadable: isReadable },
+    ),
+    report: readLinkReport(context, linkId),
     ...readThread(context, linkId, pagesBack),
   };
 }
@@ -289,7 +303,7 @@ const OTHER_OWNER_STEPS = {
  * @param {() => Value | Promise<Value>} run
  * @returns {Promise<{ isAllowed: true, value: Value } | ({ isAllowed: false } & Refusal)>}
  */
-async function answerStep(run) {
+export async function answerStep(run) {
   try {
     return { isAllowed: true, value: await run() };
   } catch (error) {

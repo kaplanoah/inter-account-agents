@@ -11,6 +11,7 @@ import { askToJoin, readJoinLink, readJoinStatus } from "../worker/src/core/join
 import { endWebSession, findWebSession, startWebSession } from "../worker/src/core/web-sessions.js";
 import { ConversationKeys } from "../worker/src/conversation-keys.js";
 import { runHostStep, runOtherOwnerStep } from "../worker/src/link/link-steps.js";
+import { isLinkCode, runTurnStep } from "../worker/src/link/link-turn-steps.js";
 import { openOwnKey } from "../worker/src/link/own-system.js";
 import { receiveLinkMessage } from "../worker/src/link/link-upkeep.js";
 import { runOperation } from "../worker/src/operations.js";
@@ -69,6 +70,10 @@ export function createTestWebsite(fetcher = () => Promise.reject(new Error("No n
     readLifeDays: async () => readLifeDays(context),
     runLinkStep: (actor, name, input) => runHostStep(openLinks, outside, actor, name, input),
     runOtherOwnerStep: (name, input) => runOtherOwnerStep(openLinks, name, input),
+    isLinkCode: async (actor, code) => isLinkCode(openLinks(), actor, code),
+    runLinkTurnStep: (actor, name, input) => runTurnStep(openLinks, outside, actor, name, input),
+    waitForLinkNews: (actor, code) =>
+      runTurnStep(openLinks, outside, actor, "readLinkNews", { code, isLast: true }),
     receiveLinkMessage: (message) => receiveLinkMessage(openLinks, outside, message),
   };
   /** @type {import("../worker/src/env.js").Env} */

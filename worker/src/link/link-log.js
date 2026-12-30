@@ -3,7 +3,7 @@ import { LINK_LIMITS } from "./link-limits.js";
 
 /**
  * @typedef {import("../core/log.js").Context} Context
- * @typedef {"link" | "page" | "server" | "other_owner"} LinkVia `link` is the other system, with a
+ * @typedef {"link" | "page" | "background" | "server" | "other_owner"} LinkVia `link` is the other system, with a
  *   correct signature, and `other_owner` its owner, signed in only for that.
  */
 

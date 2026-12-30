@@ -22,6 +22,9 @@ export const LINK_LIMITS = {
   startsPerDayForAll: 75,
   // Two Claudes could keep each other going. After this many the owner has to look.
   startsAlone: 20,
+  messagesPerTurn: 5,
+  // How often the owner's phone is told about one link.
+  pingsPerDay: 3,
   startRetryMs: 15 * MINUTE_MS,
   messageLifeMs: 180 * DAY_MS,
 };

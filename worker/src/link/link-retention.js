@@ -8,6 +8,7 @@ import { LINK_LIMITS } from "./link-limits.js";
  */
 export function deleteOldLinkData({ sql, now }) {
   sql.exec("DELETE FROM link_messages WHERE stored_at <= ?", now - LINK_LIMITS.messageLifeMs);
+  sql.exec("DELETE FROM link_reports WHERE made_at <= ?", now - LINK_LIMITS.messageLifeMs);
   sql.exec("DELETE FROM link_message_ids WHERE keep_until < ?", now);
   sql.exec("DELETE FROM link_log WHERE at <= ?", now - LIMITS.logLifeMs);
 }

@@ -241,6 +241,16 @@ const ACTIONS = {
     await askStore(env, actor, "cancelSystemOffer", { linkId });
     return `/systems/${linkId}`;
   },
+  "let-claude-answer": async ({ env, actor, readField }) => {
+    const linkId = readField("linkId");
+    await askAboutSystems(env, actor, "letSystemBeAnswered", { linkId });
+    return `/systems/${linkId}/messages`;
+  },
+  "stop-answering": async ({ env, actor, readField }) => {
+    const linkId = readField("linkId");
+    await askStore(env, actor, "stopAnsweringSystem", { linkId });
+    return `/systems/${linkId}/messages`;
+  },
   "pause-system": async ({ env, actor, readField }) => {
     const linkId = readField("linkId");
     await askStore(env, actor, "pauseSystem", { linkId });

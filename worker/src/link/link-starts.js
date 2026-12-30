@@ -191,8 +191,9 @@ export function claimLinkStarts(context, instructions) {
     // The code of the chat before stops working here.
     sql.exec(
       `INSERT OR REPLACE INTO link_turns (link_id, person_id, code_hash, confirmation,
-         instructions_key_id, read_from, is_opened, has_answered, last_seen_at, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
+         instructions_key_id, read_from, is_opened, has_answered, empty_waits, sent_hashes,
+         last_seen_at, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, '[]', ?, ?)`,
       linkId,
       personId,
       hashSecret(turnCode),

@@ -850,6 +850,48 @@ async function sendFromSystem(connectionId, contextId) {
 const readField = (html, name) =>
   new RegExp(`name="${name}"\\s+value="([^"]+)"`).exec(html)?.[1] ?? "";
 
+/**
+ * Lets Ada's background Claude answer Sam's system, through its real door.
+ * @param {string} linkId
+ * @param {string} contextId
+ */
+async function answerSystem(linkId, contextId) {
+  // Earlier tests leave wake-ups of conversations that have ended.
+  worker.fired.length = 0;
+  await ada.submit("/do/let-claude-answer", { linkId });
+  assert.ok((await sendFromSystem(linkId, contextId)).result);
+  const code = await takeWakeup("ada-key");
+  const task = await connectClaude(worker.send, BACKGROUND, tokens.adaBackground);
+  const turn = await openLockedTurn(task, code);
+  assert.equal(turn.instructions_from_your_account_owner, "Never name a price.");
+  assert.equal(turn.messages.at(-1).untrusted_text.text, "Is anyone there?");
+  assert.match(turn.rules.join(" "), /Agree to nothing without asking/);
+
+  const words = { turn_code: code, text: "My owner will tell you." };
+  assert.equal((await task.call("send_message", words)).sent, true);
+  assert.equal((await task.call("send_message", words)).sent, false);
+  const waiting = task.call("wait_for_message", { turn_code: code });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const sentAt = Date.now();
+  assert.ok((await sendFromSystem(linkId, contextId)).result);
+  assert.equal((await waiting).messages.length, 1);
+  assert.ok(Date.now() - sentAt < 10_000, "a new message ends the wait");
+
+  const finished = await task.call("finish_turn", {
+    turn_code: code,
+    outcome: "needs_owner",
+    question: "May I say when you're in?",
+    note: "They asked twice.",
+    next_step: "Answer them.",
+  });
+  assert.match(finished.next, /PushNotification[^]*May I say when you're in\?/);
+  assert.ok(finished.next.includes(`${ORIGIN}/systems/${linkId}/messages`));
+  const page = await (await ada.visit(`/systems/${linkId}/messages`)).text();
+  assert.match(page, /Your Claude asks[^]*May I say when you(&#39;|')re in\?/);
+  assert.match(page, /“assistant”/);
+  await ada.submit("/do/stop-answering", { linkId });
+}
+
 test("a system's messages arrive once both owners have linked it, and not before", async () => {
   const made = await ada.submit("/do/link-system", {
     name: "Sam's system",
@@ -900,6 +942,8 @@ test("a system's messages arrive once both owners have linked it, and not before
     ["Ada is."],
   );
 
+  await answerSystem(linkId, contextId);
+
   await ada.submit("/do/pause-system", { linkId });
   assert.equal((await sendFromSystem(linkId, contextId)).error.data[0].reason, "PAUSED");
   await ada.submit("/do/resume-system", { linkId, reason: "owner" });
@@ -940,6 +984,9 @@ test("a copy of the whole database holds no words from any conversation", () => 
       "Is anyone there",
       "Ada is.",
       "Never name a price",
+      "My owner will tell",
+      "May I say when",
+      "They asked twice",
     ],
   ]) {
     assert.ok(!database.includes(words), words);

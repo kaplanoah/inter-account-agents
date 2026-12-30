@@ -27,6 +27,7 @@ import {
   receiveLinkMessage,
   sendDueLinkMessages,
 } from "./link/link-upkeep.js";
+import { isLinkCode, runTurnStep } from "./link/link-turn-steps.js";
 import { openOwnKey } from "./link/own-system.js";
 import { postponeSendings } from "./link/link-sendings.js";
 import { needsKeys, runOperation } from "./operations.js";
@@ -209,13 +210,7 @@ export class ServerStore extends DurableObject {
    */
   runLinkStep(actor, name, input) {
     return hideDetails(`Running ${name} failed`, async () => {
-      const outside = {
-        namespace: this.env.OAUTH_KV,
-        keys: this.#linkKeys,
-        instructionKeys: this.#instructionKeys,
-        openOwnKey: () => openOwnKey(this.env.SERVER_SECRET),
-      };
-      const run = () => runHostStep(this.#openLinks, outside, actor, name, input);
+      const run = () => runHostStep(this.#openLinks, this.#outside(), actor, name, input);
       // In line with the other changes, because two marks saved at once could end in the wrong order.
       const answer = this.#finishing.then(run);
       this.#finishing = answer.then(
@@ -227,6 +222,52 @@ export class ServerStore extends DurableObject {
       await this.#scheduleAlarm();
       return answer;
     });
+  }
+
+  #outside() {
+    return {
+      namespace: this.env.OAUTH_KV,
+      keys: this.#linkKeys,
+      instructionKeys: this.#instructionKeys,
+      openOwnKey: () => openOwnKey(this.env.SERVER_SECRET),
+    };
+  }
+
+  /**
+   * @param {import("./core/log.js").Actor} actor
+   * @param {string} code
+   */
+  isLinkCode(actor, code) {
+    return hideDetails("isLinkCode failed", async () => isLinkCode(this.#openLinks(), actor, code));
+  }
+
+  /**
+   * @param {import("./core/log.js").Actor} actor
+   * @param {keyof import("./link/link-turn-steps.js").TurnSteps} name
+   * @param {any} input
+   */
+  runLinkTurnStep(actor, name, input) {
+    return hideDetails(`Running ${name} failed`, async () => {
+      const answer = await runTurnStep(this.#openLinks, this.#outside(), actor, name, input);
+      await this.#finishLinkChanges();
+      await this.#scheduleAlarm();
+      return answer;
+    });
+  }
+
+  /**
+   * Answers as soon as the other system has written something new, or after a while with nothing.
+   * @param {import("./core/log.js").Actor} actor
+   * @param {string} code
+   */
+  async waitForLinkNews(actor, code) {
+    const deadline = Date.now() + WAIT_MS;
+    while (Date.now() < deadline) {
+      const answer = await this.runLinkTurnStep(actor, "readLinkNews", { code, isLast: false });
+      if (!answer.isAllowed || answer.value.messages.length > 0) return answer;
+      await this.#waitForChange(deadline - Date.now());
+    }
+    return this.runLinkTurnStep(actor, "readLinkNews", { code, isLast: true });
   }
 
   /**
@@ -252,6 +293,7 @@ export class ServerStore extends DurableObject {
       const answer = await receiveLinkMessage(this.#openLinks, outside, message);
       // A stranger's message changes nothing, so there is nothing to finish.
       if (answer.isAccepted && answer.isNew) {
+        for (const wake of this.#waiting) wake();
         await this.#finishLinkChanges();
         await this.#scheduleAlarm();
       }

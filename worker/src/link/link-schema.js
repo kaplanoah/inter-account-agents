@@ -153,8 +153,16 @@ const TABLES = [
     read_from INTEGER NOT NULL,
     is_opened INTEGER NOT NULL,
     has_answered INTEGER NOT NULL,
+    empty_waits INTEGER NOT NULL,
+    sent_hashes TEXT NOT NULL,
     last_seen_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL
+  )`,
+  // The last report of a background Claude to its owner, encrypted.
+  `CREATE TABLE IF NOT EXISTS link_reports (
+    link_id TEXT PRIMARY KEY REFERENCES links (id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    made_at INTEGER NOT NULL
   )`,
   // Each person's own Instructions: see instructions.js. Every version has a key of its own.
   `CREATE TABLE IF NOT EXISTS instructions (

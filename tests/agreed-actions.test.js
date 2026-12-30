@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DAY_MS, LIMITS } from "../worker/src/core/limits.js";
+import { DAY_MS, HOUR_MS, LIMITS } from "../worker/src/core/limits.js";
 import { createTestServer, finishSetup } from "./test-server.js";
 import { createTestWebsite } from "./test-website.js";
 
@@ -231,4 +231,87 @@ test("the website shows exactly what will be added, and a way on at every point"
   assert.match(await read(), /couldn&#39;t add it[^]*Approve again/);
   await submit(ada, "/do/finish-action", { actionId });
   assert.match(await read(), /This is done/);
+});
+
+/** Ada, whose background Claude reports as often as Sam writes. */
+function createReporter() {
+  const server = createTestServer();
+  const { ada } = server;
+  const sam = server.invite("Sam", "github:2");
+  finishSetup(server, ada);
+  const conversationId = server.openConversation(ada, sam);
+  // Nobody opens this first turn, so it has to run out.
+  server.wake();
+  server.passTime(LIMITS.turnStartMs);
+  let written = 0;
+  const openTurn = (/** @type {string} */ id = conversationId) => {
+    written += 1;
+    server.run(sam, "chat", "sendMessage", { conversationId: id, text: `News ${written}` });
+    server.passTime(60_000);
+    const [{ code }] = server.wake();
+    server.openTurn(ada, code);
+    return (/** @type {object} */ change = {}) => ({
+      code,
+      outcome: /** @type {const} */ ("done"),
+      note: "It is settled.",
+      nextStep: "Nothing else.",
+      ...change,
+    });
+  };
+  const report = (/** @type {object} */ change = {}) =>
+    server.run(ada, "background", "finishTurn", openTurn()(change)).isNoticeDue;
+  const refuseReport = (/** @type {object} */ change) => {
+    const finish = openTurn();
+    const code = server.refuse(ada, "background", "finishTurn", finish(change));
+    server.run(ada, "background", "finishTurn", finish());
+    return code;
+  };
+  const listOpen = () => server.run(ada, "chat", "readOverview").openActions;
+  return { server, ada, sam, conversationId, openTurn, report, refuseReport, listOpen };
+}
+
+test("the same action can't be suggested twice, also not after a no", () => {
+  const { server, ada, report, refuseReport, listOpen } = createReporter();
+  report({ action: DINNER });
+  assert.equal(refuseReport({ action: DINNER }), "bad_action");
+  const shouted = { ...DINNER, title: "DINNER with Sam", place: "LUIGI'S" };
+  assert.equal(refuseReport({ action: shouted }), "bad_action");
+  server.run(ada, "page", "declineAction", { actionId: listOpen()[0].id });
+  assert.equal(refuseReport({ action: DINNER }), "bad_action");
+  report({ action: { ...DINNER, startsAt: "2027-01-07T18:00:00-05:00" } });
+  assert.equal(listOpen().length, 1);
+});
+
+test("only a few actions of one conversation wait at a time", () => {
+  const { server, ada, report, refuseReport, listOpen } = createReporter();
+  const suggest = (/** @type {number} */ count) => ({
+    action: { ...DINNER, title: `Dinner ${count}` },
+  });
+  for (let count = 1; count <= LIMITS.maxWaitingActions; count += 1) report(suggest(count));
+  assert.equal(refuseReport(suggest(99)), "bad_action");
+  server.run(ada, "page", "declineAction", { actionId: listOpen()[0].id });
+  report(suggest(99));
+  assert.equal(listOpen().length, LIMITS.maxWaitingActions);
+});
+
+test("a phone hears of one report and one action in half an hour, and always of an ending", () => {
+  const { server, ada, sam, conversationId, openTurn, report } = createReporter();
+  assert.equal(report(), true);
+  assert.equal(report(), false);
+  assert.equal(report({ action: DINNER }), true);
+  server.passTime(HOUR_MS);
+  assert.equal(report(), true);
+  const finish = openTurn();
+  server.run(sam, "chat", "stopConversation", { conversationId });
+  assert.equal(server.run(ada, "background", "finishTurn", finish()).isNoticeDue, true);
+});
+
+test("a report in another conversation still reaches the phone", () => {
+  const { server, ada, sam, openTurn, report } = createReporter();
+  report();
+  const other = server.openConversation(ada, sam);
+  server.wake();
+  server.passTime(LIMITS.turnStartMs);
+  const { isNoticeDue } = server.run(ada, "background", "finishTurn", openTurn(other)());
+  assert.equal(isNoticeDue, true);
 });

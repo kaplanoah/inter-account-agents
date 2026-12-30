@@ -694,6 +694,22 @@ test("two background Claudes finish a conversation on their own", async () => {
   assert.match(samFinished.next, /PushNotification.*"Your Claude has a report for you/);
   assert.doesNotMatch(adaFinished.next + samFinished.next, /Ada|Sam|Movie|comedy/i);
 
+  // A second report soon after leaves Sam's phone silent.
+  await adaClaude.call("send_message", { conversation_id: conversationId, text: "See you then." });
+  const againCode = await takeWakeup("sam-key");
+  await openLockedTurn(samTask, againCode);
+  const samAgain = await samTask.call("finish_turn", {
+    turn_code: againCode,
+    outcome: "done",
+    note: "Ada confirmed.",
+    next_step: "Nothing is left to do.",
+  });
+  assert.equal(samAgain.next, "Stop here.");
+  // Sam's new report starts Ada's Claude once, and it has nothing to add.
+  const lastCode = await takeWakeup("ada-key");
+  await openLockedTurn(adaTask, lastCode);
+  await adaTask.call("finish_turn", { turn_code: lastCode, outcome: "waiting" });
+
   const report = await adaClaude.call("read_conversation", { conversation_id: conversationId });
   assert.equal(report.status, "open");
   assert.equal(report.messages[0].from, "your side");

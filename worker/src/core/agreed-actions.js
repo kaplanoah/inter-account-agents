@@ -117,6 +117,46 @@ function checkDraft(draft, now) {
 }
 
 /**
+ * Refuses an action that was suggested before, also if it was declined, and one too many. A conversation
+ * can go on for months, and each new one asks for its owner's attention.
+ * @param {Context} context
+ * @param {{ conversationId: string, personId: string }} side
+ * @param {ReturnType<typeof checkDraft>} action
+ */
+function checkNew(context, { conversationId, personId }, action) {
+  const upcoming = context.sql
+    .exec(
+      "SELECT * FROM agreed_actions WHERE conversation_id = ? AND person_id = ? AND starts_at > ?",
+      conversationId,
+      personId,
+      context.now,
+    )
+    .toArray()
+    .map((row) => readRow(context, row));
+  const isRepeat = upcoming.some(
+    ({ kind, title, startsAt, endsAt, place }) =>
+      kind === action.kind &&
+      title.toLowerCase() === action.title.toLowerCase() &&
+      startsAt === action.startsAt &&
+      endsAt === action.endsAt &&
+      place.toLowerCase() === action.place.toLowerCase(),
+  );
+  if (isRepeat) {
+    throw refuseAction(
+      "Your account owner already has exactly this action, or has decided on it.",
+      "Call finish_turn again without the action. If nothing else is new since your last report, use outcome waiting.",
+    );
+  }
+  const waiting = upcoming.filter(({ status }) => APPROVABLE.includes(status));
+  if (waiting.length >= LIMITS.maxWaitingActions) {
+    throw refuseAction(
+      `${waiting.length} actions from this conversation already wait for your account owner, which is the most there can be.`,
+      "Call finish_turn again without the action. Put its details in next_step, and say that they have to decide on the others first.",
+    );
+  }
+}
+
+/**
  * Writes down what someone's background Claude suggests doing. Nothing happens until they approve.
  * @param {Context} context
  * @param {Actor} actor
@@ -126,6 +166,7 @@ function checkDraft(draft, now) {
 export function proposeAction(context, actor, conversationId, draft) {
   const { sql, now } = context;
   const action = checkDraft(draft, now);
+  checkNew(context, { conversationId, personId: actor.personId }, action);
   const id = randomUUID();
   const place = { conversationId, ownerId: id };
   sql.exec(

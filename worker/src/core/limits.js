@@ -53,6 +53,14 @@ export const LIMITS = {
   // Claude itself refuses a task's start after 30 an hour, so the server stops a little before that.
   wakeupsPerPersonPerHour: 25,
   wakeupsPerPersonPerDay: 150,
+  // Four for each start, and more than a person sends by hand. Each message changes several rows, and
+  // Cloudflare's free plan allows 100,000 changed rows a day for the whole server.
+  messagesPerPersonPerHour: 100,
+  messagesPerPersonPerDay: 500,
+  // A background Claude starts only with room for this many, or it would start again for each place.
+  messagesFreeToStart: 10,
+  // The same refusal is logged once in this time, so that asking over and over writes next to nothing.
+  refusalLogGapMs: MINUTE_MS,
   // Enough for a few invitations, and too few to fill someone's phone.
   invitationNoticesPerPersonPerDay: 3,
   maxNoticeAttempts: 3,

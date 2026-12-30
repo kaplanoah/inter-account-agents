@@ -98,6 +98,12 @@ export const CONVERSATION_STEPS = {
     claude:
       "Your account owner's background Claude has reached the server's daily limit. Tell them when it goes on (`resumes_at`). They can also answer now with send_message.",
   },
+  sending_limit: {
+    person:
+      "Your side has sent about as many messages as the server allows for now, in all your conversations together. Your Claude goes on by itself when there is room for more.",
+    claude:
+      "Your account owner's side has sent about as many messages as the server allows for now, in all their conversations together. Tell them when it goes on (`resumes_at`). Until then, a message for them may be refused.",
+  },
   friend_resting: {
     person:
       "The other person's Claude has stopped for now, most likely at a limit. It is tried again by itself. If it's urgent, ask the other person directly.",

@@ -451,6 +451,7 @@ test("a background Claude either fixes a refusal, stops, or leaves it to its per
   assert.equal(suggest("turn_over"), "Shorten it.");
   assert.match(suggest("not_a_member"), /^Stop here/);
   assert.match(suggest("conversation_over"), /finish_turn with outcome done/);
+  assert.match(suggest("sending_limit"), /finish_turn with outcome waiting/);
   assert.match(suggest("message_limit"), /finish_turn with outcome needs_owner.*Shorten it\./);
 });
 

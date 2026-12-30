@@ -30,7 +30,7 @@ import {
   listJoinRequests,
   makeJoinLink,
 } from "./core/join-requests.js";
-import { recordInLog } from "./core/log.js";
+import { recordRefusal } from "./core/log.js";
 import { sendMessage } from "./core/messages.js";
 import { setPaused, setServerPaused } from "./core/off-switch.js";
 import {
@@ -209,7 +209,7 @@ export function runOperation(context, actor, name, ...input) {
     return { isAllowed: true, value };
   } catch (error) {
     if (!(error instanceof RuleError)) throw error;
-    recordInLog(context, actor, `refused_${name}_${error.code}`);
+    recordRefusal(context, actor, `refused_${name}_${error.code}`);
     return { isAllowed: false, code: error.code, message: error.message, next: error.next };
   }
 }

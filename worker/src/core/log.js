@@ -1,3 +1,5 @@
+import { LIMITS } from "./limits.js";
+
 /**
  * How a request reached the core. `page` means a person did it on the website; `chat` is a
  * person's own Claude with the person there; `background` is their cloud task; `server` is the
@@ -29,4 +31,23 @@ export function recordInLog({ sql, now }, actor, action, about = {}) {
     about.conversationId ?? null,
     about.briefId ?? null,
   );
+}
+
+/**
+ * Records a refusal, unless the same one was recorded a moment ago.
+ * @param {Context} context
+ * @param {Actor} actor
+ * @param {string} action
+ */
+export function recordRefusal(context, actor, action) {
+  const recent = context.sql
+    .exec(
+      "SELECT 1 FROM log WHERE person_id = ? AND action = ? AND at > ? AND via = ? LIMIT 1",
+      actor.personId,
+      action,
+      context.now - LIMITS.refusalLogGapMs,
+      actor.via,
+    )
+    .toArray();
+  if (recent.length === 0) recordInLog(context, actor, action);
 }

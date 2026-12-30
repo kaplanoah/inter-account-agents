@@ -6,6 +6,7 @@ import { listOtherParticipants, requireConversation } from "./membership.js";
 import { findPerson, isServerPaused } from "./people.js";
 import { checkPlainText } from "./plain-text.js";
 import { closeQuestion, findOpenQuestion } from "./questions.js";
+import { requireSendAllowed } from "./send-limit.js";
 import { RuleError, refuseOverConversation } from "./rule-error.js";
 import { queueWakeup } from "./wakeups.js";
 
@@ -122,6 +123,7 @@ export function sendMessage(context, actor, { conversationId, text: rawText, que
   if (repeated !== null) return { number: repeated };
   if (questionId !== undefined) requireOpenQuestion(context, actor, conversationId, questionId);
   checkSendingAllowed(context, actor, conversationId);
+  requireSendAllowed(context, actor.personId);
   const [{ number }] = sql
     .exec(
       `INSERT INTO messages (conversation_id, sender_id, via, text, sent_at)

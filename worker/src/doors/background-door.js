@@ -115,6 +115,9 @@ export function suggestAfterRefusal({ code, next }) {
   if (code === "conversation_over") {
     return "Nothing was sent, because the other person has ended the conversation. Call wait_for_message once, in case they wrote something you haven't seen. Then call finish_turn with outcome done, and report how it went.";
   }
+  if (code === "sending_limit") {
+    return "Nothing was sent. Call finish_turn with outcome waiting, and don't try again now. You are started again automatically once you can send, and then you can send what is still missing.";
+  }
   return `Call finish_turn with outcome needs_owner. In question, ask in one line what they want to do. In the note, say why you stopped. In next_step, tell your account owner: ${next}`;
 }
 
